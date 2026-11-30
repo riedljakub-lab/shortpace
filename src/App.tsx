@@ -3,6 +3,10 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { LoginPage } from './features/auth/LoginPage'
 import { DataGate } from './data/DataGate'
+import { CoachOnly } from './features/coach/CoachOnly'
+import { CoachDashboardPage, CoachMessagesPage } from './features/coach/CoachPlaceholders'
+import { TraineePlanPage } from './features/coach/TraineePlanPage'
+import { TraineesPage } from './features/coach/TraineesPage'
 import { ImportPage } from './features/import/ImportPage'
 import { LogPage } from './features/log/LogPage'
 import { OnboardingPage } from './features/onboarding/OnboardingPage'
@@ -48,6 +52,13 @@ export default function App() {
                   </Suspense>
                 }
               />
+              <Route path="coach" element={<CoachOnly />}>
+                <Route index element={<TraineesPage />} />
+                <Route path="plan" element={<TraineesPage title="Whose plan?" />} />
+                <Route path="plan/:traineeId" element={<TraineePlanPage />} />
+                <Route path="messages" element={<CoachMessagesPage />} />
+                <Route path="dashboard" element={<CoachDashboardPage />} />
+              </Route>
               <Route path="settings" element={<SettingsPage />} />
               <Route path="shop" element={<ShopPage />} />
               <Route path="*" element={<PlaceholderPage title="Page not found" />} />

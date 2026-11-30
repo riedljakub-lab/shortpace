@@ -59,6 +59,7 @@ function backend(loggedIn = false) {
       select: () => q,
       eq: () => q,
       order: () => q,
+      gte: () => q,
       range: () => q,
       maybeSingle: () => ((single = true), q),
       then: (ok: (r: Result) => unknown) => Promise.resolve(reply()).then(ok),

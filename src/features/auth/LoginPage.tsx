@@ -43,8 +43,8 @@ export function LoginPage() {
         <>
           {account ? (
             <div>
-              <p className="text-xl font-bold">{account.nickname}</p>
-              <p className="text-muted">{account.realName}</p>
+              <p className="text-xl font-bold break-words">{account.nickname}</p>
+              <p className="break-words text-muted">{account.realName}</p>
               <p className="mt-2">{account.isCoach ? 'Runner and coach' : 'Runner'}</p>
             </div>
           ) : (

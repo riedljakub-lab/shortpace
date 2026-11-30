@@ -5,6 +5,7 @@ import { addDays, formatShortDate, mondayOf, todayIso, weekdayLabel } from '../.
 import { checkSpike, spikeMessage, type GuardMessage } from '../../domain/guard'
 import { longestRecentKm } from '../../domain/history'
 import { baseWeeksFor, type DayPlan } from '../../domain/plan'
+import { usePlanWeeks } from '../../plan/usePlanWeeks'
 import { useData } from '../../data/dataContext'
 import { weekPlanFor } from '../../data/ledger'
 import { useProfile } from '../../profile/profileContext'
@@ -15,10 +16,7 @@ import { useWallet } from '../../wallet/walletContext'
 import { LevelUpGate } from '../progress/LevelUpGate'
 import { Button } from '../../ui/Button'
 import { GuardNotice, RestDayAlert } from '../guard/GuardNotice'
-import { sessionTarget } from './sessionText'
-
-/** How far ahead you can look. */
-const MAX_WEEKS_AHEAD = 4
+import { MAX_WEEKS_AHEAD, sessionTarget } from './sessionText'
 
 function DayCard({
   day,
@@ -66,7 +64,8 @@ function DayCard({
             </span>
           ) : null}
         </p>
-        <p className="text-sm text-muted">{session.detail}</p>
+        {day.editedByCoach ? <p className="text-sm font-semibold">Edited by your coach</p> : null}
+        <p className="text-sm break-words whitespace-pre-line text-muted">{session.detail}</p>
         {warning ? (
           <div className="mt-2">
             <GuardNotice message={warning} />
@@ -81,6 +80,7 @@ export function PlanPage() {
   const { profile } = useProfile()
   const { runs } = useRuns()
   const { source } = useData()
+  const weeks = usePlanWeeks()
   const { events } = useWallet()
   const location = useLocation()
   const saveFailed = (location.state as { saveFailed?: boolean } | null)?.saveFailed === true
@@ -95,10 +95,11 @@ export function PlanPage() {
     runs,
     onDate: weeksAhead === 0 ? today : weekOf,
   })
-  const plan = weekPlanFor(source.week, { profile, weekOf, longestRecentKm: recentLongest })
+  const plan = weekPlanFor(weeks, { profile, weekOf, longestRecentKm: recentLongest })
   // Spike guard on planned runs too (rare: the generator already stays within +10%).
   const warningFor = (day: DayPlan) =>
-    day.session.targetKm === undefined
+    // The coach decides: no warning about a session they edited.
+    day.editedByCoach || day.session.targetKm === undefined
       ? null
       : spikeMessage(
           day.session.targetKm,
@@ -138,7 +139,11 @@ export function PlanPage() {
           </h2>
           <p className="text-sm text-muted">
             {formatShortDate(firstDay)} – {formatShortDate(lastDay)}
-            {weeksAhead === 0 ? ' · this week' : source.week ? ' · preview' : ''}
+            {weeksAhead === 0
+              ? ' · this week'
+              : source.kind === 'account' && !plan.id
+                ? ' · preview'
+                : ''}
           </p>
         </div>
         <div className="flex gap-2">

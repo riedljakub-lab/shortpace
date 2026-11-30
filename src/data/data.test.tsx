@@ -5,14 +5,8 @@ import { AuthContext, type AuthContextValue } from '../auth/authContext'
 import { useProfile } from '../profile/profileContext'
 import { useRuns } from '../runs/runsContext'
 import { SAMPLE_PROFILE, sampleRun } from '../test/fixtures'
-import {
-  changedColumns,
-  loadAccount,
-  profileToRow,
-  rowsToProfile,
-  rowToRun,
-  runToRow,
-} from './accountSource'
+import { changedColumns, loadAccount, profileToRow } from './accountSource'
+import { rowsToProfile, rowToRun, runToRow } from './rows'
 import { DataGate } from './DataGate'
 
 type Row = Record<string, unknown>
@@ -57,6 +51,7 @@ function fakeDb(tables: Record<string, Row[]>) {
     const q = {
       select: () => q,
       order: () => q,
+      gte: () => q,
       eq: (col: string, v: string) => ((rows = rows.filter((r) => r[col] === v)), q),
       range: (a: number, b: number) => ((rows = rows.slice(a, b + 1)), q),
       maybeSingle: () => ((single = true), q),

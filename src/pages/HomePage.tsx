@@ -7,7 +7,7 @@ import { formatPace } from '../domain/pace'
 import { longestRecentKm } from '../domain/history'
 import { SPLIT_FROM_LEVEL } from '../config/levels'
 import { progression } from '../domain/levels'
-import { useData } from '../data/dataContext'
+import { usePlanWeeks } from '../plan/usePlanWeeks'
 import { weekPlanFor } from '../data/ledger'
 import { sessionTarget } from '../features/plan/sessionText'
 import { RestDayAlert } from '../features/guard/GuardNotice'
@@ -25,7 +25,7 @@ export function HomePage() {
   const { profile } = useProfile()
   const { runs } = useRuns()
   const { wallet, events } = useWallet()
-  const { source } = useData()
+  const weeks = usePlanWeeks()
 
   // New here? The avatar screen is the first thing you see.
   if (!profile) return <Navigate to="/onboarding" replace />
@@ -33,7 +33,7 @@ export function HomePage() {
   const cls = distanceClass(profile.distanceClass)
   const today = todayIso()
   const lock = classLockStatus(profile.classChosenOn, today)
-  const todaysSession = weekPlanFor(source.week, {
+  const todaysSession = weekPlanFor(weeks, {
     profile,
     weekOf: today,
     longestRecentKm: longestRecentKm({ profile, runs, onDate: today }),

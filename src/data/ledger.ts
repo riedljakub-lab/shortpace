@@ -1,4 +1,5 @@
 // Turns stored rows (ledger entries, plan sessions) into what the screens already understand.
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { SHORTS_STYLE_IDS, DEFAULT_SHORTS, type ShortsStyleId } from '../config/cosmetics'
 import type { DistanceClassId } from '../config/distances'
 import { PLAN_RULES } from '../config/planRules'
@@ -83,7 +84,7 @@ export function rowsToWeek(monday: string, rows: readonly Row[], profile: Profil
     const row = rows.find((r) => r.date === date)
     if (!row) {
       const free: PlannedSession = { kind: 'rest', title: 'Free day', detail: '', hard: false }
-      return { day, date, session: free }
+      return { day, date, session: free, free: true }
     }
     const kind = row.kind as SessionKind
     const session: PlannedSession = {
@@ -94,16 +95,36 @@ export function rowsToWeek(monday: string, rows: readonly Row[], profile: Profil
     }
     if (row.target_km !== null) session.targetKm = Number(row.target_km)
     if (row.target_min !== null) session.targetMin = Number(row.target_min)
-    return { day, date, session }
+    return row.edited_by ? { day, date, session, editedByCoach: true } : { day, date, session }
   })
   const phase = weekNumber <= baseWeeksFor(profile) ? 'base' : 'build'
   return { weekNumber, phase, startDate: monday, days }
 }
 
-/** The saved week when there is one; a preview otherwise (future weeks, or logged out). */
+/** Stored weeks from `monday` on, with their sessions. */
+export async function loadWeeks(
+  db: SupabaseClient,
+  accountId: string,
+  monday: string,
+  profile: Profile,
+): Promise<WeekPlan[]> {
+  const { data, error } = await db
+    .from('plan_week')
+    .select('id, week_start, plan_session(*)')
+    .eq('account_id', accountId)
+    .gte('week_start', monday)
+    .order('week_start')
+  if (error) throw new Error(error.message)
+  return (data as Row[]).map((w) => ({
+    ...rowsToWeek(String(w.week_start), (w.plan_session ?? []) as Row[], profile),
+    id: String(w.id),
+  }))
+}
+
+/** The saved week when there is one; a preview otherwise (not stored yet, or logged out). */
 export function weekPlanFor(
-  saved: WeekPlan | null,
+  saved: readonly WeekPlan[],
   input: Parameters<typeof generateWeekPlan>[0],
 ): WeekPlan {
-  return saved?.startDate === mondayOf(input.weekOf) ? saved : generateWeekPlan(input)
+  return saved.find((w) => w.startDate === mondayOf(input.weekOf)) ?? generateWeekPlan(input)
 }

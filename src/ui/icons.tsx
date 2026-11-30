@@ -66,3 +66,31 @@ export function GearIcon(props: IconProps) {
     </Icon>
   )
 }
+
+export function PeopleIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5c2 .8 3.5 2.6 3.5 5.5" />
+    </Icon>
+  )
+}
+
+export function WhistleIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3 9h11l7-2v5l-5 1.5A6 6 0 1 1 5 12.5L3 12Z" />
+      <circle cx="10" cy="15" r="1.5" />
+      <path d="M9 6V3" />
+    </Icon>
+  )
+}
+
+export function RunnerIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="15" cy="4.5" r="2" />
+      <path d="m5 10 4-3 4 1-3 5 4 3v5M10 13l-2 4H4M13 8l2 3h4" />
+    </Icon>
+  )
+}

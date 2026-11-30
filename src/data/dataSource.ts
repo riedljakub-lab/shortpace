@@ -1,5 +1,6 @@
 import type { ShortsStyleId } from '../config/cosmetics'
 import type { DistanceClassId } from '../config/distances'
+import type { CoachDesk } from './coachDesk'
 import type { EarningEvent } from '../domain/economy'
 import type { WeekPlan } from '../domain/plan'
 import type { Profile, Run } from '../domain/types'
@@ -27,6 +28,8 @@ export interface Bank {
   settle(): Promise<Rewards | null>
   buyShorts(id: ShortsStyleId): Promise<boolean>
   wearShorts(id: ShortsStyleId): Promise<boolean>
+  /** Reads the plan again: a coach may have changed it. null = couldn't reach it. */
+  loadWeeks(): Promise<WeekPlan[] | null>
   switchDistance(to: DistanceClassId): Promise<boolean>
   /** Account, avatar and profile together, or nothing. */
   updateProfile(changes: object): Promise<ProfileSaved>
@@ -38,8 +41,10 @@ export interface DataSource {
   profile: Profile | null
   runs: Run[]
   wallet: Wallet
-  /** This week's stored plan. null = no stored plans (logged out). */
-  week: WeekPlan | null
+  /** Stored weeks from this one on. Empty when logged out. */
+  weeks: WeekPlan[]
+  /** Coach functions. null = logged out. */
+  coach: CoachDesk | null
   /** Paid rewards. null = calculated from the runs (logged out). */
   events: EarningEvent[] | null
   bank: Bank | null

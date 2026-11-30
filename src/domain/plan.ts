@@ -27,9 +27,15 @@ export interface DayPlan {
   day: Weekday
   date: string
   session: PlannedSession
+  /** Stored plans only: changed by the coach. */
+  editedByCoach?: boolean
+  /** Stored plans only: the coach removed the session. */
+  free?: boolean
 }
 
 export interface WeekPlan {
+  /** Only stored weeks have one; a preview doesn't. */
+  id?: string
   /** 1 = the week the runner started. */
   weekNumber: number
   phase: 'base' | 'build'

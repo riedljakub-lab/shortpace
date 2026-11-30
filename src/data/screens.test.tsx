@@ -34,7 +34,8 @@ function show(page: Page, over: Partial<DataSource>) {
     profile: SAMPLE_PROFILE,
     runs: [],
     wallet: EMPTY_WALLET,
-    week: null,
+    weeks: [],
+    coach: null,
     events: [],
     bank: null,
     lastSeenLevel: () => 1,
@@ -140,6 +141,7 @@ const bank = (over: Partial<Bank>): Bank => ({
   buyShorts: async () => true,
   wearShorts: async () => true,
   switchDistance: async () => true,
+  loadWeeks: async () => null,
   updateProfile: async () => 'saved',
   ...over,
 })
@@ -230,7 +232,7 @@ describe('stored plan', () => {
   )
 
   it('this week comes from the database; later weeks are previews', () => {
-    show('plan', { week })
+    show('plan', { weeks: [week] })
     expect(screen.getAllByText('Coach special')).toHaveLength(7)
     fireEvent.click(screen.getByRole('button', { name: 'Next week' }))
     expect(screen.queryByText('Coach special')).not.toBeInTheDocument()
@@ -238,7 +240,7 @@ describe('stored plan', () => {
   })
 
   it('Home shows the stored session too', () => {
-    show('home', { week })
+    show('home', { weeks: [week] })
     expect(screen.getByText(/Coach special/)).toBeInTheDocument()
   })
 })

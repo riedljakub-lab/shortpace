@@ -76,8 +76,8 @@ select throws_ok($$update run set account_id='00000000-0000-0000-0000-0000000000
 select throws_ok($$update runner_profile set age_category='M90'$$,'42501',null,'age category cannot be changed');
 select throws_ok($$update runner_profile set distance_class='5k'$$,'42501',null,'distance cannot be changed for free');
 select throws_ok($$update runner_profile set class_chosen_on='2020-01-01'$$,'42501',null,'start date cannot be moved');
-select is(pg_temp.affected($$update plan_session set kind='rest'$$),0,'runner cannot rewrite their own plan');
-select is(pg_temp.affected($$delete from plan_session$$),0,'runner cannot delete their own plan');
+select throws_ok($$update plan_session set kind='rest'$$,'42501',null,'runner cannot rewrite their own plan');
+select throws_ok($$delete from plan_session$$,'42501',null,'runner cannot delete their own plan');
 select throws_ok($$insert into plan_week(account_id,week_start) values('00000000-0000-0000-0000-0000000000a1','2026-11-16')$$,'42501',null,'runner cannot insert a week directly');
 select throws_ok($$update avatar set shorts_style='checkered'$$,'23514',null,'cannot wear shorts you do not own');
 select throws_ok($$update runner_profile set birth_year=extract(year from current_date)::int-17$$,'23514',null,'18+ only');
@@ -90,24 +90,18 @@ select is(pg_temp.affected($$delete from run$$),0,'coach cannot delete runs');
 select is(pg_temp.affected($$update runner_profile set goal_pace_s=200$$),0,'coach cannot change the profile');
 select is(pg_temp.affected($$update account set nickname='hacked' where id='00000000-0000-0000-0000-0000000000a1'$$),0,'coach cannot change the account');
 select throws_ok($$insert into run(account_id,date,distance_km,duration_s,type,effort,source) values('00000000-0000-0000-0000-0000000000a1','2026-11-25',5,1800,'easy',4,'manual')$$,'42501',null,'coach cannot add runs');
-select is(pg_temp.affected($$update plan_session set title='Hills'$$),1,'coach can edit a session');
-select is((select edited_by from plan_session),'00000000-0000-0000-0000-0000000000c1'::uuid,'the edit is signed by the coach');
-select throws_ok($$update plan_session set edited_by='00000000-0000-0000-0000-0000000000a1'$$,'42501',null,'the signature cannot be faked');
-select throws_ok($$update plan_session set plan_week_id='00000000-0000-0000-0000-00000000d002'$$,'42501',null,'a session cannot be moved to another person');
-select throws_ok($$update plan_session set date='2026-12-25'$$,'23514',null,'a session stays in its week');
-select throws_ok($$insert into plan_session(plan_week_id,date,kind,title) values('00000000-0000-0000-0000-00000000d002','2026-11-24','easy','x')$$,'42501',null,'coach cannot plan for a stranger');
-select lives_ok($$insert into plan_session(plan_week_id,date,kind,title) values('00000000-0000-0000-0000-00000000d001','2026-11-25','easy','Extra')$$,'coach can add a session');
+select throws_ok($$update plan_session set title='Hills'$$,'42501',null,'coach edits only through the functions (coach_edits.test.sql)');
 select public.mark_read('00000000-0000-0000-0000-000000009001');
 select isnt((select read_at from message),null,'receiver can mark as read');
 
 -- ex-coach and stranger (who both ticked "I am a coach")
 select pg_temp.login('c2');
 select is(pg_temp.seen(),'account=0 avatar=0 profile=0 run=0 week=0 session=0 coaching=0 conversation=0 message=0 ledger=0','ex-coach sees nothing');
-select is(pg_temp.affected($$update plan_session set title='x'$$),0,'ex-coach cannot edit the plan');
+select throws_ok($$update plan_session set title='x'$$,'42501',null,'ex-coach cannot edit the plan');
 select pg_temp.login('a2');
 select is(pg_temp.seen(),'account=0 avatar=0 profile=0 run=0 week=0 session=0 coaching=0 conversation=0 message=0 ledger=0','a stranger with the coach box ticked sees nothing');
-select is(pg_temp.affected($$update plan_session set title='x'$$),0,'stranger cannot edit the plan');
-select is(pg_temp.affected($$delete from plan_session$$),0,'stranger cannot delete the plan');
+select throws_ok($$update plan_session set title='x'$$,'42501',null,'stranger cannot edit the plan');
+select throws_ok($$delete from plan_session$$,'42501',null,'stranger cannot delete the plan');
 select throws_ok($$select public.end_coaching('00000000-0000-0000-0000-00000000f001')$$,'42501',null,'stranger cannot end coaching');
 
 -- ending coaching removes access at once
