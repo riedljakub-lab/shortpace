@@ -57,9 +57,6 @@ export const QUALITY_SESSIONS = {
 
 export type QualityKind = keyof typeof QUALITY_SESSIONS
 
-/** First quality session of the week, then the second. */
-export const QUALITY_ORDER: readonly QualityKind[] = ['tempo', 'intervals', 'hills']
-
 export const SESSION_COPY = {
   easy: { title: 'Easy run', detail: 'Relaxed pace. You should be able to chat.' },
   runWalk: {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { Category } from '../config/terrain'
 import { addDays, mondayOf, weekdayOf, WEEKDAY_IDS, type Weekday } from './dates'
 import { checkSpike } from './guard'
 import { longestRecentKm } from './history'
@@ -15,9 +16,15 @@ const START = '2026-11-16' // a Monday
 const NOVICE = { canRun30Min: false, ranRegularly3Months: false }
 const EXPERIENCED = { canRun30Min: true, ranRegularly3Months: true }
 
-function profile(over: { runDays: Weekday[]; longRunDay: Weekday; level?: typeof NOVICE }) {
+function profile(over: {
+  runDays: Weekday[]
+  longRunDay: Weekday
+  level?: typeof NOVICE
+  category?: Category
+}) {
   return {
     distanceClass: '10k' as const,
+    category: over.category ?? ('universal' as const),
     runDays: over.runDays,
     longRunDay: over.longRunDay,
     classChosenOn: START,
@@ -163,6 +170,19 @@ describe('phases', () => {
     })
     expect(plan.weekNumber).toBe(1)
     expect(plan.phase).toBe('build')
+  })
+
+  it('trail runners get hills first, everyone else tempo', () => {
+    const first = (category: Category) =>
+      generateWeekPlan({
+        profile: profile({ runDays: ['mon', 'wed', 'fri', 'sun'], longRunDay: 'sun', category }),
+        weekOf: START,
+        longestRecentKm: 10,
+      }).days.find((d) => d.session.kind === 'quality')?.session.qualityKind
+    expect(first('trail')).toBe('hills')
+    expect(first('ultra-trail')).toBe('hills')
+    expect(first('universal')).toBe('tempo')
+    expect(first('asphalt')).toBe('tempo')
   })
 
   it('gives novices who can’t run 30 minutes run/walk sessions in the base phase', () => {

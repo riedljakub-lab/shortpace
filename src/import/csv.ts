@@ -31,15 +31,19 @@ export function normalizeHeader(header: string): string {
     .trim()
 }
 
+/** For comparing only: also ignores accents, however the file encodes them (ů or u + ring). */
+const comparable = (header: string) =>
+  normalizeHeader(header.normalize('NFD').replace(/\p{M}/gu, ''))
+
 /** Best guess of which CSV column holds each field. Missing fields are left out. */
 export function guessMapping(headers: string[]): Partial<Record<ImportField, string>> {
   const mapping: Partial<Record<ImportField, string>> = {}
   const used = new Set<string>()
   for (const field of IMPORT_FIELDS) {
-    const wanted = COLUMN_SYNONYMS[field].map(normalizeHeader)
+    const wanted = COLUMN_SYNONYMS[field].map(comparable)
     // Exact synonym first (so "Time" wins over "Best Lap Time"), in synonym order.
     const match = wanted
-      .map((w) => headers.find((h) => !used.has(h) && normalizeHeader(h) === w))
+      .map((w) => headers.find((h) => !used.has(h) && comparable(h) === w))
       .find(Boolean)
     if (match) {
       mapping[field] = match

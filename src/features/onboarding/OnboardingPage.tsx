@@ -6,13 +6,15 @@ import { EMPTY_WALLET } from '../../domain/wallet'
 import { useWallet } from '../../wallet/walletContext'
 import { Notice } from '../../ui/Notice'
 import { afterSave } from '../../data/dataSource'
+import { useRuns } from '../../runs/runsContext'
 import { useProfile } from '../../profile/profileContext'
 import { Button } from '../../ui/Button'
 import {
   draftToAccount,
+  draftRuns,
   draftToProfile,
   INITIAL_DRAFT,
-  STEP_IDS,
+  stepsFor,
   validateStep,
   type DraftErrors,
   type OnboardingDraft,
@@ -20,6 +22,7 @@ import {
 } from './draft'
 import type { StepProps } from './stepProps'
 import { CheckStep } from './steps/CheckStep'
+import { DataStep } from './steps/DataStep'
 import { FitnessStep } from './steps/FitnessStep'
 import { GoalStep } from './steps/GoalStep'
 import { LoginStep } from './steps/LoginStep'
@@ -36,6 +39,7 @@ const STEPS: Record<
     Component: RunnerStep,
   },
   goal: { title: 'Your goal', Component: GoalStep },
+  data: { title: 'Your running', Component: DataStep },
   schedule: { title: 'Age and schedule', Component: ScheduleStep },
   fitness: {
     title: 'Where are you starting from?',
@@ -56,17 +60,18 @@ const STEPS: Record<
 
 export function OnboardingPage() {
   const { profile, saveProfile } = useProfile()
+  const { addRuns } = useRuns()
   const { saveWallet } = useWallet()
   const { status, createAccount, leaveOnboarding, nicknameFree } = useAuth()
   // Without a backend (tests, the public demo) answers stay in this browser and there's no login.
   const online = status === 'out' || status === 'in'
-  const steps = online ? STEP_IDS : STEP_IDS.filter((id) => id !== 'login')
   const [busy, setBusy] = useState(false)
   const working = useRef(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [loginExists, setLoginExists] = useState(status === 'in')
   const navigate = useNavigate()
   const [draft, setDraft] = useState<OnboardingDraft>(INITIAL_DRAFT)
+  const steps = stepsFor(draft, online)
   const [stepIndex, setStepIndex] = useState(0)
   const [errors, setErrors] = useState<DraftErrors>({})
   const formRef = useRef<HTMLFormElement>(null)
@@ -153,6 +158,7 @@ export function OnboardingPage() {
 
   function finishInBrowser() {
     saveWallet({ ...EMPTY_WALLET, equippedShorts: draft.shorts })
+    if (draft.hasData) afterSave(addRuns(draftRuns(draft)), () => undefined)
     afterSave(saveProfile(draftToProfile(draft)), (saved) => {
       void navigate('/', { replace: true, state: { saveFailed: !saved } })
     })

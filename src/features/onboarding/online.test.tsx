@@ -106,6 +106,7 @@ const choose = (name: string | RegExp) => fireEvent.click(screen.getByRole('radi
 
 async function toLogin() {
   type('Nickname', 'Tester')
+  choose('Women')
   await press('Next')
   choose(/^10K/)
   type(/Goal pace/, '5:40')
@@ -115,6 +116,9 @@ async function toLogin() {
   fireEvent.click(screen.getByRole('button', { name: '1990' }))
   for (const d of ['Tuesday', 'Saturday'])
     fireEvent.click(screen.getByRole('checkbox', { name: d }))
+  await press('Next')
+  choose(/^Universal/)
+  choose('No')
   await press('Next')
   type(/Longest run/, '5')
   for (const yes of screen.getAllByRole('radio', { name: 'Yes' })) fireEvent.click(yes)
@@ -177,6 +181,7 @@ describe('creating an account', () => {
     b.state.taken = true
     await open(b)
     type('Nickname', 'Tester')
+    choose('Women')
     await press('Next')
     expect(screen.getByText(/nickname is taken/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Your runner' })).toBeInTheDocument()

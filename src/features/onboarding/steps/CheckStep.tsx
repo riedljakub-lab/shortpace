@@ -1,11 +1,13 @@
 import { distanceClass } from '../../../config/distances'
 import { NOVICE_MARATHON_PATH, SAFETY_LINE } from '../../../config/safety'
 import { isNovice, needsMarathonWarning } from '../../../domain/novice'
-import { formatDuration, formatPace } from '../../../domain/pace'
-import { ambitionLevel, realityCheck, type RaceEstimate } from '../../../domain/realityCheck'
+import { formatDuration, formatKm, formatPace } from '../../../domain/pace'
+import { suggestedPace } from '../../../domain/goalCheck'
+import { formatShortDate } from '../../../domain/dates'
+import { ambitionLevel, type RaceEstimate } from '../../../domain/realityCheck'
 import { Button } from '../../../ui/Button'
 import { Notice } from '../../../ui/Notice'
-import { draftToProfile } from '../draft'
+import { draftGoalCheck, draftToProfile } from '../draft'
 import type { StepProps } from '../stepProps'
 
 function Estimate({ label, estimate }: { label: string; estimate: RaceEstimate }) {
@@ -22,7 +24,8 @@ export function CheckStep({ draft, update }: StepProps) {
   // Every earlier step is valid by now, so the draft converts cleanly.
   const profile = draftToProfile(draft)
   const cls = distanceClass(profile.distanceClass)
-  const check = realityCheck(profile)
+  const { check, evidence, goalClimbM } = draftGoalCheck(draft)
+  const suggestion = suggestedPace(check)
   const novice = isNovice(profile)
   const marathonWarning = needsMarathonWarning(profile)
   const showSafetyLine = novice || profile.distanceClass === 'marathon'
@@ -35,8 +38,9 @@ export function CheckStep({ draft, update }: StepProps) {
             <Estimate label={`Your goal for the ${cls.label}`} estimate={check.goal} />
           </dl>
           <Notice>
-            We can’t predict your time yet because we don’t know your current speed. Log a few runs
-            and we’ll compare your goal with real data.
+            {draft.hasData
+              ? 'We can’t predict your time: the file has no long enough run from the last 90 days. Log a few runs and we’ll compare your goal with real data.'
+              : 'We can’t predict your time yet because we don’t know your current speed. Log a few runs and we’ll compare your goal with real data.'}
           </Notice>
         </>
       ) : (
@@ -66,11 +70,48 @@ export function CheckStep({ draft, update }: StepProps) {
               Nice and realistic.
             </Notice>
           ) : null}
-          <p className="text-sm text-muted">
-            Prediction uses the Riegel formula from your{' '}
-            {profile.baseline.kind === 'race' ? 'race time' : 'easy pace'}. It’s an estimate, not a
-            promise.
-          </p>
+          {suggestion ? (
+            <div className="flex flex-col gap-2 rounded-xl border border-line p-4">
+              <p>
+                A goal your fitness supports today:{' '}
+                <strong className="tabular-nums">{formatPace(suggestion)} /km</strong>. Keeping
+                yours is fine too.
+              </p>
+              <div>
+                <Button
+                  variant="secondary"
+                  onClick={() => update({ goalPace: formatPace(suggestion) })}
+                >
+                  Use {formatPace(suggestion)} /km
+                </Button>
+              </div>
+            </div>
+          ) : null}
+          {evidence ? (
+            <div className="text-sm text-muted">
+              <p>
+                Based on your run on {formatShortDate(evidence.run.date)}:{' '}
+                {formatKm(evidence.run.distanceKm)} km in {formatDuration(evidence.run.durationSec)}
+                {evidence.climbM
+                  ? `, ${evidence.climbM} m up${evidence.climbIsGuess ? ' (estimated from your answer)' : ''}. That counts like ${formatKm(evidence.flatKm)} flat km.`
+                  : evidence.climbIsGuess
+                    ? ', counted as flat.'
+                    : ', flat.'}
+              </p>
+              <p>
+                {goalClimbM
+                  ? `We assume your race is as hilly as your runs: about ${goalClimbM} m up.`
+                  : 'We assume a flat race.'}{' '}
+                It’s an estimate, not a promise.
+              </p>
+            </div>
+          ) : (
+            <p className="text-sm text-muted">
+              Prediction uses the Riegel formula from your{' '}
+              {profile.baseline.kind === 'race' ? 'race time' : 'easy pace'}. It’s an estimate, not
+              a promise.
+            </p>
+          )}
         </>
       )}
 

@@ -1,16 +1,14 @@
 // Turns parsed CSV rows into runs to import, plus a clear list of what was skipped and why.
 import {
   DUPLICATE_TOLERANCE,
-  IMPORTED_EFFORT,
-  LONG_RUN_RULE,
+  FEET_TO_M,
   MILES_TO_KM,
-  TYPE_KEYWORDS,
   type ImportField,
 } from '../config/importRules'
 import { LOG_LIMITS } from '../config/logRules'
-import type { RunType } from '../config/runTypes'
 import { formatKm, formatPace, paceFromTime } from '../domain/pace'
 import type { Run } from '../domain/types'
+import { classifyImported } from './classify'
 import {
   isRunActivity,
   parseDateLoose,
@@ -35,20 +33,7 @@ export interface ImportPlan {
   skipped: SkippedRow[]
 }
 
-type Candidate = Omit<Run, 'type' | 'effort'> & { typeFromTitle: RunType | null }
-
-const median = (values: number[]) => {
-  const sorted = [...values].sort((a, b) => a - b)
-  const mid = Math.floor(sorted.length / 2)
-  return sorted.length % 2 ? (sorted[mid] ?? 0) : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2
-}
-
-function typeFromTitle(title: string): RunType | null {
-  const text = title.toLowerCase()
-  if (TYPE_KEYWORDS.race.some((w) => text.includes(w))) return 'race'
-  if (TYPE_KEYWORDS.fast.some((w) => text.includes(w))) return 'fast'
-  return null
-}
+type Candidate = Omit<Run, 'type' | 'effort'>
 
 function isSameRun(
   a: Pick<Run, 'date' | 'distanceKm' | 'durationSec'>,
@@ -65,7 +50,7 @@ export function buildImport(
   csv: ParsedCsv,
   options: ImportOptions,
   existing: readonly Run[],
-  ctx: { today: string; now: Date; newId: () => string },
+  ctx: { today: string; now: Date; newId: () => string; age?: number | null },
 ): ImportPlan {
   const { mapping } = options
   const get = (row: Record<string, string>, field: ImportField) => {
@@ -116,7 +101,6 @@ export function buildImport(
       ...candidate,
       source: 'garmin',
       createdAt: ctx.now.toISOString(),
-      typeFromTitle: title ? typeFromTitle(title) : null,
     }
     if (
       hr !== null &&
@@ -126,19 +110,26 @@ export function buildImport(
     ) {
       run.avgHeartRate = hr
     }
+    const peak = parseNumberLoose(get(row, 'maxHr'))
+    if (
+      peak !== null &&
+      Number.isInteger(peak) &&
+      peak >= Math.max(LOG_LIMITS.minHeartRate, run.avgHeartRate ?? 0) &&
+      peak <= LOG_LIMITS.maxHeartRate
+    ) {
+      run.maxHeartRate = peak
+    }
+    // "--" or nonsense stays unknown. Unknown is not the same as flat.
+    const climb = parseNumberLoose(get(row, 'climb'))
+    if (climb !== null) {
+      const metres = Math.round(climb * (options.unit === 'mi' ? FEET_TO_M : 1))
+      if (metres >= 0 && metres <= LOG_LIMITS.maxClimbM) run.elevationGainM = metres
+    }
     if (title) run.notes = title
     accepted.push(run)
   })
 
-  // Run types: from the title when it says so; otherwise "long" if well above your usual distance.
-  const longFrom = Math.max(
-    LONG_RUN_RULE.minKm,
-    LONG_RUN_RULE.timesMedian * median(accepted.map((r) => r.distanceKm)),
-  )
-  const runs: Run[] = accepted.map(({ typeFromTitle: fromTitle, ...rest }) => {
-    const type: RunType = fromTitle ?? (rest.distanceKm >= longFrom ? 'long' : 'easy')
-    return { ...rest, type, effort: IMPORTED_EFFORT[type] }
-  })
+  const runs = classifyImported(accepted, ctx.age ?? null, existing)
 
   return { runs, skipped }
 }

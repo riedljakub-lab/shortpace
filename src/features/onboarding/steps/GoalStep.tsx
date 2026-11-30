@@ -46,19 +46,6 @@ export function GoalStep({ draft, update, errors }: StepProps) {
         onChange={(e) => update({ realName: e.target.value })}
         error={errors.realName}
       />
-      <RadioCards
-        name="sex"
-        legend="Race category"
-        options={[
-          { value: 'women', label: 'Women' },
-          { value: 'men', label: 'Men' },
-        ]}
-        value={draft.sex}
-        onChange={(sex) => update({ sex, sexPicked: true })}
-        error={errors.sex}
-        className="grid-cols-2 max-w-sm"
-        compact
-      />
       <label className="flex min-h-11 cursor-pointer items-start gap-3">
         <input
           type="checkbox"

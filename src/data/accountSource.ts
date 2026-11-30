@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { CATEGORY_IDS } from '../config/terrain'
 import { toLook } from '../config/look'
-import { addDays, mondayOf, todayIso } from '../domain/dates'
+import { fitnessFromRuns } from '../domain/novice'
+import { mondayOf, todayIso } from '../domain/dates'
 import type { Profile, Run } from '../domain/types'
 import { parseRun, sortRunsNewestFirst } from '../storage/runSchema'
 import type { DataSource, Rewards } from './dataSource'
@@ -18,6 +20,7 @@ export function runToRow(r: Run): Row {
     type: r.type,
     effort: r.effort,
     avg_hr: r.avgHeartRate === undefined ? null : Math.round(r.avgHeartRate),
+    max_hr: r.maxHeartRate === undefined ? null : Math.round(r.maxHeartRate),
     notes: r.notes ?? null,
     splits: r.splitsSecPerKm?.map(Math.round) ?? null,
     source: r.source,
@@ -37,13 +40,14 @@ export function rowToRun(row: Row): Run | null {
     createdAt: row.created_at,
     elevationGainM: row.elevation_gain_m ?? undefined,
     avgHeartRate: row.avg_hr ?? undefined,
+    maxHeartRate: row.max_hr ?? undefined,
     notes: row.notes ?? undefined,
     splitsSecPerKm: row.splits ?? undefined,
   })
 }
 
 export function rowsToProfile(p: Row, avatar: Row | null, runs: Run[], today: string): Profile {
-  const recent = runs.filter((r) => r.date >= addDays(today, -90))
+  const derived = fitnessFromRuns(runs, today)
   return {
     look: toLook({
       body: avatar?.body,
@@ -56,6 +60,7 @@ export function rowsToProfile(p: Row, avatar: Row | null, runs: Run[], today: st
       shoeType: avatar?.shoe_type,
       shoeColor: avatar?.shoe_color,
     }),
+    category: CATEGORY_IDS.find((c) => c === p.category) ?? 'universal',
     distanceClass: p.distance_class as Profile['distanceClass'],
     classChosenOn: String(p.class_chosen_on),
     sex: p.sex as Profile['sex'],
@@ -63,9 +68,10 @@ export function rowsToProfile(p: Row, avatar: Row | null, runs: Run[], today: st
     runDays: p.run_days as Profile['runDays'],
     longRunDay: p.long_run_day as Profile['longRunDay'],
     longestRunKm30d: Number(p.longest_run_km ?? 0),
-    // null = never answered (imported data): work it out from the runs. PLACEHOLDER rules.
-    canRun30Min: (p.can_run_30_min as boolean | null) ?? runs.some((r) => r.durationSec >= 1800),
-    ranRegularly3Months: (p.ran_regularly_3_months as boolean | null) ?? recent.length >= 10,
+    // null = never answered (imported data): work it out from the runs.
+    canRun30Min: (p.can_run_30_min as boolean | null) ?? derived.canRun30Min,
+    ranRegularly3Months:
+      (p.ran_regularly_3_months as boolean | null) ?? derived.ranRegularly3Months,
     baseline: p.baseline as Profile['baseline'],
     goalPaceSecPerKm: Number(p.goal_pace_s),
     // Age and createdAt must be from the same year, or a backup would change the birth year.

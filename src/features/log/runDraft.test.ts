@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   draftToRun,
   emptyRunDraft,
+  liveIntensity,
   livePace,
   parseSplits,
   validateRunDraft,
@@ -103,5 +104,48 @@ describe('draftToRun', () => {
 
   it('refuses an invalid draft', () => {
     expect(() => draftToRun(emptyRunDraft(TODAY), opts)).toThrow()
+  })
+})
+
+describe('climbing', () => {
+  const draft = { ...emptyRunDraft('2026-11-20'), distanceKm: '8', duration: '47:00', effort: '4' }
+  const run = (climbM: string) =>
+    draftToRun({ ...draft, climbM }, { id: 'x', now: new Date(), today: '2026-11-20' })
+  it('empty is unknown, 0 is flat', () => {
+    expect(run('')).not.toHaveProperty('elevationGainM')
+    expect(run('0').elevationGainM).toBe(0)
+    expect(run(' 120 ').elevationGainM).toBe(120)
+  })
+  it('refuses anything but whole metres', () => {
+    for (const climbM of ['-5', '1.5', 'abc', '15001']) {
+      expect(validateRunDraft({ ...draft, climbM }, '2026-11-20').climbM, climbM).toBeDefined()
+    }
+  })
+})
+
+describe('beats', () => {
+  const draft = { ...emptyRunDraft(TODAY), distanceKm: '8', duration: '47:00', effort: '4' }
+  const error = (avgHeartRate: string, maxHeartRate: string) =>
+    validateRunDraft({ ...draft, avgHeartRate, maxHeartRate }, TODAY).maxHeartRate
+  const live = (avgHeartRate: string, maxHeartRate = '') =>
+    liveIntensity({ ...draft, avgHeartRate, maxHeartRate }, 40, [], TODAY)
+  it('refuses a highest below the average, and nonsense', () => {
+    expect(error('150', '149')).toContain('below the average')
+    expect(error('150', '150')).toBeUndefined()
+    expect(error('', '170')).toBeUndefined()
+    for (const bad of ['29', '251', '1.5', 'abc']) expect(error('', bad), bad).toBeDefined()
+  })
+  it('saves the highest', () => {
+    const run = (maxHeartRate: string) =>
+      draftToRun({ ...draft, maxHeartRate }, { id: 'x', now: new Date(), today: TODAY })
+    expect(run('171').maxHeartRate).toBe(171)
+    expect(run('')).not.toHaveProperty('maxHeartRate')
+  })
+  it('shows intensity while typing, once the beats make sense', () => {
+    expect(live('143')).toBe(3)
+    expect(live('143', '172')).toBe(4)
+    expect(live('')).toBeNull()
+    expect(live('143', '100')).toBeNull()
+    expect(live('999')).toBeNull()
   })
 })

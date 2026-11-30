@@ -2,6 +2,7 @@
 // Anything else (old format, hand-edited, corrupted) is rejected instead of crashing the app.
 import { lookFromOld, toLook } from '../config/look'
 import { DISTANCE_CLASS_IDS } from '../config/distances'
+import { CATEGORY_IDS } from '../config/terrain'
 import { isIsoDate, WEEKDAY_IDS } from '../domain/dates'
 import { SEXES, type Baseline, type Profile } from '../domain/types'
 
@@ -51,6 +52,7 @@ export function parseProfile(v: unknown): Profile | null {
   return {
     look,
     distanceClass: v.distanceClass,
+    category: isOneOf(CATEGORY_IDS, v.category) ? v.category : 'universal', // before V5: not asked
     classChosenOn: v.classChosenOn,
     sex: v.sex,
     age: v.age,

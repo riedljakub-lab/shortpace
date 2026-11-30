@@ -49,5 +49,12 @@ select throws_ok($$select replace_my_data('[]','{"goal_pace_s":310}')$$,'23503',
 select pg_temp.login('a2');
 select is(pg_temp.mine(),'9','the other account is untouched');
 select is((select goal_pace_s from runner_profile),300,'and so is its profile');
+select pg_temp.login('a1');
+select replace_my_data(jsonb_build_array(pg_temp.a_run(5) || '{"avg_hr":150,"max_hr":180}', pg_temp.a_run(6) || '{"max_hr":170}'));
+select is((select string_agg(coalesce(avg_hr::text,'-')||'/'||max_hr,' ' order by distance_km) from run),'150/180 -/170','import keeps max beats');
+select throws_ok($$select replace_my_data(jsonb_build_array(pg_temp.a_run(7) || '{"avg_hr":150,"max_hr":149}'))$$,'23514',null,'max cannot be below the average');
+select throws_ok($$select replace_my_data(jsonb_build_array(pg_temp.a_run(7) || '{"max_hr":251}'))$$,'23514',null,'max has a limit');
+select is(pg_temp.mine(),'5,6','and a refused import changes nothing');
+select lives_ok($$update run set avg_hr=150, max_hr=150$$,'equal is fine');
 select * from finish();
 rollback;

@@ -74,3 +74,10 @@ describe('backup export/import', () => {
     expect(result.ok && result.data.wallet).toEqual(EMPTY_WALLET)
   })
 })
+
+it('keeps max beats, and opens backups from before they existed', () => {
+  const runs = [sampleRun({ id: 'new', maxHeartRate: 180 }), sampleRun({ id: 'old' })]
+  const text = JSON.stringify(buildBackup({ profile: null, runs, wallet: EMPTY_WALLET }))
+  const result = parseBackup(text)
+  expect(result.ok && result.data.runs.map((r) => r.maxHeartRate).sort()).toEqual([180, undefined])
+})

@@ -223,6 +223,13 @@ describe('account data', () => {
     expect(runToRow(sampleRun()).elevation_gain_m).toBeNull()
   })
 
+  it('carries max beats both ways, and old rows have none', () => {
+    expect(rowToRun(runRow(1, 'a', { avg_hr: 150, max_hr: 180 }))?.maxHeartRate).toBe(180)
+    expect(rowToRun(runRow(1, 'a', { max_hr: null }))).not.toHaveProperty('maxHeartRate')
+    expect(runToRow(sampleRun({ maxHeartRate: 180 })).max_hr).toBe(180)
+    expect(runToRow(sampleRun()).max_hr).toBeNull()
+  })
+
   it('saves only what changed, so worked-out answers are never stored as real ones', () => {
     const before = rowsToProfile(profileRow('a'), null, [], '2026-11-30')
     expect(changedColumns({ ...before, goalPaceSecPerKm: 290 }, before)).toEqual({

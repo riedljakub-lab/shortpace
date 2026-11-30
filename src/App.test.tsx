@@ -36,16 +36,12 @@ function goToRealityCheck({
   goal = '5:40',
 }: Answers = {}) {
   fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'Tester' } })
-  pickIn('Body', 'Male')
+  pickIn('Race category', 'Men')
   pickIn(/^Class/, /^Marathon runner/)
   next()
 
   expect(heading('Your goal')).toBeInTheDocument()
-  expect(
-    within(screen.getByRole('group', { name: 'Race category' })).getByRole('radio', {
-      name: 'Men',
-    }),
-  ).toBeChecked() // prefilled from the body
+  expect(screen.queryByRole('group', { name: 'Race category' })).not.toBeInTheDocument() // asked once
   pickIn('Your distance', distance)
   fireEvent.change(screen.getByRole('textbox', { name: /Goal pace/ }), { target: { value: goal } })
   fireEvent.change(screen.getByLabelText('Real name'), { target: { value: 'Test Person' } })
@@ -58,8 +54,12 @@ function goToRealityCheck({
   for (const day of ['Tuesday', 'Thursday', 'Saturday']) {
     fireEvent.click(screen.getByRole('checkbox', { name: day }))
   }
-  // Saturday is suggested as the long-run day automatically.
-  expect(screen.getByRole('combobox', { name: 'Long-run day' })).toHaveValue('sat')
+  expect(screen.queryByLabelText('Long-run day')).not.toBeInTheDocument()
+  next()
+
+  expect(heading('Your running')).toBeInTheDocument()
+  pickIn('What do you run?', /^Universal/)
+  pickIn('Do you have running data?', 'No')
   next()
 
   expect(heading('Where are you starting from?')).toBeInTheDocument()
@@ -123,6 +123,19 @@ describe('Onboarding', () => {
     next()
     expect(screen.getByText('Enter a nickname of 2 to 24 characters.')).toBeInTheDocument()
     expect(heading('Your runner')).toBeInTheDocument()
+  })
+
+  it('the race category is required and dresses the avatar', () => {
+    render(<App />)
+    fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'Tester' } })
+    for (const name of ['Women', 'Men'])
+      expect(screen.getByRole('radio', { name })).not.toBeChecked()
+    next()
+    expect(screen.getByText('Choose your race category.')).toBeInTheDocument()
+    pickIn('Race category', 'Men')
+    expect(screen.getByRole('radio', { name: /^Gymbro/ })).toBeInTheDocument()
+    pickIn('Race category', 'Women')
+    expect(screen.getByRole('radio', { name: /^Gym girlie/ })).toBeInTheDocument()
   })
 
   it('walks every step and saves the profile', () => {
@@ -198,6 +211,7 @@ describe('Onboarding', () => {
   it('keeps answers when going Back', () => {
     render(<App />)
     fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'Tester' } })
+    pickIn('Race category', 'Women')
     pickIn('Skin', 'Dark brown')
     next()
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))

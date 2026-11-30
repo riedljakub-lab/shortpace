@@ -9,6 +9,7 @@ import {
   type OnboardingDraft,
 } from './draft'
 import { DEFAULT_LOOK } from '../../config/look'
+import { sampleRun } from '../../test/fixtures'
 import { parseKm } from '../../domain/pace'
 
 const COMPLETE: OnboardingDraft = {
@@ -16,14 +17,14 @@ const COMPLETE: OnboardingDraft = {
   nickname: ' Runner ',
   realName: 'Test Runner',
   distanceClass: 'half',
+  category: 'universal',
+  hasData: false,
   sex: 'men',
   birthYear: 1985,
   email: 'a@b.test',
   password: 'abcdefghi1',
   adult: true,
   runDays: ['sat', 'tue', 'thu'],
-  longRunDay: 'sat',
-  longRunDayPicked: true,
   longestRunKm: '12,5',
   canRun30Min: true,
   ranRegularly3Months: true,
@@ -72,12 +73,8 @@ describe('validateStep', () => {
     expect(login({ adult: false }).adult).toBeDefined()
   })
 
-  it('needs at least 2 run days and a long-run day among them', () => {
+  it('needs at least 2 run days', () => {
     expect(validateStep('schedule', { ...COMPLETE, runDays: ['sat'] }).runDays).toBeDefined()
-    expect(
-      validateStep('schedule', { ...COMPLETE, runDays: ['mon', 'wed'], longRunDay: 'sat' })
-        .longRunDay,
-    ).toBeDefined()
   })
 
   it('only asks for the baseline detail that was chosen', () => {
@@ -118,6 +115,7 @@ describe('draftToProfile', () => {
     expect(draftToProfile(COMPLETE, now)).toEqual({
       look: DEFAULT_LOOK,
       distanceClass: 'half',
+      category: 'universal',
       classChosenOn: '2026-11-21',
       sex: 'men',
       age: 41,
@@ -163,5 +161,32 @@ describe('draftToAccount', () => {
     expect(status({ goalPace: '7:00' })).toBe('realistic')
     expect(status({ goalPace: '3:00' })).toBe('over-ambitious')
     expect(status({ baselineKind: 'unknown' })).toBe('unchecked')
+  })
+})
+
+describe('one answer for category and body', () => {
+  it('needs the race category in step 1, and nowhere else', () => {
+    expect(INITIAL_DRAFT.sex).toBeNull()
+    expect(validateStep('runner', { ...COMPLETE, sex: null }).sex).toBeDefined()
+    expect(validateStep('goal', { ...COMPLETE, sex: null })).toEqual({})
+  })
+  it('picks the long-run day itself', () => {
+    expect(draftToAccount({ ...COMPLETE, runDays: ['mon', 'sun'] }).runner.long_run_day).toBe('sun')
+  })
+  it('judges the file’s runs with the age as it is at the end', () => {
+    const d = { ...COMPLETE, hasData: true }
+    d.runs = [
+      sampleRun({
+        notes: 'Run',
+        distanceKm: 5,
+        elevationGainM: 0,
+        avgHeartRate: 140,
+        type: 'race',
+      }),
+    ]
+    const now = new Date(2026, 10, 30)
+    const type = (birthYear: number) => draftToAccount({ ...d, birthYear }, now).runs[0]?.type
+    expect(type(2000)).toBe('easy') // max 190: 74%
+    expect(type(1960)).toBe('fast') // max 162: 86%
   })
 })

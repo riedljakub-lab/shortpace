@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { RUN_TYPES } from '../../config/runTypes'
 import { formatShortDate, isIsoDate, todayIso } from '../../domain/dates'
 import { checkSpike, spikeMessage, type GuardMessage } from '../../domain/guard'
+import { intensityLabel, personalMaxHr } from '../../domain/intensity'
 import { longestRecentKm } from '../../domain/history'
 import { formatDuration, formatKm, formatPace, paceFromTime, parseKm } from '../../domain/pace'
 import type { Run } from '../../domain/types'
@@ -17,6 +18,7 @@ import { Notice } from '../../ui/Notice'
 import {
   draftToRun,
   emptyRunDraft,
+  liveIntensity,
   livePace,
   newRunId,
   validateRunDraft,
@@ -31,7 +33,13 @@ const EFFORT_OPTIONS = Array.from({ length: 10 }, (_, i) => {
   return { value: n, short: n, label: `Effort ${n} of 10` }
 })
 
-const OPTIONAL_FIELDS: (keyof RunDraft)[] = ['avgHeartRate', 'splits', 'notes']
+const OPTIONAL_FIELDS: (keyof RunDraft)[] = [
+  'climbM',
+  'avgHeartRate',
+  'maxHeartRate',
+  'splits',
+  'notes',
+]
 
 export function LogPage() {
   const { runs, addRuns, deleteRun } = useRuns()
@@ -51,6 +59,8 @@ export function LogPage() {
   } | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
   const pace = livePace(draft)
+  const maxHr = profile ? personalMaxHr(profile.age, runs) : null
+  const intensity = profile ? liveIntensity(draft, profile.age, runs, today) : null
 
   /** Spike guard: compares a distance with the longest run in the 30 days before `date`. */
   const spikeFor = (km: number, date: string, when: 'draft' | 'logged') =>
@@ -252,6 +262,17 @@ export function LogPage() {
             <summary className="cursor-pointer font-medium">More details (optional)</summary>
             <div className="mt-4 flex flex-col gap-6">
               <TextField
+                id="run-climb"
+                label="Climbing (m)"
+                hint="Total metres up. Leave empty if you don’t know; 0 means flat."
+                inputMode="numeric"
+                autoComplete="off"
+                value={draft.climbM}
+                onChange={(e) => update({ climbM: e.target.value })}
+                error={errors.climbM}
+                className="max-w-40"
+              />
+              <TextField
                 id="run-hr"
                 label="Average heart rate (bpm)"
                 inputMode="numeric"
@@ -261,6 +282,23 @@ export function LogPage() {
                 error={errors.avgHeartRate}
                 className="max-w-40"
               />
+              <TextField
+                id="run-max-hr"
+                label="Highest heart rate (bpm)"
+                inputMode="numeric"
+                autoComplete="off"
+                value={draft.maxHeartRate}
+                onChange={(e) => update({ maxHeartRate: e.target.value })}
+                error={errors.maxHeartRate}
+                className="max-w-40"
+              />
+              <p aria-live="polite" className="text-sm empty:hidden">
+                {intensity ? (
+                  <>
+                    Intensity <strong>{intensityLabel(intensity)}</strong>
+                  </>
+                ) : null}
+              </p>
               <TextField
                 id="run-splits"
                 label="Km splits"
@@ -304,7 +342,7 @@ export function LogPage() {
         <h2 id="runs-heading" className="text-xl font-bold tracking-tight">
           Your runs {runs.length ? <span className="text-muted">({runs.length})</span> : null}
         </h2>
-        <RunList runs={runs} spikeRunIds={spikeRunIds} onDelete={handleDelete} />
+        <RunList runs={runs} maxHr={maxHr} spikeRunIds={spikeRunIds} onDelete={handleDelete} />
       </section>
     </div>
   )

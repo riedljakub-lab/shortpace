@@ -115,3 +115,55 @@ describe('other exports', () => {
     ])
   })
 })
+
+describe('climbing', () => {
+  const read = (value: string, unit: 'km' | 'mi' = 'km') => {
+    const csv = {
+      headers: ['Date', 'Distance', 'Time', 'Total Ascent'],
+      rows: [{ Date: '2026-11-01', Distance: '10', Time: '1:20:00', 'Total Ascent': value }],
+    }
+    const mapping = guessMapping(csv.headers)
+    return buildImport(csv, { mapping, unit }, [], {
+      today: '2026-11-30',
+      now: new Date(),
+      newId: () => 'x',
+    }).runs[0]?.elevationGainM
+  }
+  it('reads metres, or feet when distances are in miles', () => {
+    expect(read('820')).toBe(820)
+    expect(read('1,200')).toBe(1200)
+    expect(read('1000', 'mi')).toBe(305)
+  })
+  it('keeps unknown apart from flat, and ignores nonsense', () => {
+    expect(read('0')).toBe(0)
+    for (const bad of ['--', '', '-5', 'abc', '99999']) expect(read(bad), bad).toBeUndefined()
+  })
+})
+
+describe('max beats', () => {
+  const read = (avg: string, max: string) => {
+    const csv = {
+      headers: ['Date', 'Distance', 'Time', 'Avg HR', 'Max HR'],
+      rows: [{ Date: '2026-11-01', Distance: '8', Time: '45:00', 'Avg HR': avg, 'Max HR': max }],
+    }
+    const run = buildImport(csv, { mapping: guessMapping(csv.headers), unit: 'km' }, [], {
+      today: '2026-11-30',
+      now: new Date(),
+      newId: () => 'x',
+      age: 40,
+    }).runs[0]
+    return [run?.avgHeartRate, run?.maxHeartRate, run?.type]
+  }
+  it('reads both, and they decide the type', () => {
+    expect(read('150', '175')).toEqual([150, 175, 'fast'])
+    expect(read('120', '140')).toEqual([120, 140, 'easy'])
+  })
+  it('drops a peak below the average, or nonsense, but keeps the average', () => {
+    for (const bad of ['149', '--', '251', '150.5']) {
+      expect(read('150', bad)[1], bad).toBeUndefined()
+      expect(read('150', bad)[0], bad).toBe(150)
+    }
+    expect(read('--', '170')).toEqual([undefined, 170, 'easy'])
+    expect(read('150', '150')[1]).toBe(150)
+  })
+})

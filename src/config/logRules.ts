@@ -11,5 +11,7 @@ export const LOG_LIMITS = {
   maxEffort: 10,
   minHeartRate: 30,
   maxHeartRate: 250,
+  /** More climbing than this in one run is a typo. */
+  maxClimbM: 15000,
   maxNotesLength: 500,
 } as const

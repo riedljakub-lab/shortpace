@@ -34,6 +34,7 @@ export function parseRun(v: unknown): Run | null {
     return null
   }
   if (v.avgHeartRate !== undefined && !isPositive(v.avgHeartRate)) return null
+  if (v.maxHeartRate !== undefined && !isPositive(v.maxHeartRate)) return null
   if (v.notes !== undefined && typeof v.notes !== 'string') return null
   if (
     v.splitsSecPerKm !== undefined &&
@@ -53,6 +54,7 @@ export function parseRun(v: unknown): Run | null {
     createdAt: v.createdAt,
   }
   if (v.elevationGainM !== undefined) run.elevationGainM = v.elevationGainM as number
+  if (v.maxHeartRate !== undefined) run.maxHeartRate = v.maxHeartRate
   if (v.avgHeartRate !== undefined) run.avgHeartRate = v.avgHeartRate
   if (v.notes !== undefined) run.notes = v.notes
   if (v.splitsSecPerKm !== undefined) run.splitsSecPerKm = v.splitsSecPerKm as number[]

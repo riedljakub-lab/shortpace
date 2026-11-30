@@ -1,56 +1,34 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router'
-import {
-  FIELD_LABELS,
-  IMPORT_FIELDS,
-  REQUIRED_FIELDS,
-  type ImportField,
-} from '../../config/importRules'
-import { runTypeLabel } from '../../config/runTypes'
-import { formatShortDate, todayIso } from '../../domain/dates'
-import { formatDuration, formatKm, formatPace, paceFromTime } from '../../domain/pace'
-import { buildImport, summariseSkipped, type SkippedRow } from '../../import/buildImport'
+import { REQUIRED_FIELDS } from '../../config/importRules'
+import { todayIso } from '../../domain/dates'
+import { buildImport, type SkippedRow } from '../../import/buildImport'
 import { guessMapping, parseCsvText, type ParsedCsv } from '../../import/csv'
 import { useData } from '../../data/dataContext'
 import { afterSave } from '../../data/dataSource'
+import { useProfile } from '../../profile/profileContext'
+import { personalMaxHr } from '../../domain/intensity'
 import { useRuns } from '../../runs/runsContext'
+import { CsvReview, type Mapping } from './CsvReview'
+import { plural, SkippedList } from './SkippedList'
 import { Button } from '../../ui/Button'
-import { RadioCards, SelectField } from '../../ui/form'
 import { Notice } from '../../ui/Notice'
 import { newRunId } from '../log/runDraft'
 
 type Stage =
   | { kind: 'choose' }
-  | { kind: 'map'; fileName: string; csv: ParsedCsv }
+  | { kind: 'map'; id: string; csv: ParsedCsv }
   | { kind: 'done'; imported: number; skipped: SkippedRow[]; saved: boolean }
-
-const PREVIEW_ROWS = 10
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-
-function SkippedList({ skipped }: { skipped: SkippedRow[] }) {
-  if (!skipped.length) return null
-  return (
-    <ul aria-label="Skipped rows" className="flex flex-col gap-1 text-sm">
-      {summariseSkipped(skipped).map(({ reason, rows }) => (
-        <li key={reason}>
-          <span className="font-semibold">{reason}</span>{' '}
-          <span className="text-muted">
-            ({rows.length === 1 ? 'row' : 'rows'} {rows.join(', ')})
-          </span>
-        </li>
-      ))}
-    </ul>
-  )
-}
 
 export function ImportPage() {
   const { runs, addRuns } = useRuns()
+  const { profile } = useProfile()
   const { source } = useData()
   const [busy, setBusy] = useState(false)
   // The exact runs of a failed attempt, so trying again can't import them twice.
   const attempt = useRef<{ key: string; plan: ReturnType<typeof buildImport> } | null>(null)
   const [stage, setStage] = useState<Stage>({ kind: 'choose' })
-  const [mapping, setMapping] = useState<Partial<Record<ImportField, string>>>({})
+  const [mapping, setMapping] = useState<Mapping>({})
   const [unit, setUnit] = useState<'km' | 'mi'>('km')
   const [error, setError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -68,7 +46,7 @@ export function ImportPage() {
     attempt.current = null
     setError(null)
     setMapping(guessMapping(csv.headers))
-    setStage({ kind: 'map', fileName: file.name, csv })
+    setStage({ kind: 'map', id: newRunId(), csv })
   }
 
   const chooseButton = (label: string, variant: 'primary' | 'secondary' = 'primary') => (
@@ -80,7 +58,12 @@ export function ImportPage() {
   const missingRequired = REQUIRED_FIELDS.filter((f) => !mapping[f])
   const plan =
     stage.kind === 'map' && missingRequired.length === 0
-      ? buildImport(stage.csv, { mapping, unit }, runs, { today, now: new Date(), newId: newRunId })
+      ? buildImport(stage.csv, { mapping, unit }, runs, {
+          today,
+          now: new Date(),
+          newId: newRunId,
+          age: profile?.age,
+        })
       : null
 
   function handleImport() {
@@ -94,6 +77,7 @@ export function ImportPage() {
             today,
             now: new Date(),
             newId: newRunId,
+            age: profile?.age,
           })
     attempt.current = { key, plan: final }
     setBusy(true)
@@ -148,148 +132,25 @@ export function ImportPage() {
 
       {stage.kind === 'map' ? (
         <>
-          <section aria-labelledby="columns-heading" className="flex flex-col gap-4">
-            <div>
-              <h2 id="columns-heading" className="text-xl font-bold tracking-tight">
-                1. Check the columns
-              </h2>
-              <p className="text-sm text-muted">
-                {stage.fileName}: {plural(stage.csv.rows.length, 'row')}. We guessed which column is
-                which; change anything that’s wrong.
-              </p>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {IMPORT_FIELDS.map((field) => {
-                const column = mapping[field]
-                const sample = column ? stage.csv.rows[0]?.[column] : undefined
-                const required = REQUIRED_FIELDS.includes(field)
-                return (
-                  <div key={field} className="flex flex-col gap-1">
-                    <SelectField
-                      id={`map-${field}`}
-                      label={`${FIELD_LABELS[field]}${required ? '' : ' (optional)'}`}
-                      value={column ?? ''}
-                      onChange={(e) =>
-                        setMapping((m) => ({ ...m, [field]: e.target.value || undefined }))
-                      }
-                      error={required && !column ? 'Pick the column with this.' : undefined}
-                    >
-                      <option value="">Not in this file</option>
-                      {stage.csv.headers.map((h) => (
-                        <option key={h} value={h}>
-                          {h}
-                        </option>
-                      ))}
-                    </SelectField>
-                    {sample !== undefined ? (
-                      <p className="text-xs text-muted">e.g. “{sample}”</p>
-                    ) : null}
-                  </div>
-                )
-              })}
-            </div>
-            <RadioCards
-              name="unit"
-              legend="Distances in the file are in"
-              options={[
-                { value: 'km', label: 'Kilometres' },
-                { value: 'mi', label: 'Miles' },
-              ]}
-              value={unit}
-              onChange={setUnit}
-              className="max-w-sm grid-cols-2"
-              compact
-            />
-          </section>
-
-          <section aria-labelledby="preview-heading" className="flex flex-col gap-4">
-            <h2 id="preview-heading" className="text-xl font-bold tracking-tight">
-              2. Preview
-            </h2>
-            {plan ? (
-              <>
-                <p className="text-lg">
-                  <strong>{plural(plan.runs.length, 'run')}</strong> ready to import
-                  {plan.skipped.length
-                    ? `, ${plural(plan.skipped.length, 'row')} will be skipped`
-                    : ''}
-                  .
-                </p>
-                {plan.runs.length ? (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
-                      <caption className="sr-only">Runs to import (first {PREVIEW_ROWS})</caption>
-                      <thead>
-                        <tr className="border-b border-line">
-                          {['Date', 'Distance', 'Time', 'Pace', 'Type (estimated)'].map((c) => (
-                            <th
-                              key={c}
-                              scope="col"
-                              className="whitespace-nowrap py-2 pr-3 font-semibold"
-                            >
-                              {c}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {plan.runs.slice(0, PREVIEW_ROWS).map((r) => (
-                          <tr key={r.id} className="border-b border-line last:border-0">
-                            <td className="whitespace-nowrap py-1.5 pr-3">
-                              {formatShortDate(r.date)}
-                            </td>
-                            <td className="whitespace-nowrap py-1.5 pr-3 tabular-nums">
-                              {formatKm(r.distanceKm)} km
-                            </td>
-                            <td className="whitespace-nowrap py-1.5 pr-3 tabular-nums">
-                              {formatDuration(r.durationSec)}
-                            </td>
-                            <td className="whitespace-nowrap py-1.5 pr-3 tabular-nums">
-                              {formatPace(paceFromTime(r.durationSec, r.distanceKm))} /km
-                            </td>
-                            <td className="whitespace-nowrap py-1.5 pr-3">
-                              {runTypeLabel(r.type)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    {plan.runs.length > PREVIEW_ROWS ? (
-                      <p className="mt-2 text-sm text-muted">
-                        …and {plural(plan.runs.length - PREVIEW_ROWS, 'more run')}.
-                      </p>
-                    ) : null}
-                  </div>
-                ) : null}
-                <SkippedList skipped={plan.skipped} />
-                <p className="text-sm text-muted">
-                  Garmin doesn’t record run type or effort the way ShortPace does, so they’re
-                  estimated from the title and distance. Imported runs count for your charts and
-                  levels; only runs since you started earn XP and coins.
-                </p>
-              </>
-            ) : (
-              <Notice tone="warning">
-                Pick the columns for {missingRequired.map((f) => FIELD_LABELS[f]).join(', ')} to see
-                the preview.
-              </Notice>
-            )}
-            <div className="flex flex-wrap gap-3">
-              <Button
-                variant="cta"
-                onClick={handleImport}
-                disabled={busy || !plan?.runs.length}
-                className="disabled:opacity-50"
-              >
-                {busy
-                  ? 'Saving…'
-                  : plan?.runs.length
-                    ? `Import ${plural(plan.runs.length, 'run')}`
-                    : 'Nothing to import'}
-              </Button>
-              {chooseButton('Choose another file', 'secondary')}
-            </div>
-          </section>
+          <CsvReview
+            key={stage.id}
+            csv={stage.csv}
+            mapping={mapping}
+            setMapping={setMapping}
+            unit={unit}
+            setUnit={setUnit}
+            plan={plan}
+            maxHr={profile && plan ? personalMaxHr(profile.age, [...runs, ...plan.runs]) : null}
+            verb="import"
+            busy={busy}
+            onAccept={handleImport}
+          >
+            <p className="text-sm text-muted">
+              Type and effort are estimated from the title, distance and heart rate. Imported runs
+              count for your charts and levels; only runs since you started earn XP and coins.
+            </p>
+            <div>{chooseButton('Choose another file', 'secondary')}</div>
+          </CsvReview>
         </>
       ) : null}
 

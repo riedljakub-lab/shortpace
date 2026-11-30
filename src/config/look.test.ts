@@ -34,6 +34,7 @@ describe('look', () => {
     const p = parseProfile(old)
     expect(p?.look).toMatchObject({ skin: 'dark', hair: 'bun', runnerClass: 'gym' })
     expect(p).not.toHaveProperty('hasInjury')
+    expect(parseProfile({ ...SAMPLE_PROFILE, category: undefined })?.category).toBe('universal')
     expect(p?.goalPaceSecPerKm).toBe(SAMPLE_PROFILE.goalPaceSecPerKm)
   })
 })

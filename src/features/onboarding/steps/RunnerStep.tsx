@@ -1,6 +1,5 @@
 import { SHORTS_STYLES, shortsStyle } from '../../../config/cosmetics'
 import {
-  BODIES,
   FACIAL_HAIRS,
   HAIR_COLORS,
   HAIRS,
@@ -25,10 +24,9 @@ export function RunnerStep({ draft, update, errors }: StepProps) {
   const { look } = draft
   const set = (patch: Partial<Look>) => update({ look: { ...look, ...patch } })
 
-  function setBody(body: Look['body']) {
-    // The race category is asked in the next step; the body only prefills it.
-    const sex = body === 'female' ? 'women' : 'men'
-    update({ look: { ...look, body }, ...(draft.sexPicked ? {} : { sex }) })
+  /** One answer, two uses: the race category and the avatar's body. */
+  function setCategory(sex: 'women' | 'men') {
+    update({ sex, look: { ...look, body: sex === 'women' ? 'female' : 'male' } })
   }
 
   return (
@@ -53,15 +51,22 @@ export function RunnerStep({ draft, update, errors }: StepProps) {
         onChange={(e) => update({ nickname: e.target.value })}
         error={errors.nickname}
       />
-      <RadioCards
-        name="body"
-        legend="Body"
-        options={cards(BODIES)}
-        value={look.body}
-        onChange={setBody}
-        className="grid-cols-2 max-w-sm"
-        compact
-      />
+      <div className="flex flex-col gap-2">
+        <RadioCards
+          name="sex"
+          legend="Race category"
+          options={[
+            { value: 'women', label: 'Women' },
+            { value: 'men', label: 'Men' },
+          ]}
+          value={draft.sex}
+          onChange={setCategory}
+          error={errors.sex}
+          className="max-w-sm grid-cols-2"
+          compact
+        />
+        <p className="text-sm text-muted">Sets your runner’s body and your age category.</p>
+      </div>
       <RadioCards
         name="runnerClass"
         legend="Class (just for fun, it never changes your plan)"

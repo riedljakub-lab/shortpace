@@ -10,6 +10,8 @@ export const IMPORT_FIELDS = [
   'duration',
   'activityType',
   'avgHr',
+  'maxHr',
+  'climb',
   'title',
 ] as const
 export type ImportField = (typeof IMPORT_FIELDS)[number]
@@ -22,6 +24,8 @@ export const FIELD_LABELS: Record<ImportField, string> = {
   duration: 'Time',
   activityType: 'Activity type',
   avgHr: 'Average heart rate',
+  maxHr: 'Max heart rate',
+  climb: 'Climbing',
   title: 'Title',
 }
 
@@ -34,7 +38,42 @@ export const COLUMN_SYNONYMS: Record<ImportField, string[]> = {
   distance: ['distance', 'distance km', 'distance (km)', 'distance mi', 'vzdálenost', 'vzdalenost'],
   duration: ['time', 'elapsed time', 'moving time', 'duration', 'total time', 'čas', 'cas'],
   activityType: ['activity type', 'type', 'sport', 'typ aktivity', 'typ'],
-  avgHr: ['avg hr', 'average heart rate', 'avg heart rate', 'avg. hr', 'prům. tf', 'průměrná tf'],
+  avgHr: [
+    'průměrný st',
+    'prům. st',
+    'průměrný tep',
+    'průměrná srdeční frekvence',
+    'průměrný srdeční tep',
+    'avg hr',
+    'average heart rate',
+    'avg heart rate',
+    'avg. hr',
+    'prům. tf',
+    'průměrná tf',
+  ],
+  maxHr: [
+    'maximální st',
+    'max. st',
+    'maximální tep',
+    'maximální srdeční frekvence',
+    'maximální srdeční tep',
+    'max hr',
+    'max heart rate',
+    'maximum heart rate',
+    'max. hr',
+    'max. tf',
+    'maximální tf',
+  ],
+  climb: [
+    'total ascent',
+    'elev gain',
+    'elevation gain',
+    'ascent',
+    'celkový výstup',
+    'celkové stoupání',
+    'stoupání',
+    'převýšení',
+  ],
   title: ['title', 'name', 'activity name', 'název', 'nazev'],
 }
 
@@ -60,3 +99,5 @@ export const IMPORTED_EFFORT: Record<RunType, number> = { easy: 4, long: 6, fast
 export const DUPLICATE_TOLERANCE = { km: 0.05, seconds: 60 } as const
 
 export const MILES_TO_KM = 1.609344
+/** Exports in miles write climbing in feet. */
+export const FEET_TO_M = 0.3048

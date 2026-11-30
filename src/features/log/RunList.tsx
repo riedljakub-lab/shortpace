@@ -1,15 +1,19 @@
 import { runTypeLabel } from '../../config/runTypes'
 import { formatShortDate } from '../../domain/dates'
 import { formatDuration, formatKm, formatPace, paceFromTime } from '../../domain/pace'
+import { intensityLabel, intensityOf } from '../../domain/intensity'
 import type { Run } from '../../domain/types'
 import { Button } from '../../ui/Button'
 
 export function RunList({
   runs,
+  maxHr = null,
   spikeRunIds = new Set(),
   onDelete,
 }: {
   runs: Run[]
+  /** Your max heart rate; null = no intensity shown. */
+  maxHr?: number | null
   /** Runs that were more than 10% longer than the longest run of the 30 days before. */
   spikeRunIds?: ReadonlySet<string>
   onDelete: (run: Run) => void
@@ -23,9 +27,13 @@ export function RunList({
       {runs.map((run) => {
         const when = formatShortDate(run.date)
         const km = formatKm(run.distanceKm)
+        const intensity = maxHr === null ? null : intensityOf(run, maxHr)
         const details = [
+          intensity ? `Intensity ${intensityLabel(intensity)}` : null,
           `Effort ${run.effort}/10`,
+          run.elevationGainM !== undefined ? `${run.elevationGainM} m up` : null,
           run.avgHeartRate ? `${run.avgHeartRate} bpm` : null,
+          run.maxHeartRate ? `max ${run.maxHeartRate} bpm` : null,
           run.splitsSecPerKm?.length ? `${run.splitsSecPerKm.length} km splits` : null,
           run.source === 'garmin' ? 'Imported' : null,
         ].filter(Boolean)

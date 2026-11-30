@@ -5,6 +5,7 @@ import type { Profile, Run } from '../domain/types'
 export const SAMPLE_PROFILE: Profile = {
   look: { ...DEFAULT_LOOK, runnerClass: 'trail-runner' },
   distanceClass: '10k',
+  category: 'universal',
   classChosenOn: '2026-11-21',
   sex: 'women',
   age: 34,

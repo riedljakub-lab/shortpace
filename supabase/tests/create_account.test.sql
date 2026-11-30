@@ -42,5 +42,20 @@ select throws_ok($$select create_account(pg_temp.p('{"nickname":"CA_ONE"}'),curr
 select is(pg_temp.rows(),'0/0/0','nothing is left behind');
 select ok(not nickname_free(' ca_ONE '),'a taken nickname is taken');
 select is((select count(*)::int from account),0,'a stranger still sees nobody');
+-- bringing runs along
+create function pg_temp.runs(km numeric) returns jsonb language sql as $$ select jsonb_build_object('nickname','Ca_two','runs',jsonb_build_array(
+ '{"date":"2026-11-01","distance_km":10,"duration_s":3600,"elevation_gain_m":250,"avg_hr":150,"max_hr":181,"type":"easy","effort":4,"source":"garmin"}'::jsonb,
+ jsonb_build_object('id','00000000-0000-0000-0000-00000000b009','account_id','00000000-0000-0000-0000-0000000000a1','date','2026-11-03','distance_km',km,'duration_s',3600,'type','easy','effort',4,'source','garmin'))) $$;
+select throws_ok($$select create_account(pg_temp.p(pg_temp.runs(-1)),current_date)$$,'23514',null,'one bad run stops everything');
+select is(pg_temp.rows(),'0/0/0','and no account is left without its runs');
+select throws_ok($$select create_account(pg_temp.p('{"runs":{}}'),current_date)$$,'22023',null,'runs must be a list');
+select throws_ok($$select create_account(pg_temp.p(pg_temp.runs(8),'{"category":"utmb"}'),current_date)$$,'23514',null,'only our four categories');
+select lives_ok($$select create_account(pg_temp.p(pg_temp.runs(8),'{"category":"trail","goal_elevation_m":180,"can_run_30_min":null}'),current_date)$$,'account with runs');
+select is((select string_agg(coalesce(elevation_gain_m::text,'unknown'),',' order by date) from run),'250,unknown','runs are yours, unknown climbing stays unknown');
+select is((select string_agg(coalesce(max_hr::text,'none'),',' order by date) from run),'181,none','max beats come along');
+select is((select count(*)::int from run where id='00000000-0000-0000-0000-00000000b009'),0,'ids from the file are not used');
+select is((select has_data||' '||category||' '||goal_elevation_m||' '||(can_run_30_min is null) from runner_profile),'true trail 180 true','the server notes that there is data');
+select create_account(pg_temp.p(pg_temp.runs(8)),current_date);
+select is((select count(*)::int from run),2,'a retry does not add the runs again');
 select * from finish();
 rollback;

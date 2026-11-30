@@ -3,6 +3,7 @@ import { LOG_LIMITS as L } from '../../config/logRules'
 import type { RunType } from '../../config/runTypes'
 import { isIsoDate } from '../../domain/dates'
 import { formatPace, paceFromTime, parseDuration, parseKm, parsePace } from '../../domain/pace'
+import { intensityOf, personalMaxHr } from '../../domain/intensity'
 import type { Run } from '../../domain/types'
 
 export interface RunDraft {
@@ -13,6 +14,9 @@ export interface RunDraft {
   /** '1'…'10', or '' until chosen. */
   effort: string
   avgHeartRate: string
+  maxHeartRate: string
+  /** Metres up, or ''. Empty = unknown, 0 = flat. */
+  climbM: string
   notes: string
   /** Optional, e.g. "5:31, 5:28, 5:40". */
   splits: string
@@ -28,6 +32,8 @@ export function emptyRunDraft(today: string): RunDraft {
     type: 'easy',
     effort: '',
     avgHeartRate: '',
+    maxHeartRate: '',
+    climbM: '',
     notes: '',
     splits: '',
   }
@@ -48,6 +54,17 @@ export function livePace(d: RunDraft): number | null {
   const km = parseKm(d.distanceKm)
   const sec = parseDuration(d.duration)
   return km && sec ? paceFromTime(sec, km) : null
+}
+
+/** Intensity to show while typing, or null until the beats make sense. */
+export function liveIntensity(d: RunDraft, age: number, runs: readonly Run[], today: string) {
+  const e = validateRunDraft(d, today)
+  if (!d.avgHeartRate.trim() || e.avgHeartRate || e.maxHeartRate) return null
+  const beats = {
+    avgHeartRate: Number(d.avgHeartRate.trim()),
+    maxHeartRate: d.maxHeartRate.trim() ? Number(d.maxHeartRate.trim()) : undefined,
+  }
+  return intensityOf(beats, personalMaxHr(age, [...runs, beats]))
 }
 
 /** Error message per field. Empty object = ready to save. */
@@ -81,6 +98,20 @@ export function validateRunDraft(d: RunDraft, today: string): RunDraftErrors {
     if (!Number.isInteger(hr) || hr < L.minHeartRate || hr > L.maxHeartRate) {
       e.avgHeartRate = 'Enter beats per minute as a whole number, like 150, or leave it empty.'
     }
+  }
+
+  if (d.maxHeartRate.trim() !== '') {
+    const peak = Number(d.maxHeartRate.trim())
+    if (!Number.isInteger(peak) || peak < L.minHeartRate || peak > L.maxHeartRate) {
+      e.maxHeartRate = 'Enter beats per minute as a whole number, like 175, or leave it empty.'
+    } else if (!e.avgHeartRate && peak < Number(d.avgHeartRate.trim())) {
+      e.maxHeartRate = 'The highest can’t be below the average. Check both numbers.'
+    }
+  }
+
+  const climb = d.climbM.trim()
+  if (climb !== '' && (!/^\d{1,5}$/.test(climb) || Number(climb) > L.maxClimbM)) {
+    e.climbM = 'Enter metres as a whole number, like 120, or leave it empty.'
   }
 
   if (d.notes.length > L.maxNotesLength) {
@@ -117,6 +148,8 @@ export function draftToRun(d: RunDraft, opts: { id: string; now: Date; today: st
     createdAt: opts.now.toISOString(),
   }
   if (d.avgHeartRate.trim()) run.avgHeartRate = Number(d.avgHeartRate.trim())
+  if (d.maxHeartRate.trim()) run.maxHeartRate = Number(d.maxHeartRate.trim())
+  if (d.climbM.trim()) run.elevationGainM = Number(d.climbM.trim())
   if (d.notes.trim()) run.notes = d.notes.trim()
   const splits = d.splits.trim() ? parseSplits(d.splits) : null
   if (splits?.length) run.splitsSecPerKm = splits

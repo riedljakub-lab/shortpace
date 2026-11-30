@@ -51,7 +51,13 @@ export function realityCheck(input: {
   const predictedTime = estimateRaceTime(input.baseline, km)
   if (predictedTime === null) return { status: 'no-baseline', goal }
 
-  const predicted = { timeSec: predictedTime, paceSecPerKm: paceFromTime(predictedTime, km) }
+  return compareWithGoal(
+    { timeSec: predictedTime, paceSecPerKm: paceFromTime(predictedTime, km) },
+    goal,
+  )
+}
+
+export function compareWithGoal(predicted: RaceEstimate, goal: RaceEstimate): RealityCheck {
   const gapSecPerKm = Math.round(predicted.paceSecPerKm - goal.paceSecPerKm)
   return {
     status: gapSecPerKm > 0 ? 'beyond' : 'within-reach',

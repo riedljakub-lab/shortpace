@@ -1,11 +1,11 @@
 // DRAFT weekly training plan generator. All numbers come from config/planRules.ts.
 import {
   PLAN_RULES as R,
-  QUALITY_ORDER,
   QUALITY_SESSIONS,
   SESSION_COPY,
   type QualityKind,
 } from '../config/planRules'
+import { QUALITY_BY_CATEGORY } from '../config/terrain'
 import { addDays, mondayOf, sortWeekdays, WEEKDAY_IDS, type Weekday } from './dates'
 import { isNovice } from './novice'
 import type { Profile } from './types'
@@ -40,6 +40,7 @@ export interface WeekPlan {
 type PlanProfile = Pick<
   Profile,
   | 'distanceClass'
+  | 'category'
   | 'runDays'
   | 'longRunDay'
   | 'canRun30Min'
@@ -143,6 +144,7 @@ export function generateWeekPlan(input: {
 
   // 3. Turn kinds into sessions with targets.
   const easyMin = novice ? R.easyMinutes.novice : R.easyMinutes.experienced[p.distanceClass]
+  const order = QUALITY_BY_CATEGORY[p.category]
   const longKm = longRunTargetKm(p, input.longestRecentKm)
 
   const days: DayPlan[] = WEEKDAY_IDS.map((day, i) => {
@@ -162,7 +164,7 @@ export function generateWeekPlan(input: {
         }
         break
       case 'quality': {
-        const qk = QUALITY_ORDER[qualityDays.indexOf(day) % QUALITY_ORDER.length] ?? 'tempo'
+        const qk = order[qualityDays.indexOf(day) % order.length] ?? 'tempo'
         session = { kind, ...QUALITY_SESSIONS[qk], hard: true, qualityKind: qk }
         break
       }

@@ -53,6 +53,7 @@ describe('guessMapping', () => {
       duration: 'Time', // not "Best Lap Time"
       activityType: 'Activity Type',
       avgHr: 'Avg HR',
+      maxHr: 'Max HR',
       title: 'Title',
     })
   })
@@ -120,5 +121,47 @@ describe('messy values', () => {
     for (const other of ['Cycling', 'Strength Training', 'Walking', 'Pool Swim']) {
       expect(isRunActivity(other), other).toBe(false)
     }
+  })
+})
+
+describe('Czech Garmin export', () => {
+  const headers = [
+    'Typ aktivity',
+    'Datum',
+    'Oblíbené',
+    'Název',
+    'Vzdálenost',
+    'Kalorie',
+    'Čas',
+    'Průměrný ST',
+    'Maximální ST',
+    'Celkový výstup',
+    'Celkový sestup',
+    'Nejlepší čas okruhu',
+  ]
+  const expected = {
+    activityType: 'Typ aktivity',
+    date: 'Datum',
+    title: 'Název',
+    distance: 'Vzdálenost',
+    duration: 'Čas',
+    avgHr: 'Průměrný ST',
+    maxHr: 'Maximální ST',
+    climb: 'Celkový výstup',
+  }
+  it('finds every column, heart rate included', () => {
+    expect(guessMapping(headers)).toEqual(expected)
+  })
+  it('does not care how the file encodes accents, or the letter case', () => {
+    const decomposed = headers.map((h) => h.normalize('NFD').toUpperCase())
+    const found = guessMapping(decomposed)
+    expect(Object.keys(found).sort()).toEqual(Object.keys(expected).sort())
+    expect(found.maxHr?.normalize('NFC')).toBe('MAXIMÁLNÍ ST')
+  })
+  it('never mixes up average and max', () => {
+    expect(guessMapping(['Maximální ST', 'Průměrný ST'])).toEqual({
+      avgHr: 'Průměrný ST',
+      maxHr: 'Maximální ST',
+    })
   })
 })

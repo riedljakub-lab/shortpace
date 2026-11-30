@@ -1,0 +1,7 @@
+Activity Type,Date,Favorite,Title,Distance,Calories,Time,Avg HR,Max HR,Avg Pace,Total Ascent,Total Descent
+Trail Running,2026-11-28 08:00:00,false,Long trail day,16.00,1200,02:18:00,150,172,6:53,820,815
+Trail Running,2026-11-24 17:30:00,false,Evening trail,10.00,760,01:00:00,152,170,6:00,"1,200",1190
+Running,2026-11-20 07:00:00,false,Flat easy,8.00,560,00:46:00,141,155,5:45,0,0
+Trail Running,2026-11-17 17:30:00,false,Hill repeats,7.50,600,01:04:00,165,182,6:16,410,410
+Running,2026-11-12 07:00:00,false,No barometer,9.00,610,00:52:00,143,158,5:47,--,--
+Cycling,2026-11-10 17:00:00,false,Commute,12.40,300,00:35:00,120,140,--,90,90

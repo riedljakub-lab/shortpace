@@ -84,4 +84,38 @@ describe('Log a run', () => {
     expect(savedRuns()).toEqual([])
     expect(screen.getByText('No runs yet. Log your first one above.')).toBeInTheDocument()
   })
+
+  it('opens More details when the climbing is wrong, and shows climbing in the list', () => {
+    openLog([sampleRun({ elevationGainM: 0 })])
+    expect(screen.getByText(/0 m up/)).toBeInTheDocument()
+    type('Date', '2026-11-20')
+    type('Distance (km)', '8')
+    type(/^Time/, '47:00')
+    fireEvent.click(screen.getByRole('radio', { name: 'Effort 6 of 10' }))
+    type('Climbing (m)', 'lots')
+    fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
+    expect(screen.getByLabelText('Climbing (m)').closest('details')).toHaveAttribute('open')
+    type('Climbing (m)', '120')
+    fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
+    expect(savedRuns()).toHaveLength(2)
+    expect(screen.getByText(/120 m up/)).toBeInTheDocument()
+  })
+
+  it('shows intensity live and in the list, and never without beats', () => {
+    openLog([sampleRun({ id: 'plain' })])
+    expect(screen.queryByText(/Intensity/)).not.toBeInTheDocument()
+    type('Date', '2026-11-20')
+    type('Distance (km)', '8')
+    type(/^Time/, '47:00')
+    fireEvent.click(screen.getByRole('radio', { name: 'Effort 6 of 10' }))
+    type('Average heart rate (bpm)', '150')
+    expect(screen.getByText('4 Threshold')).toBeInTheDocument()
+    type('Highest heart rate (bpm)', '176')
+    expect(screen.getByText('5 Extreme')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
+    expect(savedRuns().find((r: { id: string }) => r.id !== 'plain')).toMatchObject({
+      maxHeartRate: 176,
+    })
+    expect(screen.getByText(/Intensity 5 Extreme.*max 176 bpm/)).toBeInTheDocument()
+  })
 })
