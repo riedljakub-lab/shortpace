@@ -10,7 +10,7 @@ import { SAMPLE_PROFILE, sampleRun } from '../../test/fixtures'
 function openHome(runs: Run[], profile: Profile = SAMPLE_PROFILE) {
   localStorage.setItem(PROFILE_KEY, JSON.stringify({ version: PROFILE_VERSION, profile }))
   localStorage.setItem(RUNS_KEY, JSON.stringify({ version: 1, runs }))
-  window.location.hash = '#/'
+  window.location.hash = '#/home'
   render(<App />)
 }
 

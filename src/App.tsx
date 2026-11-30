@@ -1,11 +1,13 @@
 import { lazy, Suspense } from 'react'
-import { HashRouter, Route, Routes } from 'react-router'
+import { HashRouter, Navigate, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { LoginPage } from './features/auth/LoginPage'
 import { DataGate } from './data/DataGate'
 import { ImportPage } from './features/import/ImportPage'
 import { LogPage } from './features/log/LogPage'
 import { OnboardingPage } from './features/onboarding/OnboardingPage'
+import { MessagesPage } from './features/messages/MessagesPage'
+import { ProfilePage } from './features/profile/ProfilePage'
 import { PlanPage } from './features/plan/PlanPage'
 import { SettingsPage } from './features/settings/SettingsPage'
 import { ShopPage } from './features/shop/ShopPage'
@@ -16,7 +18,7 @@ import { PlaceholderPage } from './pages/PlaceholderPage'
 // The dashboard (and its chart library) loads only when you open it, keeping the app fast.
 const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'))
 
-// HashRouter: URLs look like /shortpace/#/plan. GitHub Pages can't serve /shortpace/plan
+// HashRouter: URLs look like /shortpace/#/log. GitHub Pages can't serve /shortpace/log
 // directly on refresh, but the part after # never reaches the server, so it always works.
 export default function App() {
   return (
@@ -30,8 +32,12 @@ export default function App() {
               <Route path="login" element={<LoginPage />} />
             </Route>
             <Route element={<AppShell />}>
-              <Route index element={<HomePage />} />
-              <Route path="plan" element={<PlanPage />} />
+              <Route index element={<PlanPage />} />
+              <Route path="home" element={<HomePage />} />
+              {/* The old address of the plan. */}
+              <Route path="plan" element={<Navigate to="/" replace />} />
+              <Route path="messages" element={<MessagesPage />} />
+              <Route path="profile" element={<ProfilePage />} />
               <Route path="log" element={<LogPage />} />
               <Route path="import" element={<ImportPage />} />
               <Route

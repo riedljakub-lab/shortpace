@@ -138,6 +138,14 @@ export function SettingsPage() {
             : 'Everything stays in this browser. Nothing is sent anywhere. Export a backup to keep it safe or to move to another device.'}
         </p>
         <p>
+          <Link
+            to="/profile"
+            className="font-semibold text-accent underline-offset-4 hover:underline"
+          >
+            Edit your profile and runner
+          </Link>
+        </p>
+        <p>
           Runs in Garmin Connect?{' '}
           <Link
             to="/import"

@@ -210,6 +210,12 @@ export async function loadAccount(db: SupabaseClient, userId: string): Promise<D
         const { error } = await db.rpc('switch_distance', { p_to: to, p_today: todayIso() })
         return !error
       },
+      updateProfile: async (changes) => {
+        const { error } = await db.rpc('update_my_profile', { p: changes })
+        if (!error) return 'saved'
+        if (error.code === '23505') return 'nickname-taken'
+        return error.code === 'P0001' ? 'has-trainees' : 'failed'
+      },
     },
     lastSeenLevel: () => seen,
     setLastSeenLevel: (level) => {

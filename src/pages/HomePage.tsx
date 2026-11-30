@@ -1,4 +1,4 @@
-import { Link, Navigate, useLocation } from 'react-router'
+import { Link, Navigate } from 'react-router'
 import { distanceClass } from '../config/distances'
 import { runnerClassName } from '../config/look'
 import { classLockStatus } from '../domain/classLock'
@@ -20,15 +20,12 @@ import { shortsStyle } from '../config/cosmetics'
 import { coinBalance } from '../domain/wallet'
 import { useWallet } from '../wallet/walletContext'
 import { Avatar } from '../ui/Avatar'
-import { Notice } from '../ui/Notice'
 
 export function HomePage() {
   const { profile } = useProfile()
   const { runs } = useRuns()
   const { wallet, events } = useWallet()
   const { source } = useData()
-  const location = useLocation()
-  const saveFailed = (location.state as { saveFailed?: boolean } | null)?.saveFailed === true
 
   // New here? The avatar screen is the first thing you see.
   if (!profile) return <Navigate to="/onboarding" replace />
@@ -49,13 +46,6 @@ export function HomePage() {
 
   return (
     <section className="flex flex-col gap-8">
-      {saveFailed ? (
-        <Notice tone="warning">
-          This browser didn’t let us save your profile (private mode?). It will be gone when you
-          close the tab.
-        </Notice>
-      ) : null}
-
       <LevelUpGate level={progress.level} />
 
       <RestDayAlert />
@@ -79,6 +69,14 @@ export function HomePage() {
               {formatPace(profile.goalPaceSecPerKm)} /km
             </span>
           </p>
+          <p>
+            <Link
+              to="/profile"
+              className="font-semibold text-accent underline-offset-4 hover:underline"
+            >
+              Edit profile
+            </Link>
+          </p>
         </div>
       </div>
 
@@ -97,7 +95,7 @@ export function HomePage() {
             </p>
             <p className="text-sm text-muted">{todaysSession.detail}</p>
           </div>
-          <Link to="/plan" className="font-semibold text-accent underline-offset-4 hover:underline">
+          <Link to="/" className="font-semibold text-accent underline-offset-4 hover:underline">
             See your week
           </Link>
         </section>

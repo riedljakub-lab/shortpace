@@ -19,6 +19,8 @@ export interface Rewards {
   wallet: Wallet
 }
 
+export type ProfileSaved = 'saved' | 'nickname-taken' | 'has-trainees' | 'failed'
+
 /** What only the server may do, because it decides prices and rewards. */
 export interface Bank {
   /** Pays what was earned since last time, then reads the ledger. null = couldn't reach it. */
@@ -26,6 +28,8 @@ export interface Bank {
   buyShorts(id: ShortsStyleId): Promise<boolean>
   wearShorts(id: ShortsStyleId): Promise<boolean>
   switchDistance(to: DistanceClassId): Promise<boolean>
+  /** Account, avatar and profile together, or nothing. */
+  updateProfile(changes: object): Promise<ProfileSaved>
 }
 
 /** One person's data, wherever it lives. Screens never know which kind they use. */

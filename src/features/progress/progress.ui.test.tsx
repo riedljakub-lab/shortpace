@@ -19,10 +19,10 @@ function series(lastDate: string, count: number, pace: number): Run[] {
   })
 }
 
-function openHome(runs: Run[], p: Profile = profile) {
+function openHome(runs: Run[], p: Profile = profile, hash = '#/home') {
   localStorage.setItem(PROFILE_KEY, JSON.stringify({ version: PROFILE_VERSION, profile: p }))
   localStorage.setItem(RUNS_KEY, JSON.stringify({ version: 1, runs }))
-  window.location.hash = '#/'
+  window.location.hash = hash
   render(<App />)
 }
 
@@ -69,6 +69,16 @@ describe('Shorts progression on Home', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Nice!' }))
     expect(screen.queryByText(/Level up!/)).not.toBeInTheDocument()
     expect(localStorage.getItem(LAST_SEEN_LEVEL_KEY)).toBe('2')
+  })
+
+  it('celebrates on Plan too, because that is where people land', () => {
+    setToday('2026-10-04')
+    localStorage.setItem(LAST_SEEN_LEVEL_KEY, '1')
+    openHome(series('2026-10-04', 12, 339), profile, '#/')
+    expect(screen.getByRole('heading', { level: 1, name: 'Your plan' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Nice!' }))
+    fireEvent.click(screen.getByRole('link', { name: 'ShortPace home' }))
+    expect(screen.queryByText(/Level up!/)).not.toBeInTheDocument() // once is enough
   })
 
   it('shows the cargo pocket message kindly when easy runs get slower', () => {

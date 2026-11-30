@@ -103,7 +103,7 @@ export default function DashboardPage() {
                   />
                 </div>
                 <Link
-                  to="/"
+                  to="/home"
                   className="text-sm font-semibold text-accent underline-offset-4 hover:underline"
                 >
                   What’s missing

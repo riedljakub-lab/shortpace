@@ -10,7 +10,7 @@ import { birthYears } from '../../domain/ageCategory'
 import type { Category, Terrain } from '../../config/terrain'
 import { runToRow } from '../../data/accountSource'
 import { addDays } from '../../domain/dates'
-import { goalCheck, needsTerrain, type GoalCheck } from '../../domain/goalCheck'
+import { GOAL_STATUS, goalCheck, needsTerrain, type GoalCheck } from '../../domain/goalCheck'
 import { suggestLongRunDay } from '../../domain/longRunDay'
 import { classifyImported } from '../../import/classify'
 import { fitnessFromRuns } from '../../domain/novice'
@@ -83,7 +83,7 @@ export const INITIAL_DRAFT: OnboardingDraft = {
 const L = PROFILE_LIMITS
 const PACE_RANGE = `between ${formatPace(L.fastestPaceSecPerKm)} and ${formatPace(L.slowestPaceSecPerKm)}`
 
-function paceError(text: string, what: string): string | undefined {
+export function paceError(text: string, what: string): string | undefined {
   const pace = parsePace(text)
   if (pace === null) return `Enter ${what} as minutes:seconds, like 6:15.`
   if (pace < L.fastestPaceSecPerKm || pace > L.slowestPaceSecPerKm) {
@@ -244,11 +244,6 @@ export function draftToProfile(d: OnboardingDraft, now: Date = new Date()): Prof
 export function draftToAccount(d: OnboardingDraft, now: Date = new Date()) {
   const p = draftToProfile(d, now)
   const { check, goalClimbM } = draftGoalCheck(d, now)
-  const goal_status = {
-    'within-reach': 'realistic',
-    beyond: 'over-ambitious',
-    'no-baseline': 'unchecked',
-  }
   return {
     nickname: d.nickname.trim(),
     real_name: d.realName.trim(),
@@ -280,7 +275,7 @@ export function draftToAccount(d: OnboardingDraft, now: Date = new Date()) {
       ran_regularly_3_months: d.hasData ? null : p.ranRegularly3Months,
       goal_pace_s: p.goalPaceSecPerKm,
       goal_elevation_m: d.hasData ? goalClimbM : null,
-      goal_status: goal_status[check.status],
+      goal_status: GOAL_STATUS[check.status],
     },
     runs: d.hasData ? draftRuns(d, now).map(runToRow) : [],
   }

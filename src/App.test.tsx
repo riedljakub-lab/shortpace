@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { PROFILE_KEY, PROFILE_VERSION } from './storage/storage'
 import { SAMPLE_PROFILE } from './test/fixtures'
@@ -104,6 +104,8 @@ describe('App', () => {
   it('shows the saved profile on Home and navigates between sections', () => {
     saveSampleProfile()
     render(<App />)
+    expect(heading('Your plan')).toBeInTheDocument() // the landing page
+    fireEvent.click(screen.getByRole('link', { name: 'ShortPace home' }))
     expect(heading('Training for the 10K')).toBeInTheDocument()
     const [planLink] = screen.getAllByRole('link', { name: 'Plan' })
     if (!planLink) throw new Error('Plan link not found')
@@ -147,6 +149,8 @@ describe('Onboarding', () => {
     expect(screen.queryByText(SAFETY_LINE)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
 
+    expect(heading('Your plan')).toBeInTheDocument() // the landing page
+    fireEvent.click(screen.getByRole('link', { name: 'ShortPace home' }))
     expect(heading('Training for the Half marathon')).toBeInTheDocument()
     expect(screen.getByText('Locked for 30 more days')).toBeInTheDocument()
 
@@ -163,6 +167,18 @@ describe('Onboarding', () => {
     })
   })
 
+  it('tells you on the landing page when the browser refused to save', () => {
+    render(<App />)
+    goToRealityCheck()
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full')
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
+    setItem.mockRestore()
+    expect(heading('Your plan')).toBeInTheDocument()
+    expect(screen.getByText(/didn’t let us save your profile/)).toBeInTheDocument()
+  })
+
   it('warns when the goal is faster than the prediction, but lets you keep it', () => {
     render(<App />)
     // 25:00 5K predicts 52:07 for 10K (5:13/km). Goal 5:00/km is 13 s/km faster.
@@ -170,6 +186,8 @@ describe('Onboarding', () => {
     expect(screen.getByText('Ambitious goal.')).toBeInTheDocument()
     expect(screen.getByText(/13 s\/km \(4.2%\)/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
+    expect(heading('Your plan')).toBeInTheDocument() // the landing page
+    fireEvent.click(screen.getByRole('link', { name: 'ShortPace home' }))
     expect(heading('Training for the 10K')).toBeInTheDocument()
   })
 
@@ -198,6 +216,8 @@ describe('Onboarding', () => {
     expect(screen.getByText('Your goal for the 5K')).toBeInTheDocument()
     expect(screen.getByText(SAFETY_LINE)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
+    expect(heading('Your plan')).toBeInTheDocument() // the landing page
+    fireEvent.click(screen.getByRole('link', { name: 'ShortPace home' }))
     expect(heading('Training for the 5K')).toBeInTheDocument()
   })
 
@@ -205,6 +225,8 @@ describe('Onboarding', () => {
     render(<App />)
     goToRealityCheck({ distance: /^Marathon/, regular: 'No', baseline: 'unknown', goal: '7:00' })
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
+    expect(heading('Your plan')).toBeInTheDocument() // the landing page
+    fireEvent.click(screen.getByRole('link', { name: 'ShortPace home' }))
     expect(heading('Training for the Marathon')).toBeInTheDocument()
   })
 

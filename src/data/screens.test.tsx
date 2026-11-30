@@ -140,6 +140,7 @@ const bank = (over: Partial<Bank>): Bank => ({
   buyShorts: async () => true,
   wearShorts: async () => true,
   switchDistance: async () => true,
+  updateProfile: async () => 'saved',
   ...over,
 })
 

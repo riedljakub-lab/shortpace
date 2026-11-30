@@ -68,6 +68,7 @@ export function OnboardingPage() {
   const [busy, setBusy] = useState(false)
   const working = useRef(false)
   const [problem, setProblem] = useState<string | null>(null)
+  const [saveFailed, setSaveFailed] = useState(false)
   const [loginExists, setLoginExists] = useState(status === 'in')
   const navigate = useNavigate()
   const [draft, setDraft] = useState<OnboardingDraft>(INITIAL_DRAFT)
@@ -91,7 +92,7 @@ export function OnboardingPage() {
 
   // Already onboarded (e.g. typed the URL): no second chance to change class during the lock.
   // Logged out with a backend, old data in this browser doesn't stop you making an account.
-  if (profile && status !== 'out') return <Navigate to="/" replace />
+  if (profile && status !== 'out') return <Navigate to="/" replace state={{ saveFailed }} />
 
   const stepId = steps[stepIndex] ?? 'runner'
   const { title, intro, Component } = STEPS[stepId]
@@ -160,7 +161,7 @@ export function OnboardingPage() {
     saveWallet({ ...EMPTY_WALLET, equippedShorts: draft.shorts })
     if (draft.hasData) afterSave(addRuns(draftRuns(draft)), () => undefined)
     afterSave(saveProfile(draftToProfile(draft)), (saved) => {
-      void navigate('/', { replace: true, state: { saveFailed: !saved } })
+      setSaveFailed(!saved) // the redirect above carries it to the plan
     })
   }
 

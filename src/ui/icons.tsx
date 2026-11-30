@@ -23,11 +23,10 @@ function Icon({ children, ...props }: IconProps) {
   )
 }
 
-export function HomeIcon(props: IconProps) {
+export function MessageIcon(props: IconProps) {
   return (
     <Icon {...props}>
-      <path d="M3 11 12 4l9 7" />
-      <path d="M5 10v10h14V10" />
+      <path d="M4 5h16v11H10l-5 4v-4H4Z" />
     </Icon>
   )
 }

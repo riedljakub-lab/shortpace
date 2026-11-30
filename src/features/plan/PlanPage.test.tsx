@@ -57,7 +57,7 @@ describe('Plan page', () => {
   })
 
   it('shows today’s session on Home', () => {
-    open('#/')
+    open('#/home')
     const today = screen.getByRole('region', { name: 'Today' })
     expect(today).toHaveTextContent('Long run · 8.5 km')
     expect(within(today).getByRole('link', { name: 'See your week' })).toBeInTheDocument()

@@ -14,9 +14,9 @@ import {
 } from '../config/terrain'
 import { addDays } from './dates'
 import { paceFromTime, timeFromPace } from './pace'
-import { compareWithGoal, type RealityCheck } from './realityCheck'
+import { compareWithGoal, realityCheck, type RealityCheck } from './realityCheck'
 import { exponentFor, predictTime } from './riegel'
-import type { Run } from './types'
+import type { Profile, Run } from './types'
 
 export const flatKm = (km: number, climbM: number): number => km + climbM / CLIMB_M_PER_FLAT_KM
 
@@ -110,6 +110,23 @@ export function goalCheck(input: GoalCheckInput): GoalCheck {
     goalClimbM,
   }
 }
+
+/** The check for someone who already has a profile: their answers, or else their runs. */
+export function profileGoalCheck(
+  profile: Profile,
+  runs: readonly Run[],
+  today: string,
+): RealityCheck {
+  return profile.baseline.kind === 'unknown'
+    ? goalCheck({ ...profile, runs, terrain: null, today }).check
+    : realityCheck(profile)
+}
+
+export const GOAL_STATUS = {
+  'within-reach': 'realistic',
+  beyond: 'over-ambitious',
+  'no-baseline': 'unchecked',
+} as const
 
 /** A pace today's fitness supports, or null when there is nothing to suggest. */
 export function suggestedPace(check: RealityCheck): number | null {
