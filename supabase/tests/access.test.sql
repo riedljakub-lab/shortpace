@@ -12,7 +12,7 @@ insert into account (id,nickname,real_name,is_coach) values
  ('00000000-0000-0000-0000-0000000000c2','t_ex','Test Ex',true),
  ('00000000-0000-0000-0000-0000000000a1','t_trainee','Test Trainee',false),
  ('00000000-0000-0000-0000-0000000000a2','t_stranger','Test Stranger',true);
-insert into avatar values ('00000000-0000-0000-0000-0000000000a1','male','street','a','b','c','none','d','e','street','f');
+insert into avatar values ('00000000-0000-0000-0000-0000000000a1','male','street','a','b','c','none','d','charcoal','street','f');
 insert into runner_profile (account_id,sex,birth_year,distance_class,category,has_data,run_days,long_run_day,goal_pace_s)
  values ('00000000-0000-0000-0000-0000000000a1','men',extract(year from current_date)::int-37,'10k','trail',true,'{tue,sat}','sat',300);
 insert into run (id,account_id,date,distance_km,duration_s,type,effort,source) values
@@ -73,8 +73,13 @@ select throws_ok($$select 1 from invitation$$,'42501',null,'invitations are clos
 select throws_ok($$insert into message(conversation_id,sender_id,kind,body) values('00000000-0000-0000-0000-000000009001','00000000-0000-0000-0000-0000000000c1','text','fake')$$,'42501',null,'cannot write as someone else');
 select throws_ok($$insert into message(conversation_id,sender_id,kind,body) values('00000000-0000-0000-0000-000000009002','00000000-0000-0000-0000-0000000000a1','text','x')$$,'42501',null,'cannot write into an ended chat');
 select throws_ok($$update run set account_id='00000000-0000-0000-0000-0000000000a2'$$,'42501',null,'cannot hand a run to someone else');
-update runner_profile set age_category='M90';
-select is((select age_category from runner_profile),'M35','age category cannot be changed');
+select throws_ok($$update runner_profile set age_category='M90'$$,'42501',null,'age category cannot be changed');
+select throws_ok($$update runner_profile set distance_class='5k'$$,'42501',null,'distance cannot be changed for free');
+select throws_ok($$update runner_profile set class_chosen_on='2020-01-01'$$,'42501',null,'start date cannot be moved');
+select is(pg_temp.affected($$update plan_session set kind='rest'$$),0,'runner cannot rewrite their own plan');
+select is(pg_temp.affected($$delete from plan_session$$),0,'runner cannot delete their own plan');
+select throws_ok($$insert into plan_week(account_id,week_start) values('00000000-0000-0000-0000-0000000000a1','2026-11-16')$$,'42501',null,'runner cannot insert a week directly');
+select throws_ok($$update avatar set shorts_style='checkered'$$,'23514',null,'cannot wear shorts you do not own');
 select throws_ok($$update runner_profile set birth_year=extract(year from current_date)::int-17$$,'23514',null,'18+ only');
 
 -- active coach

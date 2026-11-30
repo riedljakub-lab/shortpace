@@ -7,7 +7,8 @@ import { formatPace } from '../domain/pace'
 import { longestRecentKm } from '../domain/history'
 import { SPLIT_FROM_LEVEL } from '../config/levels'
 import { progression } from '../domain/levels'
-import { generateWeekPlan } from '../domain/plan'
+import { useData } from '../data/dataContext'
+import { weekPlanFor } from '../data/ledger'
 import { sessionTarget } from '../features/plan/sessionText'
 import { RestDayAlert } from '../features/guard/GuardNotice'
 import { LevelUpGate } from '../features/progress/LevelUpGate'
@@ -24,7 +25,8 @@ import { Notice } from '../ui/Notice'
 export function HomePage() {
   const { profile } = useProfile()
   const { runs } = useRuns()
-  const { wallet } = useWallet()
+  const { wallet, events } = useWallet()
+  const { source } = useData()
   const location = useLocation()
   const saveFailed = (location.state as { saveFailed?: boolean } | null)?.saveFailed === true
 
@@ -34,12 +36,12 @@ export function HomePage() {
   const cls = distanceClass(profile.distanceClass)
   const today = todayIso()
   const lock = classLockStatus(profile.classChosenOn, today)
-  const todaysSession = generateWeekPlan({
+  const todaysSession = weekPlanFor(source.week, {
     profile,
     weekOf: today,
     longestRecentKm: longestRecentKm({ profile, runs, onDate: today }),
   }).days.find((d) => d.date === today)?.session
-  const progress = progression(profile, runs, today)
+  const progress = progression(profile, runs, today, events)
   const shorts = shortsStyle(wallet.equippedShorts)
   const days = profile.runDays
     .map((id) => WEEKDAYS.find((d) => d.id === id)?.short ?? id)

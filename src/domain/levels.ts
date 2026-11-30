@@ -184,8 +184,14 @@ function requirementsFor(level: number, s: Snapshot, profile: Profile): Requirem
   ]
 }
 
-export function progression(profile: Profile, runs: readonly Run[], today: string): Progression {
-  const events = earningEvents(profile, runs, today)
+export function progression(
+  profile: Profile,
+  runs: readonly Run[],
+  today: string,
+  /** Rewards from the ledger. Logged out there is none, so they are calculated. */
+  paid: EarningEvent[] | null = null,
+): Progression {
+  const events = paid ?? earningEvents(profile, runs, today)
   const { xp, coins } = totals(events)
   const baseline = baselineEstimate(profile, runs)
 

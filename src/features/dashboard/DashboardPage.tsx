@@ -38,14 +38,14 @@ import { signedSec } from './format'
 export default function DashboardPage() {
   const { profile } = useProfile()
   const { runs } = useRuns()
-  const { wallet } = useWallet()
+  const { wallet, events } = useWallet()
 
   if (!profile) return <Navigate to="/onboarding" replace />
 
   const today = todayIso()
   const colors = CHART_COLORS
   const goal = profile.goalPaceSecPerKm
-  const progress = progression(profile, runs, today)
+  const progress = progression(profile, runs, today, events)
   const shorts = shortsStyle(wallet.equippedShorts)
   const ghost = ghostGap(profile, runs, today)
   const gap = gapSummary(runs, goal)

@@ -1,10 +1,15 @@
 import { createContext, useContext } from 'react'
+import type { EarningEvent } from '../domain/economy'
 import type { Wallet } from '../domain/wallet'
 
 export interface WalletContextValue {
   wallet: Wallet
   /** Returns false if the browser refused to save. */
   saveWallet: (wallet: Wallet) => boolean
+  /** Rewards from the ledger, or null when they are calculated (logged out). */
+  events: EarningEvent[] | null
+  /** Pays new rewards and reads the ledger again. */
+  refresh: () => Promise<void>
 }
 
 export const WalletContext = createContext<WalletContextValue | null>(null)

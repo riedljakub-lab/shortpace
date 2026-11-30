@@ -21,6 +21,15 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     [source, profile],
   )
 
+  const switchDistance = useCallback(
+    async (to: Profile['distanceClass']) => {
+      const ok = await (source.bank?.switchDistance(to).catch(() => false) ?? false)
+      if (ok) setProfile((p) => p && { ...p, distanceClass: to })
+      return ok
+    },
+    [source],
+  )
+
   const deleteProfile = useCallback(() => {
     if (source.kind === 'account') return
     source.deleteProfile()
@@ -28,8 +37,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   }, [source])
 
   const value = useMemo(
-    () => ({ profile, saveProfile, deleteProfile }),
-    [profile, saveProfile, deleteProfile],
+    () => ({ profile, saveProfile, switchDistance, deleteProfile }),
+    [profile, saveProfile, switchDistance, deleteProfile],
   )
   return <ProfileContext value={value}>{children}</ProfileContext>
 }

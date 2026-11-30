@@ -1,3 +1,7 @@
+import type { ShortsStyleId } from '../config/cosmetics'
+import type { DistanceClassId } from '../config/distances'
+import type { EarningEvent } from '../domain/economy'
+import type { WeekPlan } from '../domain/plan'
 import type { Profile, Run } from '../domain/types'
 import type { Wallet } from '../domain/wallet'
 
@@ -10,12 +14,31 @@ export function afterSave(saved: Saved, then: (ok: boolean) => void) {
   else void saved.catch(() => false).then(then)
 }
 
+export interface Rewards {
+  events: EarningEvent[]
+  wallet: Wallet
+}
+
+/** What only the server may do, because it decides prices and rewards. */
+export interface Bank {
+  /** Pays what was earned since last time, then reads the ledger. null = couldn't reach it. */
+  settle(): Promise<Rewards | null>
+  buyShorts(id: ShortsStyleId): Promise<boolean>
+  wearShorts(id: ShortsStyleId): Promise<boolean>
+  switchDistance(to: DistanceClassId): Promise<boolean>
+}
+
 /** One person's data, wherever it lives. Screens never know which kind they use. */
 export interface DataSource {
   kind: 'browser' | 'account'
   profile: Profile | null
   runs: Run[]
   wallet: Wallet
+  /** This week's stored plan. null = no stored plans (logged out). */
+  week: WeekPlan | null
+  /** Paid rewards. null = calculated from the runs (logged out). */
+  events: EarningEvent[] | null
+  bank: Bank | null
   lastSeenLevel(): number | null
   setLastSeenLevel(level: number): void
   saveProfile(next: Profile, previous: Profile | null): Saved

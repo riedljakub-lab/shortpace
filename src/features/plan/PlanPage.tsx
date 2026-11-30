@@ -4,7 +4,9 @@ import { PLAN_IS_DRAFT } from '../../config/planRules'
 import { addDays, formatShortDate, mondayOf, todayIso, weekdayLabel } from '../../domain/dates'
 import { checkSpike, spikeMessage, type GuardMessage } from '../../domain/guard'
 import { longestRecentKm } from '../../domain/history'
-import { baseWeeksFor, generateWeekPlan, type DayPlan } from '../../domain/plan'
+import { baseWeeksFor, type DayPlan } from '../../domain/plan'
+import { useData } from '../../data/dataContext'
+import { weekPlanFor } from '../../data/ledger'
 import { useProfile } from '../../profile/profileContext'
 import { useRuns } from '../../runs/runsContext'
 import { Button } from '../../ui/Button'
@@ -74,6 +76,7 @@ function DayCard({
 export function PlanPage() {
   const { profile } = useProfile()
   const { runs } = useRuns()
+  const { source } = useData()
   const [weeksAhead, setWeeksAhead] = useState(0)
 
   if (!profile) return <Navigate to="/onboarding" replace />
@@ -85,7 +88,7 @@ export function PlanPage() {
     runs,
     onDate: weeksAhead === 0 ? today : weekOf,
   })
-  const plan = generateWeekPlan({ profile, weekOf, longestRecentKm: recentLongest })
+  const plan = weekPlanFor(source.week, { profile, weekOf, longestRecentKm: recentLongest })
   // Spike guard on planned runs too (rare: the generator already stays within +10%).
   const warningFor = (day: DayPlan) =>
     day.session.targetKm === undefined
@@ -119,7 +122,7 @@ export function PlanPage() {
           </h2>
           <p className="text-sm text-muted">
             {formatShortDate(firstDay)} – {formatShortDate(lastDay)}
-            {weeksAhead === 0 ? ' · this week' : ''}
+            {weeksAhead === 0 ? ' · this week' : source.week ? ' · preview' : ''}
           </p>
         </div>
         <div className="flex gap-2">

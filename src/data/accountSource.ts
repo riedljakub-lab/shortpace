@@ -1,11 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { AvatarId } from '../config/avatars'
 import type { PersonaId } from '../config/personas'
-import { addDays, todayIso } from '../domain/dates'
+import { addDays, mondayOf, todayIso } from '../domain/dates'
 import type { Profile, Run } from '../domain/types'
 import { parseRun, sortRunsNewestFirst } from '../storage/runSchema'
-import { createWalletRepository, WALLET_KEY, type KeyValueStore } from '../storage/storage'
-import type { DataSource } from './dataSource'
+import type { DataSource, Rewards } from './dataSource'
+import { missingWeeks, rowsToEvents, rowsToWallet, rowsToWeek, weekToRow } from './ledger'
 
 type Row = Record<string, unknown>
 const PAGE = 1000 // the API returns at most 1000 rows at a time
@@ -79,8 +79,7 @@ export function rowsToProfile(p: Row, avatar: Row | null, runs: Run[], today: st
 export function profileToRow(p: Profile): Row {
   const row: Row = {
     birth_year: Number(p.createdAt.slice(0, 4)) - p.age,
-    distance_class: p.distanceClass,
-    class_chosen_on: p.classChosenOn,
+    // Distance and start date are missing on purpose: only the server changes those.
     run_days: p.runDays,
     long_run_day: p.longRunDay,
     longest_run_km: p.longestRunKm30d,
@@ -103,32 +102,32 @@ export function changedColumns(next: Profile, previous: Profile | null): Row {
 }
 
 /** Throws if anything can't be loaded: half-loaded data would look like lost data. */
-export async function loadAccount(
-  db: SupabaseClient,
-  userId: string,
-  store: KeyValueStore | null,
-): Promise<DataSource> {
+export async function loadAccount(db: SupabaseClient, userId: string): Promise<DataSource> {
   const one = async (table: string, key: string) => {
     const { data, error } = await db.from(table).select('*').eq(key, userId).maybeSingle()
     if (error) throw new Error(error.message)
     return data as Row | null
   }
-  const loadRuns = async () => {
+  /** Every row, page by page. */
+  const all = async (table: string, sortBy: string) => {
     const rows: Row[] = []
     for (;;) {
       // Always filter by account: a coach may READ trainees' runs, but these screens are "mine".
       const { data, error } = await db
-        .from('run')
+        .from(table)
         .select('*')
         .eq('account_id', userId)
-        .order('date', { ascending: false })
+        .order(sortBy, { ascending: false })
         .order('id')
         .range(rows.length, rows.length + PAGE - 1)
       if (error) throw new Error(error.message)
       rows.push(...((data ?? []) as Row[]))
       if (!data || data.length < PAGE) break
     }
-    const runs = rows.map(rowToRun)
+    return rows
+  }
+  const loadRuns = async () => {
+    const runs = (await all('run', 'date')).map(rowToRun)
     if (runs.some((r) => r === null)) throw new Error('A saved run could not be read')
     return sortRunsNewestFirst(runs.filter((r): r is Run => r !== null))
   }
@@ -138,15 +137,77 @@ export async function loadAccount(
     one('runner_profile', 'account_id'),
     loadRuns(),
   ])
-  // Purchases stay in the browser until the V3 ledger, separately for each account.
-  const wallet = createWalletRepository(store, `${WALLET_KEY}:${userId}`)
+  const today = todayIso()
+  const profile = profileRow ? rowsToProfile(profileRow, avatar, runs, today) : null
+
+  const call = async (name: string, args: Row) => {
+    const { error } = await db.rpc(name, args)
+    if (error) throw new Error(error.message)
+  }
+  const settleNow = async (): Promise<Rewards> => {
+    await call('settle_rewards', { p_today: todayIso() })
+    const [rows, now] = await Promise.all([
+      all('ledger_entry', 'earned_on'),
+      one('avatar', 'account_id'),
+    ])
+    return { events: rowsToEvents(rows), wallet: rowsToWallet(rows, now?.shorts_style) }
+  }
+
+  // Save weeks that don't exist yet, then pay rewards (they depend on the saved weeks).
+  let week: DataSource['week'] = null
+  let rewards: Rewards = { events: [], wallet: rowsToWallet([], null) }
+  if (profile) {
+    let stored = await all('plan_week', 'week_start')
+    const missing = missingWeeks(
+      profile,
+      runs,
+      new Set(stored.map((w) => String(w.week_start))),
+      today,
+    )
+    if (missing.length) {
+      await call('save_plan_weeks', { p_weeks: missing.map(weekToRow), p_today: today })
+      stored = await all('plan_week', 'week_start')
+    }
+    const current = stored.find((w) => w.week_start === mondayOf(today))
+    if (current) {
+      const { data, error } = await db
+        .from('plan_session')
+        .select('*')
+        .eq('plan_week_id', current.id)
+        .order('date')
+      if (error) throw new Error(error.message)
+      week = rowsToWeek(mondayOf(today), data as Row[], profile)
+    }
+    rewards = await settleNow()
+  }
   let seen = (account?.last_seen_level as number | null | undefined) ?? null
 
   return {
     kind: 'account',
-    profile: profileRow ? rowsToProfile(profileRow, avatar, runs, todayIso()) : null,
+    profile,
     runs,
-    wallet: wallet.getWallet(),
+    week,
+    events: rewards.events,
+    wallet: rewards.wallet,
+    bank: {
+      settle: () => settleNow().catch(() => null),
+      buyShorts: async (id) => {
+        const { error } = await db.rpc('buy_shorts', { p_item: id, p_today: todayIso() })
+        return !error
+      },
+      wearShorts: async (id) => {
+        const { data, error } = await db
+          .from('avatar')
+          .update({ shorts_style: id })
+          .eq('account_id', userId)
+          .select('account_id')
+        return !error && data.length === 1
+      },
+      switchDistance: async (to) => {
+        const { error } = await db.rpc('switch_distance', { p_to: to, p_today: todayIso() })
+        return !error
+      },
+    },
     lastSeenLevel: () => seen,
     setLastSeenLevel: (level) => {
       seen = level
@@ -181,6 +242,6 @@ export async function loadAccount(
       })
       return !error
     },
-    saveWallet: (next) => wallet.saveWallet(next),
+    saveWallet: () => false, // the server's ledger decides, see `bank`
   }
 }

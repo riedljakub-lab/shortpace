@@ -7,6 +7,8 @@ export interface ProfileContextValue {
   profile: Profile | null
   /** False (now or later) if it could not be saved. */
   saveProfile: (profile: Profile) => Saved
+  /** Account only: the server checks the lock and the price. */
+  switchDistance: (to: Profile['distanceClass']) => Promise<boolean>
   deleteProfile: () => void
 }
 

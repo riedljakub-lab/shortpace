@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Navigate } from 'react-router'
 import { SHORTS_STYLES, type ShortsStyleId } from '../../config/cosmetics'
 import { DISTANCE_CLASSES, distanceClass, type DistanceClassId } from '../../config/distances'
@@ -18,6 +18,7 @@ import {
   ownsShorts,
   recordClassSwitch,
 } from '../../domain/wallet'
+import { useData } from '../../data/dataContext'
 import { afterSave } from '../../data/dataSource'
 import { useProfile } from '../../profile/profileContext'
 import { useRuns } from '../../runs/runsContext'
@@ -29,17 +30,20 @@ import { useWallet } from '../../wallet/walletContext'
 import { newRunId as newId } from '../log/runDraft'
 
 export function ShopPage() {
-  const { profile, saveProfile } = useProfile()
+  const { profile, saveProfile, switchDistance } = useProfile()
+  const { source } = useData()
+  const bank = source.bank
   const { runs } = useRuns()
-  const { wallet, saveWallet } = useWallet()
+  const { wallet, saveWallet, events, refresh } = useWallet()
   const [message, setMessage] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null)
+  const asking = useRef(false)
   const [busy, setBusy] = useState(false)
   const [target, setTarget] = useState<DistanceClassId | ''>('')
 
   if (!profile) return <Navigate to="/onboarding" replace />
 
   const today = todayIso()
-  const progress = progression(profile, runs, today)
+  const progress = progression(profile, runs, today, events)
   const balance = coinBalance(progress.coins, wallet)
   const lock = classLockStatus(profile.classChosenOn, today)
   // The lock message, whatever distance you'd pick (and however many coins you have).
@@ -47,24 +51,52 @@ export function ShopPage() {
   const marathonWarning =
     target === 'marathon' && needsMarathonWarning({ ...profile, distanceClass: 'marathon' })
 
+  /** Account: the server does it (or refuses), then we show what the ledger says. */
+  function ask(request: () => Promise<boolean>, done: string, failed: string) {
+    if (asking.current) return // a ref, because a fast double press comes before the re-render
+    asking.current = true
+    setBusy(true)
+    void request()
+      .catch(() => false)
+      .then(async (ok) => {
+        await refresh()
+        setMessage(ok ? { tone: 'info', text: done } : { tone: 'warning', text: failed })
+        asking.current = false
+        setBusy(false)
+      })
+  }
+
   function buy(id: ShortsStyleId) {
+    if (busy) return
     const check = canBuyShorts(wallet, id, balance)
     if (!check.ok) {
       setMessage({ tone: 'warning', text: check.message })
       return
     }
-    saveWallet(buyShorts(wallet, id, today, newId()))
     const style = SHORTS_STYLES.find((s) => s.id === id)
-    setMessage({
-      tone: 'info',
-      text: `${style?.name ?? 'New'} shorts bought. You’re wearing them.`,
-    })
+    const done = `${style?.name ?? 'New'} shorts bought. You’re wearing them.`
+    if (bank) {
+      ask(
+        () => bank.buyShorts(id),
+        done,
+        'The purchase didn’t go through. Check your coins and try again.',
+      )
+      return
+    }
+    saveWallet(buyShorts(wallet, id, today, newId()))
+    setMessage({ tone: 'info', text: done })
   }
 
   function wear(id: ShortsStyleId) {
-    saveWallet(equipShorts(wallet, id))
+    if (busy) return
     const style = SHORTS_STYLES.find((s) => s.id === id)
-    setMessage({ tone: 'info', text: `Now wearing ${style?.name ?? 'them'}.` })
+    const done = `Now wearing ${style?.name ?? 'them'}.`
+    if (bank) {
+      ask(() => bank.wearShorts(id), done, 'We couldn’t change your shorts. Please try again.')
+      return
+    }
+    saveWallet(equipShorts(wallet, id))
+    setMessage({ tone: 'info', text: done })
   }
 
   function switchClass() {
@@ -77,9 +109,21 @@ export function ShopPage() {
     const from = distanceClass(profile.distanceClass).label
     const to = distanceClass(target).label
     const ok = window.confirm(
-      `Switch from the ${from} to the ${to} for ${CLASS_SWITCH_COST} coins? Your plan updates straight away.`,
+      `Switch from the ${from} to the ${to} for ${CLASS_SWITCH_COST} coins? ${bank ? 'This week’s plan stays; the new one starts on Monday.' : 'Your plan updates straight away.'}`,
     )
     if (!ok) return
+    if (bank) {
+      ask(
+        () =>
+          switchDistance(target).then((done) => {
+            if (done) setTarget('')
+            return done
+          }),
+        `Switched to the ${to}. Your new plan starts on Monday.`,
+        'The switch didn’t go through. Check your coins and try again.',
+      )
+      return
+    }
     setBusy(true)
     afterSave(saveProfile({ ...profile, distanceClass: target }), (saved) => {
       setBusy(false)

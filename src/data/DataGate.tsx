@@ -4,7 +4,6 @@ import { useAuth } from '../auth/authContext'
 import { supabase } from '../auth/supabase'
 import { ProfileProvider } from '../profile/ProfileProvider'
 import { RunsProvider } from '../runs/RunsProvider'
-import { browserStore } from '../storage/storage'
 import { Button } from '../ui/Button'
 import { WalletProvider } from '../wallet/WalletProvider'
 import { loadAccount } from './accountSource'
@@ -45,7 +44,7 @@ export function DataGate({
   useEffect(() => {
     if (!inAccount || !client) return
     let current = true
-    loadAccount(client, userId, browserStore())
+    loadAccount(client, userId)
       .catch(() => null)
       .then((source) => {
         if (current) setLoaded({ key, source }) // a late answer for someone else is dropped

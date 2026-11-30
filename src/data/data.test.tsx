@@ -67,7 +67,9 @@ function fakeDb(tables: Record<string, Row[]>) {
     }
     return q
   }
-  const rpc = vi.fn(async () => ({ error: state.fail ? { message: 'down' } : null }))
+  const rpc = vi.fn(
+    async (name: string) => (void name, { error: state.fail ? { message: 'down' } : null }),
+  )
   return { state, rpc, client: { from: query, rpc } as unknown as SupabaseClient }
 }
 
@@ -200,7 +202,7 @@ describe('when the server fails', () => {
 
   it('an unreadable saved run is an error, not a silently missing run', async () => {
     const db = fakeDb({ runner_profile: [profileRow('a')], run: [runRow(1, 'a', { type: '??' })] })
-    await expect(loadAccount(db.client, 'a', null)).rejects.toThrow('could not be read')
+    await expect(loadAccount(db.client, 'a')).rejects.toThrow('could not be read')
   })
 })
 
@@ -208,7 +210,7 @@ describe('account data', () => {
   it('loads more than 1000 runs', async () => {
     const run = Array.from({ length: 2005 }, (_, i) => runRow(i, 'a'))
     const db = fakeDb({ runner_profile: [profileRow('a')], run })
-    expect((await loadAccount(db.client, 'a', null)).runs).toHaveLength(2005)
+    expect((await loadAccount(db.client, 'a')).runs).toHaveLength(2005)
   })
 
   it('keeps unknown climbing apart from flat', () => {
@@ -219,8 +221,8 @@ describe('account data', () => {
 
   it('saves only what changed, so worked-out answers are never stored as real ones', () => {
     const before = rowsToProfile(profileRow('a'), null, [], '2026-11-30')
-    expect(changedColumns({ ...before, distanceClass: 'half' }, before)).toEqual({
-      distance_class: 'half',
+    expect(changedColumns({ ...before, goalPaceSecPerKm: 290 }, before)).toEqual({
+      goal_pace_s: 290,
     })
   })
 
@@ -234,21 +236,18 @@ describe('account data', () => {
     expect(profileToRow({ ...SAMPLE_PROFILE, sex: 'unspecified' })).not.toHaveProperty('sex')
   })
 
-  it('keeps each account’s purchases apart', async () => {
-    const db = twoPeople()
-    const a = await loadAccount(db.client, 'a', localStorage)
-    a.saveWallet({ ...a.wallet, equipped: 'x' } as typeof a.wallet)
-    expect(localStorage.getItem('shortpace:wallet')).toBeNull()
-    expect(localStorage.getItem('shortpace:wallet:b')).toBeNull()
-    expect(localStorage.getItem('shortpace:wallet:a')).not.toBeNull()
-  })
-
   it('imports a backup in one call', async () => {
     const db = twoPeople()
-    const a = await loadAccount(db.client, 'a', null)
+    const a = await loadAccount(db.client, 'a')
     expect(await a.replaceAll(null, [sampleRun()])).toBe(true)
-    expect(db.rpc).toHaveBeenCalledTimes(1)
+    expect(db.rpc.mock.calls.filter(([name]) => name === 'replace_my_data')).toHaveLength(1)
     db.state.fail = true
     expect(await a.replaceAll(null, [])).toBe(false)
+  })
+
+  it('saves missing weeks first, then pays rewards', async () => {
+    const db = twoPeople()
+    await loadAccount(db.client, 'a')
+    expect(db.rpc.mock.calls.map(([name]) => name)).toEqual(['save_plan_weeks', 'settle_rewards'])
   })
 })

@@ -3,21 +3,40 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { EMPTY_WALLET } from '../domain/wallet'
 import { LogPage } from '../features/log/LogPage'
+import { PlanPage } from '../features/plan/PlanPage'
+import { ShopPage } from '../features/shop/ShopPage'
+import { HomePage } from '../pages/HomePage'
 import { SettingsPage } from '../features/settings/SettingsPage'
 import { ProfileProvider } from '../profile/ProfileProvider'
 import { RunsProvider } from '../runs/RunsProvider'
 import { SAMPLE_PROFILE, sampleRun } from '../test/fixtures'
 import { WalletProvider } from '../wallet/WalletProvider'
 import { DataContext } from './dataContext'
-import type { DataSource } from './dataSource'
+import type { EarningEvent } from '../domain/economy'
+import { addDays, mondayOf, todayIso } from '../domain/dates'
+import type { Bank, DataSource } from './dataSource'
+import { rowsToWeek } from './ledger'
 
-function show(page: 'log' | 'settings', over: Partial<DataSource>) {
+type Page = 'log' | 'settings' | 'shop' | 'plan' | 'home'
+const PAGES = {
+  log: LogPage,
+  settings: SettingsPage,
+  shop: ShopPage,
+  plan: PlanPage,
+  home: HomePage,
+}
+
+function show(page: Page, over: Partial<DataSource>) {
   const reload = vi.fn()
+  const Screen = PAGES[page]
   const source: DataSource = {
     kind: 'account',
     profile: SAMPLE_PROFILE,
     runs: [],
     wallet: EMPTY_WALLET,
+    week: null,
+    events: [],
+    bank: null,
     lastSeenLevel: () => 1,
     setLastSeenLevel: () => undefined,
     saveProfile: async () => true,
@@ -33,7 +52,9 @@ function show(page: 'log' | 'settings', over: Partial<DataSource>) {
       <ProfileProvider>
         <RunsProvider>
           <WalletProvider>
-            <MemoryRouter>{page === 'log' ? <LogPage /> : <SettingsPage />}</MemoryRouter>
+            <MemoryRouter>
+              <Screen />
+            </MemoryRouter>
           </WalletProvider>
         </RunsProvider>
       </ProfileProvider>
@@ -108,5 +129,115 @@ describe('backup import into an account', () => {
     await pick(16)
     expect(screen.getByText(/under 18/)).toBeInTheDocument()
     expect(replaceAll).not.toHaveBeenCalled()
+  })
+})
+
+const paid = (coins: number): EarningEvent[] => [
+  { date: '2026-11-01', kind: 'run', xp: 10, coins, label: 'run' },
+]
+const bank = (over: Partial<Bank>): Bank => ({
+  settle: async () => null,
+  buyShorts: async () => true,
+  wearShorts: async () => true,
+  switchDistance: async () => true,
+  ...over,
+})
+
+describe('rewards in an account', () => {
+  it('shows what the ledger paid, not what the runs would calculate to', () => {
+    show('shop', { events: paid(77), runs: [sampleRun(), sampleRun({ id: 'b' })] })
+    expect(screen.getByText('77 coins')).toBeInTheDocument()
+  })
+
+  it('a new run is paid by the server', async () => {
+    const settle = vi.fn(async () => ({ events: paid(5), wallet: EMPTY_WALLET }))
+    show('log', { bank: bank({ settle }) })
+    type('Date', '2026-11-20')
+    type('Distance (km)', '8')
+    type(/^Time/, '47:00')
+    fireEvent.click(screen.getByRole('radio', { name: 'Effort 6 of 10' }))
+    expect(settle).not.toHaveBeenCalled()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save run' })))
+    expect(settle).toHaveBeenCalledTimes(1)
+  })
+
+  it('a purchase shows the ledger’s new balance, and two presses buy once', async () => {
+    const after = {
+      events: paid(77),
+      wallet: {
+        purchases: [
+          {
+            id: '1',
+            date: '2026-11-02',
+            kind: 'shorts' as const,
+            itemId: 'cobalt' as const,
+            cost: 40,
+          },
+        ],
+        equippedShorts: 'cobalt' as const,
+      },
+    }
+    const buyShorts = vi.fn(async () => true)
+    const { source } = show('shop', {
+      events: paid(77),
+      bank: bank({ buyShorts, settle: async () => after }),
+    })
+    const buy = screen.getByRole('button', { name: /Buy Cobalt/ })
+    await act(async () => {
+      fireEvent.click(buy)
+      fireEvent.click(buy)
+    })
+    expect(buyShorts).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('37 coins')).toBeInTheDocument()
+    expect(source.saveWallet).not.toHaveBeenCalled()
+  })
+
+  it('a refused purchase changes nothing', async () => {
+    show('shop', { events: paid(77), bank: bank({ buyShorts: async () => false }) })
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /Buy Cobalt/ })))
+    expect(screen.getByText(/didn’t go through/)).toBeInTheDocument()
+    expect(screen.getByText('77 coins')).toBeInTheDocument()
+  })
+
+  it('a refused distance switch keeps the distance', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const profile = { ...SAMPLE_PROFILE, classChosenOn: '2026-01-01' }
+    const switchDistance = vi.fn(async () => false)
+    const { source } = show('shop', { profile, events: paid(500), bank: bank({ switchDistance }) })
+    type('New distance', 'half')
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /Switch for/ })))
+    expect(switchDistance).toHaveBeenCalledWith('half')
+    expect(screen.getByText(/The switch didn’t go through/)).toBeInTheDocument()
+    expect(source.saveWallet).not.toHaveBeenCalled()
+    vi.restoreAllMocks()
+  })
+})
+
+describe('stored plan', () => {
+  const monday = mondayOf(todayIso())
+  const week = rowsToWeek(
+    monday,
+    Array.from({ length: 7 }, (_, i) => ({
+      date: addDays(monday, i),
+      kind: 'easy',
+      title: 'Coach special',
+      detail: 'd',
+      target_km: null,
+      target_min: 25,
+    })),
+    SAMPLE_PROFILE,
+  )
+
+  it('this week comes from the database; later weeks are previews', () => {
+    show('plan', { week })
+    expect(screen.getAllByText('Coach special')).toHaveLength(7)
+    fireEvent.click(screen.getByRole('button', { name: 'Next week' }))
+    expect(screen.queryByText('Coach special')).not.toBeInTheDocument()
+    expect(screen.getByText(/preview/)).toBeInTheDocument()
+  })
+
+  it('Home shows the stored session too', () => {
+    show('home', { week })
+    expect(screen.getByText(/Coach special/)).toBeInTheDocument()
   })
 })

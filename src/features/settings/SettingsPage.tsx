@@ -85,7 +85,7 @@ export function SettingsPage() {
         })
         return
       }
-      saveWallet(importedWallet)
+      if (!inAccount) saveWallet(importedWallet)
       setPending(null)
       if (inAccount) {
         if (!mounted.current) return // someone left or logged out meanwhile
@@ -134,7 +134,7 @@ export function SettingsPage() {
         </h2>
         <p className="text-muted">
           {inAccount
-            ? 'Your profile and runs are saved in your account. Shop purchases stay in this browser for now.'
+            ? 'Your profile, runs, plan, XP and coins are saved in your account.'
             : 'Everything stays in this browser. Nothing is sent anywhere. Export a backup to keep it safe or to move to another device.'}
         </p>
         <p>
@@ -173,7 +173,7 @@ export function SettingsPage() {
                 {pending.data.profile ? 'a profile' : 'no profile'} and{' '}
                 {plural(pending.data.runs.length, 'run')}.{' '}
                 {inAccount
-                  ? 'Importing replaces all runs in your account, and your profile if the backup has one'
+                  ? 'Importing replaces all runs in your account, and your profile if the backup has one. Distance, start date, XP, coins and purchases stay as they are'
                   : 'Importing replaces everything in this browser'}{' '}
                 ({plural(runs.length, 'run')} now).
                 {pending.skippedRuns
@@ -203,7 +203,7 @@ export function SettingsPage() {
         </h2>
         <p className="text-muted">
           {inAccount
-            ? 'Deletes all runs in your account. Your profile and login stay.'
+            ? 'Deletes all runs in your account. Your profile, login, XP and coins stay.'
             : 'Deletes your profile, all runs and shop purchases from this browser.'}
         </p>
         <div>
