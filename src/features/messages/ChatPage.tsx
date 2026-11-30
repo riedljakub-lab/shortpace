@@ -1,0 +1,278 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react'
+import { Link, useParams } from 'react-router'
+import { useChat } from '../../chat/chatContext'
+import { CHAT_PAGE, type Chat, type ChatDesk, type Message } from '../../data/chatDesk'
+import { Button } from '../../ui/Button'
+import { TextArea } from '../../ui/form'
+import { Notice } from '../../ui/Notice'
+import { newRunId as newId } from '../log/runDraft'
+import { chatName, chatTime } from './chatText'
+
+const MAX_LENGTH = 4000
+
+/** Another chat is another page: no draft or message may carry over. */
+export function ChatPage({ asCoach = false }: { asCoach?: boolean }) {
+  const { chatId = '' } = useParams()
+  const { chats, desk, failed, refresh } = useChat()
+  const chat = chats?.find((c) => c.id === chatId && c.iAmCoach === asCoach)
+  const list = asCoach ? '/coach/messages' : '/messages'
+  const back = (
+    <Link to={list} className="font-semibold text-accent underline-offset-4 hover:underline">
+      All messages
+    </Link>
+  )
+  if (chat && desk) return <Thread key={chat.id} chat={chat} desk={desk} back={back} />
+  if (failed) {
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <p role="alert">We can’t reach the server. Your messages are safe.</p>
+        <Button onClick={() => void refresh()}>Try again</Button>
+      </div>
+    )
+  }
+  if (chats === null) return <p role="status">Loading…</p>
+  return (
+    <section className="flex flex-col gap-3">
+      <h1 className="text-2xl font-bold tracking-tight">This chat isn’t available</h1>
+      <p>It doesn’t exist, or the coaching has ended.</p>
+      <p>{back}</p>
+    </section>
+  )
+}
+
+/** Both lists are oldest first; a message is shown once, wherever it came from. */
+function merge(old: Message[], fresh: Message[]): Message[] {
+  const ids = new Set(fresh.map((m) => m.id))
+  return [...old.filter((m) => !ids.has(m.id)), ...fresh]
+}
+
+function Thread({ chat, desk, back }: { chat: Chat; desk: ChatDesk; back: React.ReactNode }) {
+  const { version, refresh } = useChat()
+  const [messages, setMessages] = useState<Message[] | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [hasMore, setHasMore] = useState(false)
+  const [text, setText] = useState('')
+  const [problem, setProblem] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const working = useRef(false)
+  const loadingOlder = useRef(false)
+  // The id of a failed attempt, kept while the text is the same: a retry is the same message.
+  const attempt = useRef<{ id: string; body: string } | null>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const follow = useRef(true)
+  const shown = useRef<Message[] | null>(null)
+  const mounted = useRef(true)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
+  const show = useCallback((next: Message[]) => {
+    shown.current = next
+    setMessages(next)
+  }, [])
+
+  const loadNew = useCallback(async () => {
+    const page = await desk.messages(chat.id).catch(() => null)
+    if (!mounted.current) return
+    setLoadFailed(page === null)
+    if (!page) return
+    const had = shown.current
+    // More than a page arrived while we were away: start over, so there is no hole in between.
+    const gap =
+      had !== null && page.length === CHAT_PAGE && !page.some((m) => had.some((h) => h.id === m.id))
+    if (had === null || gap) setHasMore(page.length === CHAT_PAGE)
+    show(had === null || gap ? page : merge(had, page))
+  }, [desk, chat.id, show])
+
+  useEffect(() => {
+    void loadNew()
+  }, [loadNew, version])
+
+  // Seeing it is reading it: when something new is on screen, and when you come back to the tab.
+  // `lastAt` matters too: a message arriving while we mark the one before keeps the count the same.
+  const { unread, lastAt } = chat
+  const onScreen = messages !== null && !loadFailed
+  useEffect(() => {
+    if (!unread || !onScreen) return
+    const markSeen = () => {
+      if (document.visibilityState !== 'visible') return
+      void desk
+        .markRead(chat.id)
+        .then(() => refresh())
+        .catch(() => undefined)
+    }
+    markSeen()
+    document.addEventListener('visibilitychange', markSeen)
+    return () => document.removeEventListener('visibilitychange', markSeen)
+  }, [unread, lastAt, onScreen, desk, chat.id, refresh])
+
+  // Stay at the newest message, unless the person scrolled up to read.
+  useLayoutEffect(() => {
+    if (box.current && follow.current) box.current.scrollTop = box.current.scrollHeight
+  }, [messages])
+
+  async function loadOlder() {
+    const first = shown.current?.[0]
+    if (!first || loadingOlder.current) return
+    loadingOlder.current = true
+    const height = box.current?.scrollHeight ?? 0
+    const page = await desk.messages(chat.id, first).catch(() => null)
+    loadingOlder.current = false
+    if (!mounted.current) return
+    if (!page) {
+      setProblem('We couldn’t load earlier messages. Please try again.')
+      return
+    }
+    setProblem(null)
+    follow.current = false
+    setHasMore(page.length === CHAT_PAGE)
+    show(merge(page, shown.current ?? []))
+    // Keep looking at the same message while the list grows above it.
+    requestAnimationFrame(() => {
+      if (box.current) box.current.scrollTop += box.current.scrollHeight - height
+    })
+  }
+
+  async function handleSend(event?: FormEvent) {
+    event?.preventDefault()
+    const body = text.trim()
+    if (working.current || !body) return
+    if (body.length > MAX_LENGTH) {
+      setProblem(`That’s too long: ${body.length} of ${MAX_LENGTH} characters.`)
+      return
+    }
+    if (attempt.current?.body !== body) attempt.current = { id: newId(), body }
+    working.current = true
+    setBusy(true)
+    setProblem(null)
+    const result = await desk.send(chat.id, attempt.current.id, body).catch(() => 'failed' as const)
+    working.current = false
+    if (!mounted.current) return
+    setBusy(false)
+    if (result !== 'sent') {
+      setProblem(
+        {
+          'too-many': 'That’s a lot of messages. Wait a minute and try again.',
+          closed: 'This chat is closed, because the coaching has ended.',
+          failed: 'We couldn’t send this. Your text is still here; please try again.',
+        }[result],
+      )
+      if (result === 'closed') void refresh()
+      return
+    }
+    attempt.current = null
+    follow.current = true
+    setText('')
+    void refresh()
+  }
+
+  function handleKey(event: KeyboardEvent<HTMLTextAreaElement>) {
+    // Enter sends on a computer; on a touch keyboard it makes a new line.
+    const touch = window.matchMedia?.('(pointer: coarse)').matches ?? false
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || touch) return
+    event.preventDefault()
+    void handleSend()
+  }
+
+  return (
+    <section className="flex max-w-2xl flex-col gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h1 className="min-w-0 text-2xl font-bold tracking-tight break-all sm:text-3xl">
+          {chatName(chat)}
+        </h1>
+        {back}
+      </div>
+
+      {messages === null && !loadFailed ? <p role="status">Loading…</p> : null}
+      {loadFailed ? (
+        <div className="flex flex-col items-start gap-3">
+          <p role="alert">
+            We can’t load {messages ? 'new messages' : 'this chat'} right now. Nothing is lost.
+          </p>
+          <Button onClick={() => void loadNew()}>Try again</Button>
+        </div>
+      ) : null}
+
+      {messages ? (
+        <div
+          ref={box}
+          role="log"
+          aria-label={`Messages with ${chatName(chat)}`}
+          tabIndex={0}
+          onScroll={(e) => {
+            const el = e.currentTarget
+            follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
+          }}
+          className="flex max-h-[55svh] min-h-40 flex-col gap-2 overflow-y-auto rounded-xl border border-line p-3"
+        >
+          {hasMore ? (
+            <div className="text-center">
+              <Button variant="ghost" onClick={() => void loadOlder()}>
+                Earlier messages
+              </Button>
+            </div>
+          ) : null}
+          {messages.length ? null : <p className="m-auto text-muted">No messages yet.</p>}
+          {messages.map((m) => (
+            <div
+              key={m.id}
+              className={`max-w-[85%] rounded-2xl px-4 py-2 ${
+                m.mine ? 'self-end bg-accent text-on-accent' : 'self-start bg-surface'
+              }`}
+            >
+              <p className="break-words whitespace-pre-wrap">
+                <span className="sr-only">{m.mine ? 'You: ' : `${chatName(chat)}: `}</span>
+                {m.body}
+              </p>
+              <p className={`text-xs ${m.mine ? 'text-right' : 'text-muted'}`}>{chatTime(m.at)}</p>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      <div role="alert" className="empty:hidden">
+        {problem ? <Notice tone="warning">{problem}</Notice> : null}
+      </div>
+      {chat.active ? (
+        <form onSubmit={(e) => void handleSend(e)} className="flex flex-col gap-3">
+          <TextArea
+            id="chat-text"
+            label="Your message"
+            rows={2}
+            value={text}
+            readOnly={busy}
+            onChange={(e) => {
+              setText(e.target.value)
+              setProblem(null)
+            }}
+            onKeyDown={handleKey}
+          />
+          <div>
+            <Button
+              type="submit"
+              variant="cta"
+              disabled={busy || !text.trim()}
+              className="disabled:opacity-50"
+            >
+              {busy ? 'Sending…' : 'Send'}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <Notice>This coaching has ended. You can still read the chat, but not write in it.</Notice>
+      )}
+    </section>
+  )
+}

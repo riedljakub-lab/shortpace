@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext, type AuthContextValue } from '../../auth/authContext'
 import { DEFAULT_LOOK } from '../../config/look'
 import { createCoachDesk, type CoachDesk, type TraineePlan } from '../../data/coachDesk'
+import type { Chat } from '../../data/chatDesk'
+import { ChatContext } from '../../chat/chatContext'
 import { DataContext } from '../../data/dataContext'
 import type { DataSource } from '../../data/dataSource'
 import { rowsToWeek } from '../../data/ledger'
@@ -61,7 +63,11 @@ const makeDesk = (over: Partial<CoachDesk> = {}) => ({
   ...over,
 })
 
-function open(
+function open(...args: Parameters<typeof tree>) {
+  return render(tree(...args))
+}
+
+function tree(
   path: string,
   desk: CoachDesk | null,
   opts: {
@@ -88,6 +94,7 @@ function open(
     wallet: EMPTY_WALLET,
     weeks: opts.weeks ?? [],
     coach: desk,
+    chat: null,
     events: [],
     bank: {
       settle: async () => null,
@@ -106,7 +113,7 @@ function open(
     replaceAll: async () => true,
     saveWallet: () => true,
   }
-  return render(
+  return (
     <AuthContext value={auth}>
       <DataContext value={{ source, reload: () => undefined }}>
         <ProfileProvider>
@@ -130,7 +137,7 @@ function open(
           </RunsProvider>
         </ProfileProvider>
       </DataContext>
-    </AuthContext>,
+    </AuthContext>
   )
 }
 const click = (name: string | RegExp) =>
@@ -338,6 +345,37 @@ describe('the trainee’s plan', () => {
     await act(async () => fireEvent.click(screen.getByText('jump to Bob')))
     await screen.findByText('Bob')
     expect(screen.queryByLabelText('Title')).not.toBeInTheDocument()
+  })
+  it('Message opens the active chat with exactly this runner', async () => {
+    const c = (id: string, otherId: string, active = true, iAmCoach = true): Chat => ({
+      id,
+      otherId,
+      active,
+      iAmCoach,
+      otherName: otherId,
+      lastBody: null,
+      lastMine: false,
+      lastAt: null,
+      unread: 0,
+    })
+    const chats = [
+      c('1', 'Bob'),
+      c('2', 'Anna', false),
+      c('3', 'Anna', true, false),
+      c('4', 'Anna'),
+    ]
+    render(
+      <ChatContext
+        value={{ chats, failed: false, version: 0, refresh: async () => undefined, desk: null }}
+      >
+        {tree('/coach/plan/Anna', makeDesk())}
+      </ChatContext>,
+    )
+    await screen.findByText('Anna')
+    expect(screen.getByRole('link', { name: 'Message' })).toHaveAttribute(
+      'href',
+      '/coach/messages/4',
+    )
   })
   it('marks only Plan in the menu', async () => {
     open('/coach/plan/Anna', makeDesk())

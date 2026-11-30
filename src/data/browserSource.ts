@@ -16,6 +16,7 @@ export function browserSource(): DataSource {
     wallet: walletStore.getWallet(),
     weeks: [],
     coach: null,
+    chat: null,
     events: null,
     bank: null,
     lastSeenLevel: () => preferences.getLastSeenLevel(),

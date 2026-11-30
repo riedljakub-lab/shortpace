@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useAuth } from '../auth/authContext'
 import { supabase } from '../auth/supabase'
+import { ChatProvider } from '../chat/ChatProvider'
 import { ProfileProvider } from '../profile/ProfileProvider'
 import { RunsProvider } from '../runs/RunsProvider'
 import { Button } from '../ui/Button'
@@ -101,7 +102,9 @@ export function DataGate({
     <DataContext key={key} value={value}>
       <ProfileProvider>
         <RunsProvider>
-          <WalletProvider>{children}</WalletProvider>
+          <WalletProvider>
+            <ChatProvider>{children}</ChatProvider>
+          </WalletProvider>
         </RunsProvider>
       </ProfileProvider>
     </DataContext>

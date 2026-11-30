@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import type { CoachDesk } from '../../data/coachDesk'
+import { useChat } from '../../chat/chatContext'
 import { useData } from '../../data/dataContext'
 import { weekPlanFor } from '../../data/ledger'
 import { addDays, formatShortDate, mondayOf, todayIso, weekdayLabel } from '../../domain/dates'
@@ -22,6 +23,8 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
   const { source } = useData()
   const desk = source.coach as CoachDesk // CoachOnly guards these screens
   const { data, failed, reload } = useLoad(traineeId, () => desk.plan(traineeId))
+  const { chats } = useChat()
+  const chatId = chats?.find((c) => c.iAmCoach && c.active && c.otherId === traineeId)?.id
   const [ahead, setAhead] = useState(0)
   const [editing, setEditing] = useState<string | null>(null)
   const [message, setMessage] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null)
@@ -98,7 +101,7 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
         <div className="flex flex-wrap items-center gap-4">
           {back}
           <Link
-            to="/coach/messages"
+            to={chatId ? `/coach/messages/${chatId}` : '/coach/messages'}
             className="flex min-h-11 items-center rounded-lg border border-control px-5 font-semibold hover:bg-surface"
           >
             Message

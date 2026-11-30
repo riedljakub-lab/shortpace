@@ -7,6 +7,10 @@ import { DataGate } from '../../data/DataGate'
 import { LoginPage } from '../auth/LoginPage'
 import { OnboardingPage } from './OnboardingPage'
 
+/** No live connection in tests. */
+const channel = { on: () => channel, subscribe: () => channel }
+const noLive = { channel: () => channel, removeChannel: () => undefined }
+
 type Listener = (event: string, session: { user: { id: string } } | null) => void
 type Result = { data?: unknown; error: { code?: string; message: string } | null }
 
@@ -77,6 +81,7 @@ function backend(loggedIn = false) {
     },
     rpc,
     from,
+    ...noLive,
   } as unknown as SupabaseClient
   const created = () => rpc.mock.calls.filter(([name]) => name === 'create_account')
   return { state, signUp, rpc, client, created }

@@ -41,6 +41,7 @@ function show(result: () => Promise<ProfileSaved>, profile: Profile = SAMPLE_PRO
     wallet: EMPTY_WALLET,
     weeks: [],
     coach: null,
+    chat: null,
     events: [],
     bank: {
       settle: async () => null,
@@ -262,7 +263,7 @@ describe('navigation', () => {
   it('Messages is an honest empty state', () => {
     open('#/messages')
     expect(heading('Messages')).toBeInTheDocument()
-    expect(screen.getByText(/coming soon/)).toBeInTheDocument()
+    expect(screen.getByText(/once you have one/)).toBeInTheDocument()
   })
   it('logged out, Messages points to the login', () => {
     render(

@@ -9,6 +9,10 @@ import { changedColumns, loadAccount, profileToRow } from './accountSource'
 import { rowsToProfile, rowToRun, runToRow } from './rows'
 import { DataGate } from './DataGate'
 
+/** No live connection in tests. */
+const channel = { on: () => channel, subscribe: () => channel }
+const noLive = { channel: () => channel, removeChannel: () => undefined }
+
 type Row = Record<string, unknown>
 type Reply = { data: unknown; error: { message: string } | null }
 
@@ -65,7 +69,7 @@ function fakeDb(tables: Record<string, Row[]>) {
   const rpc = vi.fn(
     async (name: string) => (void name, { error: state.fail ? { message: 'down' } : null }),
   )
-  return { state, rpc, client: { from: query, rpc } as unknown as SupabaseClient }
+  return { state, rpc, client: { from: query, rpc, ...noLive } as unknown as SupabaseClient }
 }
 
 function twoPeople() {

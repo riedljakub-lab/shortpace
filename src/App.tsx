@@ -4,7 +4,8 @@ import { AuthProvider } from './auth/AuthProvider'
 import { LoginPage } from './features/auth/LoginPage'
 import { DataGate } from './data/DataGate'
 import { CoachOnly } from './features/coach/CoachOnly'
-import { CoachDashboardPage, CoachMessagesPage } from './features/coach/CoachPlaceholders'
+import { CoachDashboardPage } from './features/coach/CoachDashboardPage'
+import { ChatPage } from './features/messages/ChatPage'
 import { TraineePlanPage } from './features/coach/TraineePlanPage'
 import { TraineesPage } from './features/coach/TraineesPage'
 import { ImportPage } from './features/import/ImportPage'
@@ -41,6 +42,7 @@ export default function App() {
               {/* The old address of the plan. */}
               <Route path="plan" element={<Navigate to="/" replace />} />
               <Route path="messages" element={<MessagesPage />} />
+              <Route path="messages/:chatId" element={<ChatPage />} />
               <Route path="profile" element={<ProfilePage />} />
               <Route path="log" element={<LogPage />} />
               <Route path="import" element={<ImportPage />} />
@@ -56,7 +58,8 @@ export default function App() {
                 <Route index element={<TraineesPage />} />
                 <Route path="plan" element={<TraineesPage title="Whose plan?" />} />
                 <Route path="plan/:traineeId" element={<TraineePlanPage />} />
-                <Route path="messages" element={<CoachMessagesPage />} />
+                <Route path="messages" element={<MessagesPage asCoach />} />
+                <Route path="messages/:chatId" element={<ChatPage asCoach />} />
                 <Route path="dashboard" element={<CoachDashboardPage />} />
               </Route>
               <Route path="settings" element={<SettingsPage />} />

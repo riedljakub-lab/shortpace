@@ -3,6 +3,7 @@ import { mondayOf, todayIso } from '../domain/dates'
 import type { Profile, Run } from '../domain/types'
 import { sortRunsNewestFirst } from '../storage/runSchema'
 import type { DataSource, Rewards } from './dataSource'
+import { createChatDesk } from './chatDesk'
 import { createCoachDesk } from './coachDesk'
 import { loadWeeks, missingWeeks, rowsToEvents, rowsToWallet, weekToRow } from './ledger'
 import { readAll, rowsToProfile, rowToRun, runToRow } from './rows'
@@ -94,6 +95,7 @@ export async function loadAccount(db: SupabaseClient, userId: string): Promise<D
     runs,
     weeks,
     coach: createCoachDesk(db, userId),
+    chat: createChatDesk(db, userId),
     events: rewards.events,
     wallet: rewards.wallet,
     bank: {

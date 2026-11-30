@@ -1,5 +1,6 @@
 import type { ShortsStyleId } from '../config/cosmetics'
 import type { DistanceClassId } from '../config/distances'
+import type { ChatDesk } from './chatDesk'
 import type { CoachDesk } from './coachDesk'
 import type { EarningEvent } from '../domain/economy'
 import type { WeekPlan } from '../domain/plan'
@@ -43,6 +44,8 @@ export interface DataSource {
   wallet: Wallet
   /** Stored weeks from this one on. Empty when logged out. */
   weeks: WeekPlan[]
+  /** Messages. null = logged out. */
+  chat: ChatDesk | null
   /** Coach functions. null = logged out. */
   coach: CoachDesk | null
   /** Paid rewards. null = calculated from the runs (logged out). */
