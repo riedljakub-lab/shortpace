@@ -76,19 +76,19 @@ export function PeopleIcon(props: IconProps) {
   )
 }
 
-export function WhistleIcon(props: IconProps) {
+/** A stopwatch, drawn bold: it has to stand out in red on the green header. */
+export function StopwatchIcon(props: IconProps) {
   return (
-    <Icon {...props}>
-      <path d="M3 9h11l7-2v5l-5 1.5A6 6 0 1 1 5 12.5L3 12Z" />
-      <circle cx="10" cy="15" r="1.5" />
-      <path d="M9 6V3" />
+    <Icon strokeWidth="2.25" {...props}>
+      <circle cx="12" cy="14" r="7.5" />
+      <path d="M9.5 2.5h5M12 2.5v4M12 14V9.5M18.5 6.5l1.5 1.5" />
     </Icon>
   )
 }
 
 export function RunnerIcon(props: IconProps) {
   return (
-    <Icon {...props}>
+    <Icon strokeWidth="2.25" {...props}>
       <circle cx="15" cy="4.5" r="2" />
       <path d="m5 10 4-3 4 1-3 5 4 3v5M10 13l-2 4H4M13 8l2 3h4" />
     </Icon>

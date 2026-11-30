@@ -2,7 +2,7 @@ import type { MouseEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/authContext'
 import { Logo } from '../ui/Logo'
-import { GearIcon, RunnerIcon, WhistleIcon } from '../ui/icons'
+import { GearIcon, RunnerIcon, StopwatchIcon } from '../ui/icons'
 import { COACH_NAV_ITEMS, NAV_ITEMS } from './navItems'
 
 // With hash URLs, a normal href="#main" would change the page, so we move focus by hand.
@@ -63,11 +63,11 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
           ) : null}
 
           {/* The name shortens on small phones; the icons never do. */}
-          <div className="flex min-w-0 items-center gap-1 sm:gap-2">
+          <div className="flex min-w-0 items-center rounded-xl bg-canvas px-1 text-accent">
             {status === 'out' || status === 'in' ? (
               <NavLink
                 to="/login"
-                className="max-w-32 min-w-0 truncate rounded-md px-2 py-2 text-sm font-medium text-on-page-muted hover:text-on-page"
+                className="max-w-32 min-w-0 truncate rounded-lg px-2 py-2 text-sm font-semibold hover:underline"
               >
                 {status === 'out' ? 'Log in' : (account?.nickname ?? 'Account')}
               </NavLink>
@@ -77,9 +77,13 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
                 to={coachMode ? '/' : '/coach'}
                 aria-label={coachMode ? 'Switch to runner' : 'Switch to coach'}
                 title={coachMode ? 'Switch to runner' : 'Switch to coach'}
-                className="flex size-10 shrink-0 items-center justify-center rounded-full text-on-page-muted hover:text-on-page"
+                className="flex size-10 shrink-0 items-center justify-center rounded-lg text-highlight hover:bg-accent-soft"
               >
-                {coachMode ? <RunnerIcon /> : <WhistleIcon />}
+                {coachMode ? (
+                  <RunnerIcon width={24} height={24} />
+                ) : (
+                  <StopwatchIcon width={24} height={24} />
+                )}
               </Link>
             ) : null}
             {/* Settings is always reachable, even during onboarding (e.g. to import a backup). */}
@@ -88,8 +92,8 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
               aria-label="Settings"
               title="Settings"
               className={({ isActive }) =>
-                `flex size-10 shrink-0 items-center justify-center rounded-full ${
-                  isActive ? 'bg-canvas text-ink' : 'text-on-page-muted hover:text-on-page'
+                `flex size-10 shrink-0 items-center justify-center rounded-lg hover:bg-accent-soft ${
+                  isActive ? 'bg-accent-soft' : ''
                 }`
               }
             >
