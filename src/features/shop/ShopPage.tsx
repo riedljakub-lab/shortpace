@@ -174,7 +174,7 @@ export function ShopPage() {
                 }`}
               >
                 <Avatar
-                  avatarId={profile.avatarId}
+                  look={profile.look}
                   inseamCm={progress.rung.inseamCm}
                   cargoPocket={progress.level === 1 || progress.regress !== null}
                   split={progress.level >= SPLIT_FROM_LEVEL}

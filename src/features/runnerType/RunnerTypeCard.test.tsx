@@ -6,7 +6,7 @@ import type { Profile, Run } from '../../domain/types'
 import { PROFILE_KEY, PROFILE_VERSION, RUNS_KEY } from '../../storage/storage'
 import { SAMPLE_PROFILE, sampleRun } from '../../test/fixtures'
 
-// SAMPLE_PROFILE picked the Trail Goat persona.
+// SAMPLE_PROFILE picked the trail runner class.
 function openHome(runs: Run[], profile: Profile = SAMPLE_PROFILE) {
   localStorage.setItem(PROFILE_KEY, JSON.stringify({ version: PROFILE_VERSION, profile }))
   localStorage.setItem(RUNS_KEY, JSON.stringify({ version: 1, runs }))
@@ -48,7 +48,7 @@ describe('Runner type reveal on Home', () => {
     fireEvent.click(within(card()).getByRole('button', { name: 'Reveal my runner type' }))
 
     const verdict = within(card()).getByText(/You picked/)
-    expect(verdict).toHaveTextContent('You picked Trail Goat. Your data says: Diesel.')
+    expect(verdict).toHaveTextContent('You picked Trail runner. Your data says: Diesel.')
     expect(verdict).toHaveFocus()
     expect(card()).toHaveTextContent('Slow to start, impossible to stop.')
     expect(card()).toHaveTextContent(/Your pace barely changes/)
@@ -60,7 +60,7 @@ describe('Runner type reveal on Home', () => {
     expect(card()).toHaveTextContent('Diesel: your pace varies less than 7% from run to run.')
   })
 
-  it('says so when your data agrees with the persona you picked', () => {
+  it('says so when your data agrees with the class you picked', () => {
     openHome(
       runs(10, (i) => ({
         notes: i < 5 ? 'Trail Running' : 'Road run',
@@ -69,7 +69,7 @@ describe('Runner type reveal on Home', () => {
     )
     fireEvent.click(within(card()).getByRole('button', { name: 'Reveal my runner type' }))
     expect(within(card()).getByText(/You picked/)).toHaveTextContent(
-      'You picked Trail Goat. Your data agrees: Trail Goat.',
+      'You picked Trail runner. Your data agrees: Trail Goat.',
     )
   })
 })

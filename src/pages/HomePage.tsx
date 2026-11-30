@@ -1,6 +1,6 @@
 import { Link, Navigate, useLocation } from 'react-router'
 import { distanceClass } from '../config/distances'
-import { persona } from '../config/personas'
+import { runnerClassName } from '../config/look'
 import { classLockStatus } from '../domain/classLock'
 import { todayIso, weekdayLabel, WEEKDAYS } from '../domain/dates'
 import { formatPace } from '../domain/pace'
@@ -62,7 +62,7 @@ export function HomePage() {
 
       <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
         <Avatar
-          avatarId={profile.avatarId}
+          look={profile.look}
           inseamCm={progress.rung.inseamCm}
           cargoPocket={progress.level === 1 || progress.regress !== null}
           split={progress.level >= SPLIT_FROM_LEVEL}
@@ -71,7 +71,7 @@ export function HomePage() {
           className="h-56 w-auto shrink-0"
         />
         <div className="flex flex-col gap-2 text-center sm:text-left">
-          <p className="text-sm font-medium text-muted">{persona(profile.persona).name}</p>
+          <p className="text-sm font-medium text-muted">{runnerClassName(profile.look)}</p>
           <h1 className="text-3xl font-bold tracking-tight">Training for the {cls.label}</h1>
           <p className="text-lg text-muted">
             Goal pace{' '}
@@ -105,7 +105,7 @@ export function HomePage() {
 
       <ProgressCard progress={progress} coinBalance={coinBalance(progress.coins, wallet)} />
 
-      <RunnerTypeCard runs={runs} persona={profile.persona} />
+      <RunnerTypeCard runs={runs} look={profile.look} />
 
       <dl className="grid gap-4 rounded-xl bg-surface p-5 sm:grid-cols-3">
         <div>

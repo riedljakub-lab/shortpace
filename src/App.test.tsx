@@ -14,7 +14,7 @@ function saveSampleProfile() {
 
 const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }))
 const heading = (name: string | RegExp) => screen.getByRole('heading', { level: 1, name })
-const pickIn = (group: string, option: string | RegExp) =>
+const pickIn = (group: string | RegExp, option: string | RegExp) =>
   fireEvent.click(
     within(screen.getByRole('group', { name: group })).getByRole('radio', { name: option }),
   )
@@ -35,24 +35,26 @@ function goToRealityCheck({
   baseline = 'easy',
   goal = '5:40',
 }: Answers = {}) {
-  fireEvent.click(screen.getByRole('radio', { name: /Look 2/ }))
+  fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'Tester' } })
+  pickIn('Body', 'Male')
+  pickIn(/^Class/, /^Marathon runner/)
   next()
 
-  expect(heading('Choose your distance')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('radio', { name: distance }))
+  expect(heading('Your goal')).toBeInTheDocument()
+  expect(
+    within(screen.getByRole('group', { name: 'Race category' })).getByRole('radio', {
+      name: 'Men',
+    }),
+  ).toBeChecked() // prefilled from the body
+  pickIn('Your distance', distance)
+  fireEvent.change(screen.getByRole('textbox', { name: /Goal pace/ }), { target: { value: goal } })
+  fireEvent.change(screen.getByLabelText('Real name'), { target: { value: 'Test Person' } })
   next()
 
-  expect(heading('What kind of runner are you?')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('radio', { name: /^Track Rat/ }))
-  next()
-
-  expect(heading('A bit about you')).toBeInTheDocument()
-  pickIn('Which category should we compare you with?', 'Prefer not to say')
-  fireEvent.change(screen.getByRole('textbox', { name: 'Age' }), { target: { value: '29' } })
-  pickIn('Any current injuries?', 'No')
-  next()
-
-  expect(heading('When can you run?')).toBeInTheDocument()
+  expect(heading('Age and schedule')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /^Birth year/ }))
+  fireEvent.click(screen.getByRole('button', { name: String(new Date().getFullYear() - 37) }))
+  expect(screen.getByRole('status')).toHaveTextContent('Your age category: M35')
   for (const day of ['Tuesday', 'Thursday', 'Saturday']) {
     fireEvent.click(screen.getByRole('checkbox', { name: day }))
   }
@@ -79,10 +81,6 @@ function goToRealityCheck({
   }
   next()
 
-  expect(heading('Set your goal pace')).toBeInTheDocument()
-  fireEvent.change(screen.getByRole('textbox', { name: /Goal pace/ }), { target: { value: goal } })
-  next()
-
   expect(heading('Reality check')).toBeInTheDocument()
 }
 
@@ -94,10 +92,8 @@ describe('App', () => {
 
   it('sends a new visitor straight to the avatar screen', () => {
     render(<App />)
-    expect(heading('Pick your runner')).toBeInTheDocument()
-    expect(
-      within(screen.getByRole('group', { name: 'Pick your look' })).getAllByRole('radio'),
-    ).toHaveLength(6)
+    expect(heading('Your runner')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /Trail runner with/ })).toBeInTheDocument()
   })
 
   it('has no color theme switch (one brand palette, light only)', () => {
@@ -122,14 +118,14 @@ describe('Onboarding', () => {
     window.location.hash = ''
   })
 
-  it('blocks Next until a choice is made, and explains why', () => {
+  it('blocks Next until the nickname is there, and explains why', () => {
     render(<App />)
     next()
-    expect(screen.getByText('Pick a look to continue.')).toBeInTheDocument()
-    expect(heading('Pick your runner')).toBeInTheDocument()
+    expect(screen.getByText('Enter a nickname of 2 to 24 characters.')).toBeInTheDocument()
+    expect(heading('Your runner')).toBeInTheDocument()
   })
 
-  it('walks all 8 steps and saves the profile', () => {
+  it('walks every step and saves the profile', () => {
     render(<App />)
     goToRealityCheck()
 
@@ -143,11 +139,10 @@ describe('Onboarding', () => {
 
     const saved = JSON.parse(localStorage.getItem(PROFILE_KEY) ?? '{}')
     expect(saved.profile).toMatchObject({
-      avatarId: 'look-2',
+      look: { body: 'male', runnerClass: 'marathon' },
       distanceClass: 'half',
-      persona: 'track-rat',
-      sex: 'unspecified',
-      age: 29,
+      sex: 'men',
+      age: 37,
       runDays: ['tue', 'thu', 'sat'],
       longRunDay: 'sat',
       baseline: { kind: 'easyPace', secPerKm: 380 },
@@ -202,10 +197,12 @@ describe('Onboarding', () => {
 
   it('keeps answers when going Back', () => {
     render(<App />)
-    fireEvent.click(screen.getByRole('radio', { name: /Look 4/ }))
+    fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'Tester' } })
+    pickIn('Skin', 'Dark brown')
     next()
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    expect(screen.getByRole('radio', { name: /Look 4/ })).toBeChecked()
+    expect(screen.getByLabelText('Nickname')).toHaveValue('Tester')
+    expect(screen.getByRole('radio', { name: 'Dark brown' })).toBeChecked()
   })
 })
 

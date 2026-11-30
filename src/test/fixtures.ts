@@ -1,14 +1,13 @@
+import { DEFAULT_LOOK } from '../config/look'
 import type { Profile, Run } from '../domain/types'
 
 /** A complete, valid profile for tests. */
 export const SAMPLE_PROFILE: Profile = {
-  avatarId: 'look-3',
+  look: { ...DEFAULT_LOOK, runnerClass: 'trail-runner' },
   distanceClass: '10k',
   classChosenOn: '2026-11-21',
-  persona: 'trail-goat',
   sex: 'women',
   age: 34,
-  hasInjury: false,
   runDays: ['tue', 'thu', 'sat'],
   longRunDay: 'sat',
   longestRunKm30d: 8,

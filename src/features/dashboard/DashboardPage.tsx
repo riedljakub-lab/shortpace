@@ -68,7 +68,7 @@ export default function DashboardPage() {
           className="flex items-center gap-4 rounded-xl bg-surface p-4"
         >
           <Avatar
-            avatarId={profile.avatarId}
+            look={profile.look}
             inseamCm={progress.rung.inseamCm}
             cargoPocket={progress.level === 1 || progress.regress !== null}
             split={progress.level >= SPLIT_FROM_LEVEL}

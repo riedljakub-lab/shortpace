@@ -48,7 +48,12 @@ export function LoginPage() {
               <p className="mt-2">{account.isCoach ? 'Runner and coach' : 'Runner'}</p>
             </div>
           ) : (
-            <p>You’re logged in, but this login has no runner account yet.</p>
+            <p>
+              You’re logged in, but your account isn’t finished.{' '}
+              <a href="#/onboarding" className="font-semibold text-accent underline">
+                Finish it now
+              </a>
+            </p>
           )}
           <p className="text-muted">
             Your profile, runs, plan, XP and coins are saved in your account.
@@ -84,6 +89,12 @@ export function LoginPage() {
               {busy ? 'Logging in…' : 'Log in'}
             </Button>
           </div>
+          <p>
+            New here?{' '}
+            <a href="#/onboarding" className="font-semibold text-accent underline">
+              Create an account
+            </a>
+          </p>
         </form>
       ) : null}
     </section>

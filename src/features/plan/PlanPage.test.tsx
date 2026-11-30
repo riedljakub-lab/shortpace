@@ -31,8 +31,8 @@ describe('Plan page', () => {
       'listitem',
     )
     expect(days).toHaveLength(7)
-    // Trail Goat's quality session is hills, placed far from the Saturday long run.
-    expect(days[1]).toHaveTextContent('Hill repeats')
+    // The quality session is placed far from the Saturday long run.
+    expect(days[1]).toHaveTextContent('Tempo run')
     expect(days[3]).toHaveTextContent('Easy run · 40 min')
     // Long run: 8 km recent longest + 10% = 8.8 → rounded down to 8.5 km.
     expect(days[5]).toHaveTextContent('Long run · 8.5 km')
@@ -53,7 +53,7 @@ describe('Plan page', () => {
     open('#/plan', { ...SAMPLE_PROFILE, canRun30Min: false })
     expect(screen.getByRole('heading', { name: 'Week 1 · Base phase' })).toBeInTheDocument()
     expect(screen.getByText(/Harder sessions start in week 5/)).toBeInTheDocument()
-    expect(screen.queryByText('Hill repeats')).not.toBeInTheDocument()
+    expect(screen.queryByText('Tempo run')).not.toBeInTheDocument()
   })
 
   it('shows today’s session on Home', () => {

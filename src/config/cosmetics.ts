@@ -7,6 +7,10 @@ export type ShortsPattern = 'plain' | 'stripe' | 'checks'
 
 export const SHORTS_STYLES = [
   { id: 'charcoal', name: 'Charcoal', color: '#334155', pattern: 'plain', price: 0 },
+  { id: 'black', name: 'Black', color: '#1b1b1b', pattern: 'plain', price: 0 },
+  { id: 'navy', name: 'Navy', color: '#1f3a5f', pattern: 'plain', price: 0 },
+  { id: 'forest', name: 'Forest', color: '#2f6b4f', pattern: 'plain', price: 0 },
+  { id: 'grey', name: 'Grey', color: '#8a8f98', pattern: 'plain', price: 0 },
   { id: 'cobalt', name: 'Cobalt', color: '#1e4fd6', pattern: 'plain', price: 40 },
   { id: 'track-red', name: 'Track red', color: '#d7263d', pattern: 'plain', price: 40 },
   { id: 'sunset', name: 'Sunset orange', color: '#f77f00', pattern: 'plain', price: 40 },

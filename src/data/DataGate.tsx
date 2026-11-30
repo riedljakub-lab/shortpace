@@ -39,7 +39,8 @@ export function DataGate({
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [logoutError, setLogoutError] = useState<string | null>(null)
   const inAccount = status === 'in' && userId !== null
-  const key = `${inAccount ? userId : status}#${attempt}`
+  // Before and after onboarding are different data for the same login.
+  const key = `${inAccount ? `${userId}:${account ? 'ready' : 'new'}` : status}#${attempt}`
 
   useEffect(() => {
     if (!inAccount || !client) return
@@ -93,17 +94,6 @@ export function DataGate({
     return (
       <Screen title="Loading…">
         <p role="status">Getting your data ready.</p>
-      </Screen>
-    )
-  }
-  if (inAccount && (!account || !value.source.profile)) {
-    return (
-      <Screen title="Your account isn’t finished">
-        <p>
-          This login has no runner profile yet. Creating one in the app comes in a later version.
-        </p>
-        {problem}
-        <div>{leave}</div>
       </Screen>
     )
   }

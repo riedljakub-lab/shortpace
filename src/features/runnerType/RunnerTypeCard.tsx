@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { persona as personaInfo, type PersonaId } from '../../config/personas'
-import { REVEAL_AFTER_RUNS, TYPE_RULES } from '../../config/runnerTypes'
+import { runnerClassName, runnerClassOf, type Look } from '../../config/look'
+import { REVEAL_AFTER_RUNS, RUNNER_TYPES, TYPE_RULES } from '../../config/runnerTypes'
 import { classifyRunner } from '../../domain/runnerType'
 import type { Run } from '../../domain/types'
 import { Button } from '../../ui/Button'
@@ -19,7 +19,7 @@ const HOW_WE_DECIDE = [
   'If several fit, the rarer one wins (Comeback Kid first, Diesel last).',
 ]
 
-export function RunnerTypeCard({ runs, persona }: { runs: readonly Run[]; persona: PersonaId }) {
+export function RunnerTypeCard({ runs, look }: { runs: readonly Run[]; look: Look }) {
   const [revealed, setRevealed] = useState(false)
   const resultRef = useRef<HTMLParagraphElement>(null)
   const result = classifyRunner(runs)
@@ -29,7 +29,7 @@ export function RunnerTypeCard({ runs, persona }: { runs: readonly Run[]; person
     if (revealed) resultRef.current?.focus()
   }, [revealed])
 
-  const picked = personaInfo(persona).name
+  const picked = runnerClassName(look)
 
   return (
     <section
@@ -72,7 +72,9 @@ export function RunnerTypeCard({ runs, persona }: { runs: readonly Run[]; person
         <>
           <p ref={resultRef} tabIndex={-1} className="text-lg outline-none">
             You picked <strong>{picked}</strong>.{' '}
-            {picked === result.name ? 'Your data agrees: ' : 'Your data says: '}
+            {RUNNER_TYPES.find((t) => t.id === runnerClassOf(look).type)?.name === result.name
+              ? 'Your data agrees: '
+              : 'Your data says: '}
             <strong className="text-2xl">{result.name}</strong>
             {result.clearMatch ? '.' : ' (closest match: no rule fits clearly yet).'}
           </p>

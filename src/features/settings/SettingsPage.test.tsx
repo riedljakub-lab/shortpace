@@ -98,7 +98,7 @@ describe('Settings: backup and delete', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     openSettings()
     fireEvent.click(screen.getByRole('button', { name: 'Delete all data' }))
-    expect(screen.getByRole('heading', { level: 1, name: 'Pick your runner' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Your runner' })).toBeInTheDocument()
     expect(localStorage.getItem(PROFILE_KEY)).toBeNull()
     expect(JSON.parse(localStorage.getItem(RUNS_KEY) ?? '{}').runs).toEqual([])
   })

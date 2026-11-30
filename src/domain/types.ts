@@ -1,6 +1,5 @@
-import type { AvatarId } from '../config/avatars'
 import type { DistanceClassId } from '../config/distances'
-import type { PersonaId } from '../config/personas'
+import type { Look } from '../config/look'
 import type { RunType } from '../config/runTypes'
 import type { Weekday } from './dates'
 
@@ -16,14 +15,12 @@ export type Baseline =
 
 /** Everything onboarding collects. Saved through src/storage. */
 export interface Profile {
-  avatarId: AvatarId
+  look: Look
   distanceClass: DistanceClassId
   /** Local date (YYYY-MM-DD) the class was picked; starts the 30-day lock. */
   classChosenOn: string
-  persona: PersonaId
   sex: Sex
   age: number
-  hasInjury: boolean
   runDays: Weekday[]
   longRunDay: Weekday
   longestRunKm30d: number

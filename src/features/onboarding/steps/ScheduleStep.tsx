@@ -1,5 +1,6 @@
 import { sortWeekdays, WEEKDAYS, weekdayLabel, type Weekday } from '../../../domain/dates'
 import { CheckboxChips, SelectField } from '../../../ui/form'
+import { BirthYearField } from '../BirthYearField'
 import type { StepProps } from '../stepProps'
 
 /** Suggest Sunday or Saturday for the long run, else the last chosen day. */
@@ -24,6 +25,13 @@ export function ScheduleStep({ draft, update, errors }: StepProps) {
 
   return (
     <div className="flex flex-col gap-8">
+      <BirthYearField
+        value={draft.birthYear}
+        sex={draft.sex}
+        error={errors.birthYear}
+        onChange={(birthYear) => update({ birthYear })}
+      />
+
       <CheckboxChips
         name="runDays"
         legend="Which days can you run?"

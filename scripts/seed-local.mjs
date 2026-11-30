@@ -135,13 +135,13 @@ for (const p of PEOPLE) {
       account_id: id,
       body,
       class: cls,
-      skin: '#c68642',
+      skin: 'brown',
       hair: 'short',
-      hair_color: '#3b2a1a',
-      shirt_color: '#e4572e',
+      hair_color: 'brown',
+      shirt_color: 'orange',
       shorts_style: 'charcoal',
       shoe_type: category === 'trail' ? 'hill' : 'street',
-      shoe_color: '#f8fafc',
+      shoe_color: 'white',
     }),
   )
   ok(

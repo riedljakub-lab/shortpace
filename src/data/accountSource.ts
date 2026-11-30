@@ -1,6 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { AvatarId } from '../config/avatars'
-import type { PersonaId } from '../config/personas'
+import { toLook } from '../config/look'
 import { addDays, mondayOf, todayIso } from '../domain/dates'
 import type { Profile, Run } from '../domain/types'
 import { parseRun, sortRunsNewestFirst } from '../storage/runSchema'
@@ -43,26 +42,24 @@ export function rowToRun(row: Row): Run | null {
   })
 }
 
-// Until the V4 avatar editor and classes, show the closest old look and persona.
-const PERSONA: Record<string, PersonaId> = {
-  'trail-runner': 'trail-goat',
-  street: 'cloud-shoe-bro',
-  gym: 'gym-girlie',
-  marathon: 'track-rat',
-  'old-shirt': 'weekend-warrior',
-}
-
 export function rowsToProfile(p: Row, avatar: Row | null, runs: Run[], today: string): Profile {
   const recent = runs.filter((r) => r.date >= addDays(today, -90))
-  const look: AvatarId = avatar?.body === 'female' ? 'look-6' : 'look-4'
   return {
-    avatarId: look,
-    persona: PERSONA[String(avatar?.class)] ?? 'weekend-warrior',
+    look: toLook({
+      body: avatar?.body,
+      runnerClass: avatar?.class,
+      skin: avatar?.skin,
+      hair: avatar?.hair,
+      hairColor: avatar?.hair_color,
+      facialHair: avatar?.facial_hair,
+      shirtColor: avatar?.shirt_color,
+      shoeType: avatar?.shoe_type,
+      shoeColor: avatar?.shoe_color,
+    }),
     distanceClass: p.distance_class as Profile['distanceClass'],
     classChosenOn: String(p.class_chosen_on),
     sex: p.sex as Profile['sex'],
     age: Number(today.slice(0, 4)) - Number(p.birth_year),
-    hasInjury: false, // no longer asked or stored (V4)
     runDays: p.run_days as Profile['runDays'],
     longRunDay: p.long_run_day as Profile['longRunDay'],
     longestRunKm30d: Number(p.longest_run_km ?? 0),

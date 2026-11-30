@@ -89,6 +89,9 @@ const auth = (userId: string | null, over: Partial<AuthContextValue> = {}): Auth
   retry: () => undefined,
   logIn: async () => null,
   logOut: async () => null,
+  createAccount: async () => ({ error: null, loginExists: true }),
+  leaveOnboarding: () => undefined,
+  nicknameFree: async () => true,
   ...over,
 })
 function Screen() {
@@ -170,9 +173,10 @@ describe('whose data is on screen', () => {
     expect(localStorage.getItem('shortpace:runs')).toBeNull()
   })
 
-  it('a login without a runner profile gets an explanation, not someone’s screen', async () => {
+  it('a login without an account starts empty, ready for onboarding', async () => {
     render(ui(auth('c', { account: null }), twoPeople().client))
-    expect(await screen.findByText('Your account isn’t finished')).toBeInTheDocument()
+    expect(await screen.findByText('goal none')).toBeInTheDocument()
+    expect(screen.getByText('km none')).toBeInTheDocument()
   })
 })
 

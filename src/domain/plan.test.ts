@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { PERSONA_IDS, type PersonaId } from '../config/personas'
 import { addDays, mondayOf, weekdayOf, WEEKDAY_IDS, type Weekday } from './dates'
 import { checkSpike } from './guard'
 import { longestRecentKm } from './history'
@@ -16,15 +15,9 @@ const START = '2026-11-16' // a Monday
 const NOVICE = { canRun30Min: false, ranRegularly3Months: false }
 const EXPERIENCED = { canRun30Min: true, ranRegularly3Months: true }
 
-function profile(over: {
-  runDays: Weekday[]
-  longRunDay: Weekday
-  persona?: PersonaId
-  level?: typeof NOVICE
-}) {
+function profile(over: { runDays: Weekday[]; longRunDay: Weekday; level?: typeof NOVICE }) {
   return {
     distanceClass: '10k' as const,
-    persona: over.persona ?? 'weekend-warrior',
     runDays: over.runDays,
     longRunDay: over.longRunDay,
     classChosenOn: START,
@@ -52,15 +45,15 @@ describe('plan generator: rules hold for EVERY combination', () => {
     []
   for (const runDays of sets) {
     for (const longRunDay of runDays) {
-      for (const persona of PERSONA_IDS) {
+      {
         for (const [novice, level] of [
           [true, NOVICE],
           [false, EXPERIENCED],
         ] as const) {
-          const p = profile({ runDays, longRunDay, persona, level })
+          const p = profile({ runDays, longRunDay, level })
           for (const week of [START, addDays(START, 7 * 12)]) {
             cases.push({
-              label: `${runDays.join(',')} long=${longRunDay} ${persona} ${novice ? 'novice' : 'exp'} ${week}`,
+              label: `${runDays.join(',')} long=${longRunDay} ${novice ? 'novice' : 'exp'} ${week}`,
               plan: generateWeekPlan({ profile: p, weekOf: week, longestRecentKm: 10 }),
               p,
               novice,
@@ -72,7 +65,7 @@ describe('plan generator: rules hold for EVERY combination', () => {
   }
 
   it(`checks ${cases.length} generated weeks`, () => {
-    expect(cases.length).toBeGreaterThan(10_000)
+    expect(cases.length).toBeGreaterThan(1_700)
   })
 
   it('always has 7 days, Monday to Sunday', () => {
@@ -125,16 +118,12 @@ describe('plan generator: rules hold for EVERY combination', () => {
     }
   })
 
-  it('makes every other day a real rest day (or strength for Gym Girlie), keeping one full rest day', () => {
-    for (const { plan, p, label } of cases) {
+  it('makes every other day a real rest day, keeping one full rest day', () => {
+    for (const { plan, label } of cases) {
       const rest = plan.days.filter((d) => d.session.kind === 'rest')
       const strength = plan.days.filter((d) => d.session.kind === 'strength')
       expect(runsIn(plan).length + rest.length + strength.length, label).toBe(7)
-      if (p.persona === 'gym-girlie') {
-        if (7 - runsIn(plan).length >= 2) expect(strength.length, label).toBeGreaterThan(0)
-      } else {
-        expect(strength, label).toEqual([])
-      }
+      expect(strength, label).toEqual([])
       if (runsIn(plan).length < 7) expect(rest.length, label).toBeGreaterThanOrEqual(1)
     }
   })
@@ -150,23 +139,20 @@ describe('plan generator: rules hold for EVERY combination', () => {
   })
 })
 
-describe('phases and personas', () => {
-  it('novices start with a base phase; Couch Potato gets 2 extra base weeks', () => {
-    const base = (persona: PersonaId, week: number) =>
+describe('phases', () => {
+  it('novices start with a base phase', () => {
+    const base = (week: number) =>
       generateWeekPlan({
         profile: profile({
           runDays: ['tue', 'thu', 'sat'],
           longRunDay: 'sat',
-          persona,
           level: NOVICE,
         }),
         weekOf: addDays(START, 7 * (week - 1)),
         longestRecentKm: 3,
       }).phase
-    expect(base('trail-goat', 4)).toBe('base')
-    expect(base('trail-goat', 5)).toBe('build')
-    expect(base('couch-potato', 6)).toBe('base')
-    expect(base('couch-potato', 7)).toBe('build')
+    expect(base(4)).toBe('base')
+    expect(base(5)).toBe('build')
   })
 
   it('experienced runners skip the base phase', () => {
@@ -177,18 +163,6 @@ describe('phases and personas', () => {
     })
     expect(plan.weekNumber).toBe(1)
     expect(plan.phase).toBe('build')
-  })
-
-  it('uses the persona’s favourite quality session first', () => {
-    const firstQuality = (persona: PersonaId) =>
-      generateWeekPlan({
-        profile: profile({ runDays: ['mon', 'wed', 'fri', 'sun'], longRunDay: 'sun', persona }),
-        weekOf: START,
-        longestRecentKm: 10,
-      }).days.find((d) => d.session.kind === 'quality')?.session.qualityKind
-    expect(firstQuality('trail-goat')).toBe('hills')
-    expect(firstQuality('track-rat')).toBe('intervals')
-    expect(firstQuality('cloud-shoe-bro')).toBe('tempo')
   })
 
   it('gives novices who can’t run 30 minutes run/walk sessions in the base phase', () => {

@@ -13,19 +13,12 @@ export const PLAN_RULES = {
 
   /** Weeks of easy-only running before any quality session. */
   baseWeeks: { novice: 4, experienced: 0 },
-  /** Couch Potato persona ("novice-start" flavor) gets this many extra base weeks. */
-  extraBaseWeeksNoviceStart: 2,
 
   /** Quality (hard) sessions per week after the base phase. */
   qualityPerWeek: { novice: 1, experiencedUpTo3Runs: 1, experienced4PlusRuns: 2 },
 
   /** Session kinds that count as "hard". Two hard days are never placed next to each other. */
   hardSessions: ['long', 'quality'] as const,
-
-  /** Gym Girlie persona ("strength-days" flavor) gets strength sessions on non-run days. */
-  strengthDaysPerWeek: { novice: 1, experienced: 2 },
-  /** Always keep at least this many full rest days. */
-  minRestDays: 1,
 
   /** Long run grows at most 10% over the longest run of the last 30 days (matches the spike guard). */
   longRunGrowth: 0.1,
@@ -46,7 +39,7 @@ export const PLAN_RULES = {
   },
 } as const
 
-/** What a quality session looks like. The persona picks which kind comes first. */
+/** What a quality session looks like. */
 export const QUALITY_SESSIONS = {
   tempo: {
     title: 'Tempo run',
@@ -64,13 +57,8 @@ export const QUALITY_SESSIONS = {
 
 export type QualityKind = keyof typeof QUALITY_SESSIONS
 
-/** Order of quality kinds per persona flavor (first = their favourite). */
-export const QUALITY_ORDER: Record<string, QualityKind[]> = {
-  tempo: ['tempo', 'intervals', 'hills'],
-  intervals: ['intervals', 'tempo', 'hills'],
-  hills: ['hills', 'tempo', 'intervals'],
-  default: ['tempo', 'intervals', 'hills'],
-}
+/** First quality session of the week, then the second. */
+export const QUALITY_ORDER: readonly QualityKind[] = ['tempo', 'intervals', 'hills']
 
 export const SESSION_COPY = {
   easy: { title: 'Easy run', detail: 'Relaxed pace. You should be able to chat.' },

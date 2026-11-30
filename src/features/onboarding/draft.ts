@@ -1,34 +1,31 @@
 // Onboarding answers while the user is still filling them in, plus validation per step.
 // Text inputs stay as strings here; they become numbers only in draftToProfile().
-import type { AvatarId } from '../../config/avatars'
+import type { ShortsStyleId } from '../../config/cosmetics'
 import type { DistanceClassId } from '../../config/distances'
-import type { PersonaId } from '../../config/personas'
+import { DEFAULT_LOOK, type Look } from '../../config/look'
 import { PROFILE_LIMITS } from '../../config/profileRules'
 import { sortWeekdays, todayIso, type Weekday } from '../../domain/dates'
 import { formatPace, parseDuration, parseKm, parsePace } from '../../domain/pace'
-import type { Baseline, Profile, Sex } from '../../domain/types'
+import { birthYears } from '../../domain/ageCategory'
+import { realityCheck } from '../../domain/realityCheck'
+import type { Baseline, Profile } from '../../domain/types'
 
-export const STEP_IDS = [
-  'avatar',
-  'class',
-  'persona',
-  'about',
-  'schedule',
-  'fitness',
-  'goal',
-  'check',
-] as const
+export const STEP_IDS = ['runner', 'goal', 'schedule', 'fitness', 'check', 'login'] as const
 export type StepId = (typeof STEP_IDS)[number]
 
 export type BaselineKind = Baseline['kind']
 
 export interface OnboardingDraft {
-  avatarId: AvatarId | null
+  nickname: string
+  look: Look
+  shorts: ShortsStyleId
   distanceClass: DistanceClassId | null
-  persona: PersonaId | null
-  sex: Sex | null
-  age: string
-  hasInjury: boolean | null
+  realName: string
+  isCoach: boolean
+  sex: 'men' | 'women' | null
+  /** True once picked by hand; until then it follows the body. */
+  sexPicked: boolean
+  birthYear: number | null
   runDays: Weekday[]
   longRunDay: Weekday | null
   /** True once the user picks the long-run day themselves; until then we keep suggesting one. */
@@ -41,17 +38,23 @@ export interface OnboardingDraft {
   raceTime: string
   easyPace: string
   goalPace: string
+  email: string
+  password: string
+  adult: boolean
 }
 
 export type DraftErrors = Partial<Record<keyof OnboardingDraft, string>>
 
 export const INITIAL_DRAFT: OnboardingDraft = {
-  avatarId: null,
+  nickname: '',
+  look: DEFAULT_LOOK,
+  shorts: 'navy',
   distanceClass: null,
-  persona: null,
-  sex: null,
-  age: '',
-  hasInjury: null,
+  realName: '',
+  isCoach: false,
+  sex: 'women', // DEFAULT_LOOK has a female body
+  sexPicked: false,
+  birthYear: null,
   runDays: [],
   longRunDay: null,
   longRunDayPicked: false,
@@ -63,14 +66,13 @@ export const INITIAL_DRAFT: OnboardingDraft = {
   raceTime: '',
   easyPace: '',
   goalPace: '',
+  email: '',
+  password: '',
+  adult: false,
 }
 
 const L = PROFILE_LIMITS
 const PACE_RANGE = `between ${formatPace(L.fastestPaceSecPerKm)} and ${formatPace(L.slowestPaceSecPerKm)}`
-
-function parseAge(text: string): number | null {
-  return /^\d{1,3}$/.test(text.trim()) ? Number(text.trim()) : null
-}
 
 function paceError(text: string, what: string): string | undefined {
   const pace = parsePace(text)
@@ -85,25 +87,15 @@ function paceError(text: string, what: string): string | undefined {
 export function validateStep(step: StepId, d: OnboardingDraft): DraftErrors {
   const e: DraftErrors = {}
   switch (step) {
-    case 'avatar':
-      if (!d.avatarId) e.avatarId = 'Pick a look to continue.'
-      break
-    case 'class':
-      if (!d.distanceClass) e.distanceClass = 'Pick a distance to continue.'
-      break
-    case 'persona':
-      if (!d.persona) e.persona = 'Pick a persona to continue.'
-      break
-    case 'about': {
-      if (!d.sex) e.sex = 'Choose one (or "Prefer not to say").'
-      const age = parseAge(d.age)
-      if (age === null || age < L.minAge || age > L.maxAge) {
-        e.age = `Enter your age as a whole number from ${L.minAge} to ${L.maxAge}.`
-      }
-      if (d.hasInjury === null) e.hasInjury = 'Choose yes or no.'
+    case 'runner': {
+      const n = d.nickname.trim().length
+      if (n < 2 || n > 24) e.nickname = 'Enter a nickname of 2 to 24 characters.'
       break
     }
     case 'schedule':
+      if (d.birthYear === null || !birthYears(new Date().getFullYear()).includes(d.birthYear)) {
+        e.birthYear = 'Choose your birth year.'
+      }
       if (d.runDays.length < L.minRunDays) {
         e.runDays = `Pick at least ${L.minRunDays} days. One will be your long run.`
       }
@@ -129,35 +121,45 @@ export function validateStep(step: StepId, d: OnboardingDraft): DraftErrors {
       break
     }
     case 'goal': {
+      if (!d.distanceClass) e.distanceClass = 'Pick a distance to continue.'
       const err = paceError(d.goalPace, 'your goal pace')
       if (err) e.goalPace = err
+      const n = d.realName.trim().length
+      if (n < 2 || n > 80) e.realName = 'Enter your real name (2 to 80 characters).'
+      if (!d.sex) e.sex = 'Choose one.'
       break
     }
     case 'check':
       // The reality check only informs. It never blocks.
       break
+    case 'login':
+      if (!/^\S+@\S+\.\S+$/.test(d.email.trim())) e.email = 'Enter your email address.'
+      // Same rule as the server (supabase/config.jsonc).
+      if (d.password.length < 10 || !/[a-z]/i.test(d.password) || !/\d/.test(d.password)) {
+        e.password = 'Use at least 10 characters, with letters and numbers.'
+      }
+      if (!d.adult) e.adult = 'Accounts are for people who are 18 or older.'
+      break
   }
   return e
 }
 
-/** True when every step passes. */
+/** True when every question passes (the login comes after them). */
 export function isComplete(d: OnboardingDraft): boolean {
-  return STEP_IDS.every((step) => Object.keys(validateStep(step, d)).length === 0)
+  return STEP_IDS.every(
+    (step) => step === 'login' || Object.keys(validateStep(step, d)).length === 0,
+  )
 }
 
 /** Turns a fully valid draft into the Profile we save. Throws if a step is still invalid. */
 export function draftToProfile(d: OnboardingDraft, now: Date = new Date()): Profile {
-  const age = parseAge(d.age)
   const km = parseKm(d.longestRunKm)
   const goal = parsePace(d.goalPace)
   if (
     !isComplete(d) ||
-    !d.avatarId ||
     !d.distanceClass ||
-    !d.persona ||
     !d.sex ||
-    age === null ||
-    d.hasInjury === null ||
+    d.birthYear === null ||
     !d.longRunDay ||
     km === null ||
     d.canRun30Min === null ||
@@ -175,13 +177,11 @@ export function draftToProfile(d: OnboardingDraft, now: Date = new Date()): Prof
   }
 
   return {
-    avatarId: d.avatarId,
+    look: d.look,
     distanceClass: d.distanceClass,
     classChosenOn: todayIso(now),
-    persona: d.persona,
     sex: d.sex,
-    age,
-    hasInjury: d.hasInjury,
+    age: now.getFullYear() - d.birthYear,
     runDays: sortWeekdays(d.runDays),
     longRunDay: d.longRunDay,
     longestRunKm30d: km,
@@ -190,5 +190,48 @@ export function draftToProfile(d: OnboardingDraft, now: Date = new Date()): Prof
     baseline,
     goalPaceSecPerKm: goal,
     createdAt: now.toISOString(),
+  }
+}
+
+/** What the database's create_account function expects. No email or password in here. */
+export function draftToAccount(d: OnboardingDraft, now: Date = new Date()) {
+  const p = draftToProfile(d, now)
+  const check = realityCheck(p)
+  const goal_status = {
+    'within-reach': 'realistic',
+    beyond: 'over-ambitious',
+    'no-baseline': 'unchecked',
+  }
+  return {
+    nickname: d.nickname.trim(),
+    real_name: d.realName.trim(),
+    is_coach: d.isCoach,
+    adult: d.adult,
+    avatar: {
+      body: d.look.body,
+      class: d.look.runnerClass,
+      skin: d.look.skin,
+      hair: d.look.hair,
+      hair_color: d.look.hairColor,
+      facial_hair: d.look.facialHair,
+      shirt_color: d.look.shirtColor,
+      shorts_style: d.shorts,
+      shoe_type: d.look.shoeType,
+      shoe_color: d.look.shoeColor,
+    },
+    runner: {
+      sex: p.sex,
+      birth_year: d.birthYear,
+      distance_class: p.distanceClass,
+      category: 'universal', // asked in V5
+      run_days: p.runDays,
+      long_run_day: p.longRunDay,
+      baseline: p.baseline,
+      longest_run_km: p.longestRunKm30d,
+      can_run_30_min: p.canRun30Min,
+      ran_regularly_3_months: p.ranRegularly3Months,
+      goal_pace_s: p.goalPaceSecPerKm,
+      goal_status: goal_status[check.status],
+    },
   }
 }

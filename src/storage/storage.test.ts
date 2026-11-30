@@ -74,7 +74,10 @@ describe('profile repository', () => {
       'not json{',
       JSON.stringify(SAMPLE_PROFILE), // missing the { version, profile } wrapper
       JSON.stringify({ version: 999, profile: SAMPLE_PROFILE }),
-      JSON.stringify({ version: 1, profile: { ...SAMPLE_PROFILE, persona: 'unicorn' } }),
+      JSON.stringify({
+        version: 1,
+        profile: { ...SAMPLE_PROFILE, look: undefined, avatarId: 'look-1', persona: 'unicorn' },
+      }),
       JSON.stringify({ version: 1, profile: { ...SAMPLE_PROFILE, runDays: ['funday'] } }),
       JSON.stringify({ version: 1, profile: { ...SAMPLE_PROFILE, age: '34' } }),
       JSON.stringify({ version: 1, profile: { ...SAMPLE_PROFILE, baseline: { kind: 'race' } } }),
