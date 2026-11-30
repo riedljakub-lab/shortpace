@@ -137,11 +137,14 @@ export function createRunRepository(store: KeyValueStore | null): RunRepository 
   }
 }
 
-export function createWalletRepository(store: KeyValueStore | null): WalletRepository {
+export function createWalletRepository(
+  store: KeyValueStore | null,
+  key: string = WALLET_KEY,
+): WalletRepository {
   return {
     getWallet() {
       try {
-        const raw = store?.getItem(WALLET_KEY)
+        const raw = store?.getItem(key)
         if (!raw) return EMPTY_WALLET
         const saved = JSON.parse(raw) as { version?: unknown; wallet?: unknown } | null
         return saved?.version === WALLET_VERSION ? parseWallet(saved.wallet) : EMPTY_WALLET
@@ -152,7 +155,7 @@ export function createWalletRepository(store: KeyValueStore | null): WalletRepos
     saveWallet(wallet) {
       try {
         if (!store) return false
-        store.setItem(WALLET_KEY, JSON.stringify({ version: WALLET_VERSION, wallet }))
+        store.setItem(key, JSON.stringify({ version: WALLET_VERSION, wallet }))
         return true
       } catch {
         return false
@@ -161,7 +164,7 @@ export function createWalletRepository(store: KeyValueStore | null): WalletRepos
   }
 }
 
-function browserStore(): KeyValueStore | null {
+export function browserStore(): KeyValueStore | null {
   try {
     return window.localStorage
   } catch {

@@ -11,6 +11,8 @@ import { formatShortDate, todayIso } from '../../domain/dates'
 import { formatDuration, formatKm, formatPace, paceFromTime } from '../../domain/pace'
 import { buildImport, summariseSkipped, type SkippedRow } from '../../import/buildImport'
 import { guessMapping, parseCsvText, type ParsedCsv } from '../../import/csv'
+import { useData } from '../../data/dataContext'
+import { afterSave } from '../../data/dataSource'
 import { useRuns } from '../../runs/runsContext'
 import { Button } from '../../ui/Button'
 import { RadioCards, SelectField } from '../../ui/form'
@@ -42,7 +44,11 @@ function SkippedList({ skipped }: { skipped: SkippedRow[] }) {
 }
 
 export function ImportPage() {
-  const { runs, replaceRuns } = useRuns()
+  const { runs, addRuns } = useRuns()
+  const { source } = useData()
+  const [busy, setBusy] = useState(false)
+  // The exact runs of a failed attempt, so trying again can't import them twice.
+  const attempt = useRef<{ key: string; plan: ReturnType<typeof buildImport> } | null>(null)
   const [stage, setStage] = useState<Stage>({ kind: 'choose' })
   const [mapping, setMapping] = useState<Partial<Record<ImportField, string>>>({})
   const [unit, setUnit] = useState<'km' | 'mi'>('km')
@@ -59,6 +65,7 @@ export function ImportPage() {
       setError('This file has no rows we can read. Is it the CSV export from Garmin Connect?')
       return
     }
+    attempt.current = null
     setError(null)
     setMapping(guessMapping(csv.headers))
     setStage({ kind: 'map', fileName: file.name, csv })
@@ -77,15 +84,29 @@ export function ImportPage() {
       : null
 
   function handleImport() {
-    if (stage.kind !== 'map') return
+    if (stage.kind !== 'map' || busy) return
+    const key = JSON.stringify([mapping, unit])
     // Build again at the moment of import, so ids and timestamps are fresh.
-    const final = buildImport(stage.csv, { mapping, unit }, runs, {
-      today,
-      now: new Date(),
-      newId: newRunId,
+    const final =
+      attempt.current?.key === key
+        ? attempt.current.plan
+        : buildImport(stage.csv, { mapping, unit }, runs, {
+            today,
+            now: new Date(),
+            newId: newRunId,
+          })
+    attempt.current = { key, plan: final }
+    setBusy(true)
+    afterSave(addRuns(final.runs), (saved) => {
+      setBusy(false)
+      if (!saved && source.kind === 'account') {
+        setError('We couldn’t save these runs. Nothing was lost; please try again.')
+        return
+      }
+      attempt.current = null
+      setError(null)
+      setStage({ kind: 'done', imported: final.runs.length, skipped: final.skipped, saved })
     })
-    const saved = replaceRuns([...runs, ...final.runs])
-    setStage({ kind: 'done', imported: final.runs.length, skipped: final.skipped, saved })
   }
 
   return (
@@ -93,7 +114,9 @@ export function ImportPage() {
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Import from Garmin</h1>
         <p className="text-muted">
-          The file is read here in your browser. Nothing is uploaded anywhere.
+          {source.kind === 'account'
+            ? 'The file is read here in your browser. Only the runs you import are saved to your account.'
+            : 'The file is read here in your browser. Nothing is uploaded anywhere.'}
         </p>
       </div>
 
@@ -255,12 +278,14 @@ export function ImportPage() {
               <Button
                 variant="cta"
                 onClick={handleImport}
-                disabled={!plan?.runs.length}
+                disabled={busy || !plan?.runs.length}
                 className="disabled:opacity-50"
               >
-                {plan?.runs.length
-                  ? `Import ${plural(plan.runs.length, 'run')}`
-                  : 'Nothing to import'}
+                {busy
+                  ? 'Saving…'
+                  : plan?.runs.length
+                    ? `Import ${plural(plan.runs.length, 'run')}`
+                    : 'Nothing to import'}
               </Button>
               {chooseButton('Choose another file', 'secondary')}
             </div>

@@ -1,5 +1,7 @@
-import { useRef, useState, type ChangeEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { useData } from '../../data/dataContext'
+import { afterSave } from '../../data/dataSource'
 import { useProfile } from '../../profile/profileContext'
 import { useRuns } from '../../runs/runsContext'
 import { backupFileName, buildBackup, parseBackup, type ImportResult } from '../../storage/backup'
@@ -23,13 +25,30 @@ function formatExportDate(iso: string): string {
 }
 
 export function SettingsPage() {
+  const { source, reload } = useData()
+  const inAccount = source.kind === 'account'
+  const [busy, setBusy] = useState(false)
   const { profile, saveProfile, deleteProfile } = useProfile()
-  const { runs, replaceRuns } = useRuns()
+  const { runs, replaceAll } = useRuns()
   const { wallet, saveWallet } = useWallet()
   const navigate = useNavigate()
+  const location = useLocation()
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   const fileRef = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<ReadyImport | null>(null)
-  const [message, setMessage] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null)
+  const [message, setMessage] = useState<{ tone: 'info' | 'warning'; text: string } | null>(() => {
+    // Account data reloads after an import, so the confirmation travels with the page.
+    const imported = (location.state as { imported?: unknown } | null)?.imported
+    return typeof imported === 'number'
+      ? { tone: 'info', text: `Imported ${plural(imported, 'run')}.` }
+      : null
+  })
 
   function handleExport() {
     const backup = buildBackup({ profile, runs, wallet })
@@ -47,22 +66,59 @@ export function SettingsPage() {
   }
 
   function applyImport() {
-    if (!pending) return
+    if (!pending || busy) return
     const { profile: importedProfile, runs: importedRuns, wallet: importedWallet } = pending.data
-    if (importedProfile) saveProfile(importedProfile)
-    else deleteProfile()
-    replaceRuns(importedRuns)
-    saveWallet(importedWallet)
-    setPending(null)
-    setMessage({ tone: 'info', text: `Imported ${plural(importedRuns.length, 'run')}.` })
+    if (inAccount && importedProfile && importedProfile.age < 18) {
+      setMessage({
+        tone: 'warning',
+        text: 'This backup’s profile is under 18, so it can’t go into an account. Nothing was changed.',
+      })
+      return
+    }
+    setBusy(true)
+    afterSave(replaceAll(importedProfile, importedRuns), (saved) => {
+      setBusy(false)
+      if (!saved && inAccount) {
+        setMessage({
+          tone: 'warning',
+          text: 'We couldn’t import this backup. Nothing in your account was changed.',
+        })
+        return
+      }
+      saveWallet(importedWallet)
+      setPending(null)
+      if (inAccount) {
+        if (!mounted.current) return // someone left or logged out meanwhile
+        void navigate('/settings', { replace: true, state: { imported: importedRuns.length } })
+        reload() // the account gave the runs new ids: load them fresh
+        return
+      }
+      if (importedProfile) saveProfile(importedProfile)
+      else deleteProfile()
+      setMessage({ tone: 'info', text: `Imported ${plural(importedRuns.length, 'run')}.` })
+    })
   }
 
   function deleteAll() {
+    if (busy) return
+    if (inAccount) {
+      if (!window.confirm('Delete ALL runs in your account? This can’t be undone.')) return
+      setBusy(true)
+      afterSave(replaceAll(null, []), (saved) => {
+        setBusy(false)
+        setMessage(
+          saved
+            ? { tone: 'info', text: 'All your runs are deleted.' }
+            : { tone: 'warning', text: 'We couldn’t delete them. Nothing was changed.' },
+        )
+      })
+      return
+    }
     const ok = window.confirm(
       'Delete your profile, all runs and shop purchases from this browser? This can’t be undone. Export a backup first if you might want them back.',
     )
     if (!ok) return
-    replaceRuns([])
+    replaceAll(null, [])
     saveWallet(EMPTY_WALLET)
     deleteProfile()
     navigate('/onboarding', { replace: true })
@@ -77,8 +133,9 @@ export function SettingsPage() {
           Your data
         </h2>
         <p className="text-muted">
-          Everything stays in this browser. Nothing is sent anywhere. Export a backup to keep it
-          safe or to move to another device.
+          {inAccount
+            ? 'Your profile and runs are saved in your account. Shop purchases stay in this browser for now.'
+            : 'Everything stays in this browser. Nothing is sent anywhere. Export a backup to keep it safe or to move to another device.'}
         </p>
         <p>
           Runs in Garmin Connect?{' '}
@@ -114,14 +171,19 @@ export function SettingsPage() {
                 <strong>Replace your data?</strong> This backup from{' '}
                 {formatExportDate(pending.exportedAt)} has{' '}
                 {pending.data.profile ? 'a profile' : 'no profile'} and{' '}
-                {plural(pending.data.runs.length, 'run')}. Importing replaces everything in this
-                browser ({plural(runs.length, 'run')} now).
+                {plural(pending.data.runs.length, 'run')}.{' '}
+                {inAccount
+                  ? 'Importing replaces all runs in your account, and your profile if the backup has one'
+                  : 'Importing replaces everything in this browser'}{' '}
+                ({plural(runs.length, 'run')} now).
                 {pending.skippedRuns
                   ? ` ${plural(pending.skippedRuns, 'damaged run')} will be skipped.`
                   : ''}
               </p>
               <div className="flex flex-wrap gap-3">
-                <Button onClick={applyImport}>Replace my data</Button>
+                <Button onClick={applyImport} disabled={busy}>
+                  {busy ? 'Importing…' : 'Replace my data'}
+                </Button>
                 <Button variant="secondary" onClick={() => setPending(null)}>
                   Cancel
                 </Button>
@@ -140,11 +202,13 @@ export function SettingsPage() {
           Start over
         </h2>
         <p className="text-muted">
-          Deletes your profile, all runs and shop purchases from this browser.
+          {inAccount
+            ? 'Deletes all runs in your account. Your profile and login stay.'
+            : 'Deletes your profile, all runs and shop purchases from this browser.'}
         </p>
         <div>
           <Button variant="secondary" className="border-danger text-danger" onClick={deleteAll}>
-            Delete all data
+            {inAccount ? 'Delete all my runs' : 'Delete all data'}
           </Button>
         </div>
       </section>

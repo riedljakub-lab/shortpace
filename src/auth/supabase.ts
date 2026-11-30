@@ -5,6 +5,15 @@ import { createClient } from '@supabase/supabase-js'
 const url: unknown = import.meta.env.VITE_SUPABASE_URL
 const key: unknown = import.meta.env.VITE_SUPABASE_KEY
 
+/** A server that never answers must become an error, not an endless "Loading…". */
+function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit) {
+  const timeout = AbortSignal.timeout(15_000)
+  const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout
+  return fetch(input, { ...init, signal })
+}
+
 /** Null when no backend is configured (tests, or the old single-user build). */
 export const supabase =
-  typeof url === 'string' && url && typeof key === 'string' && key ? createClient(url, key) : null
+  typeof url === 'string' && url && typeof key === 'string' && key
+    ? createClient(url, key, { global: { fetch: fetchWithTimeout } })
+    : null

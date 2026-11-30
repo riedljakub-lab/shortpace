@@ -8,7 +8,10 @@ export interface Account {
 }
 
 export interface AuthContextValue {
-  status: 'loading' | 'out' | 'in' | 'unavailable'
+  status: 'loading' | 'out' | 'in' | 'error' | 'unavailable'
+  userId: string | null
+  /** Ask for the account again after an error. */
+  retry: () => void
   /** Null if logged out, or logged in without a finished account. */
   account: Account | null
   /** Resolves to an error message, or null on success. */

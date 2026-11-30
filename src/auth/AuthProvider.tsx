@@ -13,7 +13,12 @@ export function AuthProvider({
 }) {
   // undefined = not known yet, null = logged out
   const [userId, setUserId] = useState<string | null | undefined>(undefined)
-  const [loaded, setLoaded] = useState<{ userId: string; account: Account | null } | null>(null)
+  const [loaded, setLoaded] = useState<{
+    userId: string
+    account: Account | null
+    failed: boolean
+  } | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     if (!client) return
@@ -32,10 +37,11 @@ export function AuthProvider({
       .select('id, nickname, real_name, is_coach')
       .eq('id', userId)
       .maybeSingle()
-      .then(({ data }) => {
+      .then(({ data, error }) => {
         if (!current) return
         setLoaded({
           userId,
+          failed: Boolean(error), // an unreachable server is not the same as "no account"
           account: data
             ? {
                 id: data.id,
@@ -49,7 +55,12 @@ export function AuthProvider({
     return () => {
       current = false
     }
-  }, [client, userId])
+  }, [client, userId, attempt])
+
+  const retry = useCallback(() => {
+    setLoaded(null)
+    setAttempt((a) => a + 1)
+  }, [])
 
   const logIn = useCallback(
     async (email: string, password: string) => {
@@ -75,12 +86,12 @@ export function AuthProvider({
   let status: AuthContextValue['status'] = 'loading'
   if (!client) status = 'unavailable'
   else if (userId === null) status = 'out'
-  else if (ready) status = 'in'
+  else if (ready) status = loaded?.failed ? 'error' : 'in'
   const account = ready && loaded ? loaded.account : null
 
   const value = useMemo(
-    () => ({ status, account, logIn, logOut }),
-    [status, account, logIn, logOut],
+    () => ({ status, userId: userId ?? null, account, retry, logIn, logOut }),
+    [status, userId, account, retry, logIn, logOut],
   )
   return <AuthContext value={value}>{children}</AuthContext>
 }

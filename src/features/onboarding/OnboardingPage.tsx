@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { Navigate, useNavigate } from 'react-router'
+import { afterSave } from '../../data/dataSource'
 import { useProfile } from '../../profile/profileContext'
 import { Button } from '../../ui/Button'
 import {
@@ -104,8 +105,9 @@ export function OnboardingPage() {
       setStepIndex((i) => i + 1)
       return
     }
-    const saved = saveProfile(draftToProfile(draft))
-    navigate('/', { replace: true, state: { saveFailed: !saved } })
+    afterSave(saveProfile(draftToProfile(draft)), (saved) => {
+      void navigate('/', { replace: true, state: { saveFailed: !saved } })
+    })
   }
 
   function handleBack() {

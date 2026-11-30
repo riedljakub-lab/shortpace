@@ -45,6 +45,8 @@ export interface Run {
   type: RunType
   /** 1 = very easy, 10 = all-out. */
   effort: number
+  /** Metres climbed. Missing = unknown, 0 = flat. Used from V5 on. */
+  elevationGainM?: number
   avgHeartRate?: number
   notes?: string
   /** Optional pace per km in seconds, e.g. [331, 328, 340]. */

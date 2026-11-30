@@ -18,6 +18,7 @@ import {
   ownsShorts,
   recordClassSwitch,
 } from '../../domain/wallet'
+import { afterSave } from '../../data/dataSource'
 import { useProfile } from '../../profile/profileContext'
 import { useRuns } from '../../runs/runsContext'
 import { Avatar } from '../../ui/Avatar'
@@ -32,6 +33,7 @@ export function ShopPage() {
   const { runs } = useRuns()
   const { wallet, saveWallet } = useWallet()
   const [message, setMessage] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null)
+  const [busy, setBusy] = useState(false)
   const [target, setTarget] = useState<DistanceClassId | ''>('')
 
   if (!profile) return <Navigate to="/onboarding" replace />
@@ -66,7 +68,7 @@ export function ShopPage() {
   }
 
   function switchClass() {
-    if (!target || !profile) return
+    if (!target || !profile || busy) return
     const check = canSwitchClass(profile, target, today, balance)
     if (!check.ok) {
       setMessage({ tone: 'warning', text: check.message })
@@ -78,10 +80,18 @@ export function ShopPage() {
       `Switch from the ${from} to the ${to} for ${CLASS_SWITCH_COST} coins? Your plan updates straight away.`,
     )
     if (!ok) return
-    saveWallet(recordClassSwitch(wallet, profile.distanceClass, target, today, newId()))
-    saveProfile({ ...profile, distanceClass: target })
-    setTarget('')
-    setMessage({ tone: 'info', text: `Switched to the ${to}. Your plan has been updated.` })
+    setBusy(true)
+    afterSave(saveProfile({ ...profile, distanceClass: target }), (saved) => {
+      setBusy(false)
+      if (!saved) {
+        setMessage({ tone: 'warning', text: 'We couldn’t switch. No coins were spent.' })
+        return
+      }
+      // Pay only once the switch is really saved.
+      saveWallet(recordClassSwitch(wallet, profile.distanceClass, target, today, newId()))
+      setTarget('')
+      setMessage({ tone: 'info', text: `Switched to the ${to}. Your plan has been updated.` })
+    })
   }
 
   return (
@@ -201,7 +211,11 @@ export function ShopPage() {
             {target === 'marathon' ? <p className="text-sm font-medium">{SAFETY_LINE}</p> : null}
 
             <div>
-              <Button onClick={switchClass} disabled={!target} className="disabled:opacity-50">
+              <Button
+                onClick={switchClass}
+                disabled={busy || !target}
+                className="disabled:opacity-50"
+              >
                 Switch for {CLASS_SWITCH_COST} coins
               </Button>
             </div>

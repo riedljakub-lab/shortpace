@@ -1,11 +1,12 @@
 import { createContext, useContext } from 'react'
+import type { Saved } from '../data/dataSource'
 import type { Profile } from '../domain/types'
 
 export interface ProfileContextValue {
   /** null until onboarding is finished. */
   profile: Profile | null
-  /** Returns false if the browser refused to save it. */
-  saveProfile: (profile: Profile) => boolean
+  /** False (now or later) if it could not be saved. */
+  saveProfile: (profile: Profile) => Saved
   deleteProfile: () => void
 }
 

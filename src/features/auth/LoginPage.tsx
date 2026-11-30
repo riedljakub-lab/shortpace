@@ -50,10 +50,10 @@ export function LoginPage() {
           ) : (
             <p>You’re logged in, but this login has no runner account yet.</p>
           )}
-          <Notice>
-            Your runs and plan still come from this browser. They move to your account in the next
-            version.
-          </Notice>
+          <p className="text-muted">
+            Your profile and runs are saved in your account. Shop purchases stay in this browser for
+            now.
+          </p>
           <div>
             <Button variant="secondary" onClick={() => void handleLogOut()} disabled={busy}>
               Log out

@@ -8,6 +8,8 @@ import { longestRecentKm } from '../../domain/history'
 import { formatDuration, formatKm, formatPace, paceFromTime, parseKm } from '../../domain/pace'
 import type { Run } from '../../domain/types'
 import { useProfile } from '../../profile/profileContext'
+import { useData } from '../../data/dataContext'
+import { afterSave } from '../../data/dataSource'
 import { useRuns } from '../../runs/runsContext'
 import { Button } from '../../ui/Button'
 import { RadioCards, RadioChips, TextArea, TextField } from '../../ui/form'
@@ -32,8 +34,12 @@ const EFFORT_OPTIONS = Array.from({ length: 10 }, (_, i) => {
 const OPTIONAL_FIELDS: (keyof RunDraft)[] = ['avgHeartRate', 'splits', 'notes']
 
 export function LogPage() {
-  const { runs, addRun, deleteRun } = useRuns()
+  const { runs, addRuns, deleteRun } = useRuns()
   const { profile } = useProfile()
+  const { source } = useData()
+  const [busy, setBusy] = useState(false)
+  // Kept after a failed save, so trying again can't log the same run twice.
+  const pendingId = useRef<string | null>(null)
   const today = todayIso()
   const [draft, setDraft] = useState<RunDraft>(() => emptyRunDraft(today))
   const [errors, setErrors] = useState<RunDraftErrors>({})
@@ -74,6 +80,7 @@ export function LogPage() {
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
+    if (busy) return
     const found = validateRunDraft(draft, today)
     if (Object.keys(found).length > 0) {
       // Open "More details" if the problem is in there, then focus the first error.
@@ -88,31 +95,57 @@ export function LogPage() {
       return
     }
 
-    const run = draftToRun(draft, { id: newRunId(), now: new Date(), today })
+    const run = draftToRun(draft, {
+      id: (pendingId.current ??= newRunId()),
+      now: new Date(),
+      today,
+    })
     const guard = spikeFor(run.distanceKm, run.date, 'logged') // checked before it joins the history
-    const saved = addRun(run)
     const summary = `${formatKm(run.distanceKm)} km in ${formatDuration(run.durationSec)} (${formatPace(
       paceFromTime(run.durationSec, run.distanceKm),
     )} /km)`
-    setStatus(
-      saved
-        ? { tone: 'info', text: `Saved: ${summary}.`, guard }
-        : {
-            tone: 'warning',
-            text: `Logged ${summary}, but this browser didn’t let us save it. It’ll be gone when you close the tab.`,
-            guard,
-          },
-    )
-    setDraft({ ...emptyRunDraft(today), date: draft.date })
-    setErrors({})
-    setShowMore(false)
+    setBusy(true)
+    afterSave(addRuns([run]), (saved) => {
+      setBusy(false)
+      if (!saved && source.kind === 'account') {
+        // Keep the form: nothing was saved, so nothing may disappear.
+        setStatus({
+          tone: 'warning',
+          text: 'We couldn’t save this run. Your entry is still here; please try again.',
+          guard: null,
+        })
+        return
+      }
+      pendingId.current = null
+      setStatus(
+        saved
+          ? { tone: 'info', text: `Saved: ${summary}.`, guard }
+          : {
+              tone: 'warning',
+              text: `Logged ${summary}, but this browser didn’t let us save it. It’ll be gone when you close the tab.`,
+              guard,
+            },
+      )
+      setDraft({ ...emptyRunDraft(today), date: draft.date })
+      setErrors({})
+      setShowMore(false)
+    })
   }
 
   function handleDelete(run: Run) {
     const ok = window.confirm(
       `Delete the ${formatKm(run.distanceKm)} km run from ${formatShortDate(run.date)}? This can’t be undone.`,
     )
-    if (ok) deleteRun(run.id)
+    if (!ok) return
+    afterSave(deleteRun(run.id), (deleted) => {
+      if (!deleted && source.kind === 'account') {
+        setStatus({
+          tone: 'warning',
+          text: 'We couldn’t delete that run. It’s still in your log.',
+          guard: null,
+        })
+      }
+    })
   }
 
   return (
@@ -130,7 +163,13 @@ export function LogPage() {
           </Link>
         </div>
 
-        <form ref={formRef} onSubmit={handleSubmit} noValidate className="flex flex-col gap-8">
+        <form
+          ref={formRef}
+          onSubmit={handleSubmit}
+          noValidate
+          inert={busy}
+          className="flex flex-col gap-8"
+        >
           <div className="grid gap-4 sm:grid-cols-3">
             <TextField
               id="run-date"
@@ -244,8 +283,8 @@ export function LogPage() {
 
           <div className="flex flex-col gap-4">
             <div>
-              <Button type="submit" variant="cta">
-                Save run
+              <Button type="submit" variant="cta" disabled={busy}>
+                {busy ? 'Saving…' : 'Save run'}
               </Button>
             </div>
             <div role="status">

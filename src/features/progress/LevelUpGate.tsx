@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { preferences } from '../../storage/storage'
+import { useData } from '../../data/dataContext'
 import { LevelUpMoment } from './LevelUpMoment'
 
 /**
@@ -8,11 +8,12 @@ import { LevelUpMoment } from './LevelUpMoment'
  * Level went down (regress): remembers quietly too, so coming back up is celebrated again.
  */
 export function LevelUpGate({ level }: { level: number }) {
-  const [lastSeen, setLastSeen] = useState(() => preferences.getLastSeenLevel())
+  const { source } = useData()
+  const [lastSeen, setLastSeen] = useState(() => source.lastSeenLevel())
 
   useEffect(() => {
-    if (lastSeen === null || level < lastSeen) preferences.setLastSeenLevel(level)
-  }, [lastSeen, level])
+    if (lastSeen === null || level < lastSeen) source.setLastSeenLevel(level)
+  }, [source, lastSeen, level])
 
   if (lastSeen === null || level <= lastSeen) return null
 
@@ -21,7 +22,7 @@ export function LevelUpGate({ level }: { level: number }) {
       from={lastSeen}
       to={level}
       onDone={() => {
-        preferences.setLastSeenLevel(level)
+        source.setLastSeenLevel(level)
         setLastSeen(level)
       }}
     />
