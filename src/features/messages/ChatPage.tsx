@@ -14,7 +14,10 @@ import { Button } from '../../ui/Button'
 import { TextArea } from '../../ui/form'
 import { Notice } from '../../ui/Notice'
 import { newRunId as newId } from '../log/runDraft'
-import { chatName, chatTime } from './chatText'
+import { chatName, chatTime, SEND_PROBLEM } from './chatText'
+import { useRecorder } from './useRecorder'
+import { VoiceBubble } from './VoiceBubble'
+import { VoiceComposer } from './VoiceComposer'
 
 const MAX_LENGTH = 4000
 
@@ -62,6 +65,19 @@ function Thread({ chat, desk, back }: { chat: Chat; desk: ChatDesk; back: React.
   const [text, setText] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const recorder = useRecorder()
+  const recording = recorder.state.kind !== 'idle'
+  // Back from recording: the recording controls are gone, so focus goes to the text box.
+  const wasRecording = useRef(false)
+  useEffect(() => {
+    if (wasRecording.current && !recording) document.getElementById('chat-text')?.focus()
+    wasRecording.current = recording
+  }, [recording])
+  // Coaching ended while recording: the microphone must not stay on behind a closed chat.
+  const { discard } = recorder
+  useEffect(() => {
+    if (!chat.active) discard()
+  }, [chat.active, discard])
   const working = useRef(false)
   const loadingOlder = useRef(false)
   // The id of a failed attempt, kept while the text is the same: a retry is the same message.
@@ -162,13 +178,7 @@ function Thread({ chat, desk, back }: { chat: Chat; desk: ChatDesk; back: React.
     if (!mounted.current) return
     setBusy(false)
     if (result !== 'sent') {
-      setProblem(
-        {
-          'too-many': 'That’s a lot of messages. Wait a minute and try again.',
-          closed: 'This chat is closed, because the coaching has ended.',
-          failed: 'We couldn’t send this. Your text is still here; please try again.',
-        }[result],
-      )
+      setProblem(SEND_PROBLEM[result])
       if (result === 'closed') void refresh()
       return
     }
@@ -232,10 +242,10 @@ function Thread({ chat, desk, back }: { chat: Chat; desk: ChatDesk; back: React.
                 m.mine ? 'self-end bg-accent text-on-accent' : 'self-start bg-surface'
               }`}
             >
-              <p className="break-words whitespace-pre-wrap">
+              <div className="break-words whitespace-pre-wrap">
                 <span className="sr-only">{m.mine ? 'You: ' : `${chatName(chat)}: `}</span>
-                {m.body}
-              </p>
+                {m.voice ? <VoiceBubble message={m} desk={desk} /> : m.body}
+              </div>
               <p className={`text-xs ${m.mine ? 'text-right' : 'text-muted'}`}>{chatTime(m.at)}</p>
             </div>
           ))}
@@ -244,8 +254,25 @@ function Thread({ chat, desk, back }: { chat: Chat; desk: ChatDesk; back: React.
 
       <div role="alert" className="empty:hidden">
         {problem ? <Notice tone="warning">{problem}</Notice> : null}
+        {recorder.state.kind === 'idle' && recorder.state.problem ? (
+          <Notice tone="warning">{recorder.state.problem}</Notice>
+        ) : null}
       </div>
-      {chat.active ? (
+      {chat.active && recording ? (
+        <VoiceComposer
+          recorder={recorder}
+          listener={chatName(chat)}
+          onSend={async (id, blob, seconds) => {
+            const result = await desk.sendVoice(chat.id, id, blob, seconds)
+            if (result === 'closed') void refresh()
+            return result
+          }}
+          onSent={() => {
+            follow.current = true
+            void refresh()
+          }}
+        />
+      ) : chat.active ? (
         <form onSubmit={(e) => void handleSend(e)} className="flex flex-col gap-3">
           <TextArea
             id="chat-text"
@@ -259,7 +286,7 @@ function Thread({ chat, desk, back }: { chat: Chat; desk: ChatDesk; back: React.
             }}
             onKeyDown={handleKey}
           />
-          <div>
+          <div className="flex flex-wrap gap-3">
             <Button
               type="submit"
               variant="cta"
@@ -267,6 +294,16 @@ function Thread({ chat, desk, back }: { chat: Chat; desk: ChatDesk; back: React.
               className="disabled:opacity-50"
             >
               {busy ? 'Sending…' : 'Send'}
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => {
+                setProblem(null)
+                void recorder.start()
+              }}
+            >
+              Record voice
             </Button>
           </div>
         </form>

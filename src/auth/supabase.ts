@@ -7,7 +7,9 @@ const key: unknown = import.meta.env.VITE_SUPABASE_KEY
 
 /** A server that never answers must become an error, not an endless "Loading…". */
 function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit) {
-  const timeout = AbortSignal.timeout(15_000)
+  // A recording on a slow phone connection needs longer than a few rows of data.
+  const address = input instanceof Request ? input.url : String(input)
+  const timeout = AbortSignal.timeout(address.includes('/storage/') ? 90_000 : 15_000)
   const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout
   return fetch(input, { ...init, signal })
 }

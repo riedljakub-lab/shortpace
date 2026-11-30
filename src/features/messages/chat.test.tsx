@@ -26,6 +26,7 @@ const chat = (over: Partial<Chat> = {}): Chat => ({
   otherName: 'Cora',
   active: true,
   lastBody: 'hi',
+  lastVoice: false,
   lastMine: false,
   lastAt: '2026-11-30T10:00:00Z',
   unread: 0,
@@ -48,6 +49,8 @@ function makeDesk(chats: Chat[], messages: Message[] = []) {
     chats: vi.fn(async () => state.chats),
     messages: vi.fn<ChatDesk['messages']>(async () => state.messages),
     send: vi.fn<ChatDesk['send']>(async () => 'sent'),
+    sendVoice: vi.fn<ChatDesk['sendVoice']>(async () => 'sent'),
+    voice: vi.fn<ChatDesk['voice']>(async () => 'failed'),
     markRead: vi.fn<ChatDesk['markRead']>(async () => undefined),
     listen: vi.fn((c: () => void, l: (up: boolean) => void) => {
       change = c
@@ -386,7 +389,7 @@ describe('writing', () => {
     expect(d.chats).toHaveBeenCalledTimes(1)
   })
   it.each([
-    ['too-many', /Wait a minute/],
+    ['too-many', /Wait a while/],
     ['closed', /chat is closed/],
     ['failed', /Your text is still here/],
   ] as const)('%s keeps the text and explains', async (result, text) => {
@@ -541,6 +544,7 @@ describe('the chat desk', () => {
         otherName: 'N',
         active: false,
         lastBody: 'b',
+        lastVoice: false,
         lastMine: true,
         lastAt: 't',
         unread: 3,

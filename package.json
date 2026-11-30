@@ -14,7 +14,8 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "db:start": "supabase start -x imgproxy,edge-runtime,logflare,vector,supavisor",
+    "db:start": "supabase start -x imgproxy,edge-runtime,logflare,vector,supavisor && npm run db:expire",
+    "db:expire": "node scripts/expire-voice.mjs",
     "db:stop": "supabase stop",
     "db:test": "supabase test db",
     "db:seed": "node scripts/seed-local.mjs"

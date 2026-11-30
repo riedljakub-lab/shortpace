@@ -354,6 +354,7 @@ describe('the trainee’s plan', () => {
       iAmCoach,
       otherName: otherId,
       lastBody: null,
+      lastVoice: false,
       lastMine: false,
       lastAt: null,
       unread: 0,
