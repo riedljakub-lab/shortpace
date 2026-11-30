@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useData } from '../../data/dataContext'
 import { afterSave } from '../../data/dataSource'
+import { YourCoach } from '../invite/YourCoach'
 import { useProfile } from '../../profile/profileContext'
 import { useRuns } from '../../runs/runsContext'
 import { backupFileName, buildBackup, parseBackup, type ImportResult } from '../../storage/backup'
@@ -204,6 +205,15 @@ export function SettingsPage() {
           {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
         </div>
       </section>
+
+      {source.invites ? (
+        <section aria-labelledby="coach-heading" className="flex flex-col gap-4">
+          <h2 id="coach-heading" className="text-xl font-bold tracking-tight">
+            Your coach
+          </h2>
+          <YourCoach desk={source.invites} />
+        </section>
+      ) : null}
 
       <section aria-labelledby="danger-heading" className="flex flex-col gap-4">
         <h2 id="danger-heading" className="text-xl font-bold tracking-tight">

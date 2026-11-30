@@ -60,7 +60,9 @@ export function MessagesPage({ asCoach = false }: { asCoach?: boolean }) {
                   <span className="block truncate text-sm text-muted">
                     {c.lastBody || c.lastVoice
                       ? `${c.lastMine ? 'You: ' : ''}${c.lastVoice ? 'Voice message' : c.lastBody}`
-                      : 'Say hello'}
+                      : c.active
+                        ? 'Say hello'
+                        : 'No messages'}
                   </span>
                 </span>{' '}
                 <span className="flex shrink-0 flex-col items-end gap-1 text-sm text-muted">

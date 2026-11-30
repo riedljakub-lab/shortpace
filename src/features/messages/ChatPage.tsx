@@ -242,7 +242,7 @@ function Thread({ chat, desk, back }: { chat: Chat; desk: ChatDesk; back: React.
                 m.mine ? 'self-end bg-accent text-on-accent' : 'self-start bg-surface'
               }`}
             >
-              <div className="break-words whitespace-pre-wrap">
+              <div className="wrap-anywhere whitespace-pre-wrap">
                 <span className="sr-only">{m.mine ? 'You: ' : `${chatName(chat)}: `}</span>
                 {m.voice ? <VoiceBubble message={m} desk={desk} /> : m.body}
               </div>

@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
 import type { CoachDesk } from '../../data/coachDesk'
 import { useChat } from '../../chat/chatContext'
 import { useData } from '../../data/dataContext'
@@ -10,8 +10,9 @@ import { Button } from '../../ui/Button'
 import { Notice } from '../../ui/Notice'
 import { MAX_WEEKS_AHEAD, sessionTarget } from '../plan/sessionText'
 import { CoachError, CoachLoading } from './CoachLoad'
+import { END_WARNING } from '../invite/code'
 import { SessionEditor } from './SessionEditor'
-import { useLoad } from './useLoad'
+import { useLoad } from '../../data/useLoad'
 
 /** Another trainee is another page: no open editor or message may carry over. */
 export function TraineePlanPage() {
@@ -23,7 +24,15 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
   const { source } = useData()
   const desk = source.coach as CoachDesk // CoachOnly guards these screens
   const { data, failed, reload } = useLoad(traineeId, () => desk.plan(traineeId))
-  const { chats } = useChat()
+  const { chats, refresh } = useChat()
+  const navigate = useNavigate()
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   const chatId = chats?.find((c) => c.iAmCoach && c.active && c.otherId === traineeId)?.id
   const [ahead, setAhead] = useState(0)
   const [editing, setEditing] = useState<string | null>(null)
@@ -78,6 +87,26 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
     setMessage(
       ok ? null : { tone: 'warning', text: 'We couldn’t start this week. Please try again.' },
     )
+  }
+
+  async function endCoaching(nickname: string) {
+    const invites = source.invites
+    if (!invites || busy.current || !window.confirm(END_WARNING.coach(nickname))) return
+    busy.current = true
+    const id = await invites.coachingWith(traineeId).catch(() => undefined)
+    // null = already over, the runner was faster.
+    const ok = id === null || (id !== undefined && (await invites.end(id).catch(() => false)))
+    busy.current = false
+    if (!mounted.current) return
+    if (ok) {
+      void refresh()
+      void navigate('/coach', { replace: true })
+    } else {
+      setMessage({
+        tone: 'warning',
+        text: 'We couldn’t end it. Nothing changed; please try again.',
+      })
+    }
   }
 
   /** After every change: close the editor and show what the database now says. */
@@ -143,7 +172,7 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
       </div>
       {weekId ? null : (
         <div className="flex flex-col gap-3 rounded-xl bg-surface p-4">
-          <p className="break-words">
+          <p className="wrap-anywhere">
             This week is only a preview. Once you start editing it, it stays as you leave it, even
             if {data.trainee.nickname} changes their run days.
           </p>
@@ -173,12 +202,12 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
                     {past ? ' · over' : ''}
                     {day.editedByCoach ? ' · edited by coach' : ''}
                   </p>
-                  <p className="font-semibold break-words">
+                  <p className="font-semibold wrap-anywhere">
                     {session.title}
                     {target ? ` · ${target}` : ''}
                   </p>
                   {session.detail ? (
-                    <p className="text-sm break-words whitespace-pre-line text-muted">
+                    <p className="text-sm wrap-anywhere whitespace-pre-line text-muted">
                       {session.detail}
                     </p>
                   ) : null}
@@ -212,6 +241,18 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
           )
         })}
       </ol>
+
+      {source.invites ? (
+        <div className="border-t border-line pt-6">
+          <Button
+            variant="secondary"
+            className="border-danger text-danger"
+            onClick={() => void endCoaching(data.trainee.nickname)}
+          >
+            End coaching
+          </Button>
+        </div>
+      ) : null}
     </section>
   )
 }

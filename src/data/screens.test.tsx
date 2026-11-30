@@ -36,6 +36,7 @@ function show(page: Page, over: Partial<DataSource>) {
     wallet: EMPTY_WALLET,
     weeks: [],
     coach: null,
+    invites: null,
     chat: null,
     events: [],
     bank: null,

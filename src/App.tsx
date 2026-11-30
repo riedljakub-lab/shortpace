@@ -9,6 +9,7 @@ import { ChatPage } from './features/messages/ChatPage'
 import { TraineePlanPage } from './features/coach/TraineePlanPage'
 import { TraineesPage } from './features/coach/TraineesPage'
 import { ImportPage } from './features/import/ImportPage'
+import { InvitePage } from './features/invite/InvitePage'
 import { LogPage } from './features/log/LogPage'
 import { OnboardingPage } from './features/onboarding/OnboardingPage'
 import { MessagesPage } from './features/messages/MessagesPage'
@@ -35,6 +36,8 @@ export default function App() {
             <Route element={<AppShell showNav={false} />}>
               <Route path="onboarding" element={<OnboardingPage />} />
               <Route path="login" element={<LoginPage />} />
+              <Route path="invite" element={<InvitePage />} />
+              <Route path="invite/:code" element={<InvitePage />} />
             </Route>
             <Route element={<AppShell />}>
               <Route index element={<PlanPage />} />

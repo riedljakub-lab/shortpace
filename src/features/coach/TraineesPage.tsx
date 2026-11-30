@@ -4,7 +4,8 @@ import { useData } from '../../data/dataContext'
 import type { CoachDesk } from '../../data/coachDesk'
 import { Avatar } from '../../ui/Avatar'
 import { CoachError, CoachLoading } from './CoachLoad'
-import { useLoad } from './useLoad'
+import { InviteRunner } from './InviteRunner'
+import { useLoad } from '../../data/useLoad'
 
 /** The list of people you coach. Also the start of the Plan tab, where you pick someone. */
 export function TraineesPage({ title = 'Trainees' }: { title?: string }) {
@@ -18,7 +19,7 @@ export function TraineesPage({ title = 'Trainees' }: { title?: string }) {
       {data && !data.length ? (
         <div className="rounded-xl bg-surface p-6">
           <p className="text-lg font-semibold">No trainees yet</p>
-          <p className="text-muted">Inviting people comes in a later version.</p>
+          <p className="text-muted">Create a code below and send it to your first runner.</p>
         </div>
       ) : null}
       {data?.length ? (
@@ -46,6 +47,7 @@ export function TraineesPage({ title = 'Trainees' }: { title?: string }) {
           ))}
         </ul>
       ) : null}
+      {source.invites && title === 'Trainees' ? <InviteRunner desk={source.invites} /> : null}
     </section>
   )
 }

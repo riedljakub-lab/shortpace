@@ -41,6 +41,7 @@ function show(result: () => Promise<ProfileSaved>, profile: Profile = SAMPLE_PRO
     wallet: EMPTY_WALLET,
     weeks: [],
     coach: null,
+    invites: null,
     chat: null,
     events: [],
     bank: {

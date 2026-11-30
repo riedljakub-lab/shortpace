@@ -4,7 +4,13 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext, type AuthContextValue } from '../../auth/authContext'
 import { DEFAULT_LOOK } from '../../config/look'
-import { createCoachDesk, type CoachDesk, type TraineePlan } from '../../data/coachDesk'
+import {
+  createCoachDesk,
+  type CoachDesk,
+  type RunnerData,
+  type TraineePlan,
+} from '../../data/coachDesk'
+import type { InviteDesk } from '../../data/inviteDesk'
 import type { Chat } from '../../data/chatDesk'
 import { ChatContext } from '../../chat/chatContext'
 import { DataContext } from '../../data/dataContext'
@@ -24,7 +30,7 @@ import { CoachOnly } from './CoachOnly'
 import { draftToSession, sessionDraft, validateSession, withKind } from './sessionDraft'
 import { TraineePlanPage } from './TraineePlanPage'
 import { TraineesPage } from './TraineesPage'
-import { useLoad } from './useLoad'
+import { useLoad } from '../../data/useLoad'
 
 const MONDAY = '2026-11-30'
 const row = (i: number, over: object = {}) => ({
@@ -56,6 +62,7 @@ const planOf = (nickname: string, weeks: WeekPlan[] = [week()]): TraineePlan => 
 })
 const makeDesk = (over: Partial<CoachDesk> = {}) => ({
   trainees: vi.fn(async () => [person('Anna', 'Anna'), person('Bob', 'Bob')]),
+  overview: vi.fn(async (): Promise<RunnerData[]> => []),
   plan: vi.fn(async (id: string): Promise<TraineePlan | null> => planOf(id)),
   prepareWeek: vi.fn(async () => true),
   saveSession: vi.fn(async () => true),
@@ -73,6 +80,7 @@ function tree(
   opts: {
     isCoach?: boolean
     weeks?: WeekPlan[]
+    invites?: InviteDesk
     loadWeeks?: () => Promise<WeekPlan[] | null>
   } = {},
 ) {
@@ -95,6 +103,7 @@ function tree(
     weeks: opts.weeks ?? [],
     coach: desk,
     chat: null,
+    invites: opts.invites ?? null,
     events: [],
     bank: {
       settle: async () => null,
@@ -385,6 +394,56 @@ describe('the trainee’s plan', () => {
       const current = within(menu).getAllByRole('link', { current: 'page' })
       expect(current.map((l) => l.textContent)).toEqual(['Plan'])
     }
+  })
+  describe('ending', () => {
+    const invites = (over: Partial<InviteDesk> = {}) =>
+      ({
+        open: async () => [],
+        coachingWith: vi.fn(async () => 'k1'),
+        end: vi.fn(async () => true),
+        ...over,
+      }) as unknown as InviteDesk
+    const end = async (desk: InviteDesk, yes = true) => {
+      vi.spyOn(window, 'confirm').mockReturnValue(yes)
+      open('/coach/plan/Anna', makeDesk(), { invites: desk })
+      await screen.findByText('Anna')
+      await click('End coaching')
+    }
+    it('asks first', async () => {
+      const desk = invites()
+      await end(desk, false)
+      expect(desk.end).not.toHaveBeenCalled()
+      expect(vi.mocked(window.confirm).mock.calls[0]?.[0]).toMatch(/Anna.*You lose access/s)
+    })
+    it('ends this runner’s coaching and goes back to the list', async () => {
+      const desk = invites()
+      await end(desk)
+      expect(desk.coachingWith).toHaveBeenCalledWith('Anna')
+      expect(desk.end).toHaveBeenCalledWith('k1')
+      expect(screen.getByRole('heading', { level: 1, name: 'Trainees' })).toBeInTheDocument()
+    })
+    it('is fine when the runner was faster', async () => {
+      const desk = invites({ coachingWith: async () => null })
+      await end(desk)
+      expect(desk.end).not.toHaveBeenCalled()
+      expect(screen.getByRole('heading', { level: 1, name: 'Trainees' })).toBeInTheDocument()
+    })
+    it.each([
+      ['ending is refused', invites({ end: async () => false })],
+      ['the connection is cut', invites({ end: () => Promise.reject(new Error('x')) })],
+      ['we cannot ask', invites({ coachingWith: () => Promise.reject(new Error('x')) })],
+    ])('when %s, it says nothing changed', async (_what, desk) => {
+      await end(desk)
+      expect(screen.getByText(/Nothing changed/)).toBeInTheDocument()
+    })
+    it('inviting is on the list, not on the Plan tab', async () => {
+      const { unmount } = open('/coach', makeDesk(), { invites: invites() })
+      expect(await screen.findByRole('heading', { name: 'Invite a runner' })).toBeInTheDocument()
+      unmount()
+      open('/coach/plan', makeDesk(), { invites: invites() })
+      await screen.findByText('Anna')
+      expect(screen.queryByRole('heading', { name: 'Invite a runner' })).not.toBeInTheDocument()
+    })
   })
   it('switching trainee ignores the late answer', async () => {
     let late: (p: TraineePlan) => void = () => undefined

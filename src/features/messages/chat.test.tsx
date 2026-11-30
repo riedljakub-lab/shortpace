@@ -179,7 +179,7 @@ describe('the chat list', () => {
     )
     expect(screen.getByText('You: see you')).toBeInTheDocument()
     expect(screen.getByText('Former coach · ended')).toBeInTheDocument()
-    expect(screen.getByText('Say hello')).toBeInTheDocument()
+    expect(screen.getByText('No messages')).toBeInTheDocument() // not "Say hello" in an ended chat
   })
   it('an unreachable server is not "no messages", and Try again works', async () => {
     const d = makeDesk([chat()])

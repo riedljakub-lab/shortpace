@@ -2,6 +2,7 @@ import type { MouseEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/authContext'
 import { badge, unreadIn, useChat } from '../chat/chatContext'
+import { PendingInvite } from '../features/invite/PendingInvite'
 import { Logo } from '../ui/Logo'
 import { GearIcon, RunnerIcon, StopwatchIcon } from '../ui/icons'
 import { COACH_NAV_ITEMS, NAV_ITEMS } from './navItems'
@@ -45,6 +46,7 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
   }`
   return (
     <div className="flex min-h-svh flex-col">
+      <PendingInvite />
       <a
         href="#main"
         onClick={skipToContent}

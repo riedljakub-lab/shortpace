@@ -1,0 +1,151 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+
+export type InviteStatus =
+  | 'ok' // can be accepted
+  | 'accepted' // already done: this coach coaches you
+  | 'has-coach'
+  | 'own'
+  | 'used'
+  | 'cancelled'
+  | 'expired'
+  | 'not-found'
+  | 'too-many'
+  | 'no-account'
+
+export interface Invite {
+  status: InviteStatus
+  coach: { nickname: string; realName: string } | null
+}
+export interface MyCoach {
+  coachingId: string
+  nickname: string
+  realName: string
+}
+export interface OpenInvitation {
+  id: string
+  label: string
+  createdAt: string
+  expiresAt: string
+  expired: boolean
+}
+export type Created = { code: string; expiresAt: string } | 'too-many' | 'failed'
+
+/** Invitations, for both sides. Functions that read throw when the server can't be reached. */
+export interface InviteDesk {
+  // runner
+  preview(code: string): Promise<Invite>
+  accept(code: string): Promise<InviteStatus | 'failed'>
+  myCoach(): Promise<MyCoach | null>
+  // coach
+  create(label: string): Promise<Created>
+  open(): Promise<OpenInvitation[]>
+  cancel(id: string): Promise<boolean>
+  coachingWith(traineeId: string): Promise<string | null>
+  /** Both sides. True also when it had already ended. */
+  end(coachingId: string): Promise<boolean>
+}
+
+/** Goes up when the wording on the accept screen changes. Stored with every consent. */
+export const CONSENT_VERSION = 1
+
+type Row = Record<string, unknown>
+const STATUSES: readonly InviteStatus[] = [
+  'ok',
+  'accepted',
+  'has-coach',
+  'own',
+  'used',
+  'cancelled',
+  'expired',
+  'not-found',
+  'too-many',
+  'no-account',
+]
+const toStatus = (v: unknown): InviteStatus => {
+  const known = STATUSES.find((s) => s === v)
+  if (!known) throw new Error('Unknown answer')
+  return known
+}
+
+export function createInviteDesk(db: SupabaseClient, me: string): InviteDesk {
+  const activeId = async (column: 'coach_id' | 'trainee_id', filter: [string, string][]) => {
+    let q = db.from('coaching').select('id, coach_id').eq(column, me).eq('status', 'active')
+    for (const [col, value] of filter) q = q.eq(col, value)
+    const { data, error } = await q.maybeSingle()
+    if (error) throw new Error(error.message)
+    return data as Row | null
+  }
+  return {
+    preview: async (code) => {
+      const { data, error } = await db.rpc('preview_invitation', { p_code: code })
+      if (error) throw new Error(error.message)
+      const row = (data as Row[])[0]
+      return {
+        status: toStatus(row?.status),
+        coach: row?.coach_nickname
+          ? { nickname: String(row.coach_nickname), realName: String(row.coach_real_name) }
+          : null,
+      }
+    },
+    accept: async (code) => {
+      const { data, error } = await db.rpc('accept_invitation', {
+        p_code: code,
+        p_consent: CONSENT_VERSION,
+      })
+      return error ? 'failed' : toStatus(data)
+    },
+    myCoach: async () => {
+      const coaching = await activeId('trainee_id', [])
+      if (!coaching) return null
+      const { data, error } = await db
+        .from('account')
+        .select('nickname, real_name')
+        .eq('id', coaching.coach_id)
+        .maybeSingle()
+      if (error) throw new Error(error.message)
+      const row = data as Row | null
+      return {
+        coachingId: String(coaching.id),
+        nickname: String(row?.nickname ?? 'Your coach'),
+        realName: String(row?.real_name ?? ''),
+      }
+    },
+    create: async (label) => {
+      const { data, error } = await db.rpc('create_invitation', { p_label: label })
+      if (error) return error.code === '54000' ? 'too-many' : 'failed'
+      const row = (data as Row[])[0]
+      return row ? { code: String(row.code), expiresAt: String(row.expires_at) } : 'failed'
+    },
+    open: async () => {
+      const { data, error } = await db.rpc('my_invitations')
+      if (error) throw new Error(error.message)
+      return (data as Row[]).map((r) => ({
+        id: String(r.id),
+        label: String(r.label),
+        createdAt: String(r.created_at),
+        expiresAt: String(r.expires_at),
+        expired: r.expired === true,
+      }))
+    },
+    cancel: async (id) => {
+      const { error } = await db.rpc('cancel_invitation', { p_id: id })
+      return !error
+    },
+    coachingWith: async (traineeId) => {
+      const row = await activeId('coach_id', [['trainee_id', traineeId]])
+      return row ? String(row.id) : null
+    },
+    end: async (coachingId) => {
+      const { error } = await db.rpc('end_coaching', { coaching_id: coachingId })
+      if (!error) return true
+      // Refused: already over (a lost reply, or the other side was faster)? Then it's done.
+      const { data, error: unknown } = await db
+        .from('coaching')
+        .select('id')
+        .eq('id', coachingId)
+        .eq('status', 'active')
+        .maybeSingle()
+      return !unknown && !data
+    },
+  }
+}

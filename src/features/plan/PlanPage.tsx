@@ -65,7 +65,7 @@ function DayCard({
           ) : null}
         </p>
         {day.editedByCoach ? <p className="text-sm font-semibold">Edited by your coach</p> : null}
-        <p className="text-sm break-words whitespace-pre-line text-muted">{session.detail}</p>
+        <p className="text-sm wrap-anywhere whitespace-pre-line text-muted">{session.detail}</p>
         {warning ? (
           <div className="mt-2">
             <GuardNotice message={warning} />

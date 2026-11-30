@@ -63,7 +63,7 @@ export function RunList({
                   <span className="font-semibold text-danger"> · Big jump</span>
                 ) : null}
               </p>
-              {run.notes ? <p className="text-sm break-words">{run.notes}</p> : null}
+              {run.notes ? <p className="text-sm wrap-anywhere">{run.notes}</p> : null}
             </div>
             <Button
               variant="ghost"

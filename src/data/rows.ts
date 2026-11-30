@@ -80,25 +80,34 @@ export function rowsToProfile(p: Row, avatar: Row | null, runs: Run[], today: st
   }
 }
 
-/** Every row of one account, page by page. Always filtered: a coach may READ more than their own. */
-export async function readAll(
+type Page = PromiseLike<{ data: unknown; error: { message: string } | null }>
+
+/** Every row of a question, page by page. The question needs a fixed order. */
+export async function readPages(ask: (from: number, to: number) => Page): Promise<Row[]> {
+  const rows: Row[] = []
+  for (;;) {
+    const { data, error } = await ask(rows.length, rows.length + PAGE - 1)
+    if (error) throw new Error(error.message)
+    const page = (data ?? []) as Row[]
+    rows.push(...page)
+    if (page.length < PAGE) return rows
+  }
+}
+
+/** Every row of one account. Always filtered: a coach may READ more than their own. */
+export function readAll(
   db: SupabaseClient,
   table: string,
   sortBy: string,
   accountId: string,
 ): Promise<Row[]> {
-  const rows: Row[] = []
-  for (;;) {
-    const { data, error } = await db
+  return readPages((from, to) =>
+    db
       .from(table)
       .select('*')
       .eq('account_id', accountId)
       .order(sortBy, { ascending: false })
       .order('id')
-      .range(rows.length, rows.length + PAGE - 1)
-    if (error) throw new Error(error.message)
-    rows.push(...((data ?? []) as Row[]))
-    if (!data || data.length < PAGE) break
-  }
-  return rows
+      .range(from, to),
+  )
 }
