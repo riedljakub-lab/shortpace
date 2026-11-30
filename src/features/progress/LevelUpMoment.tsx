@@ -7,7 +7,7 @@ function Scissors() {
   return (
     <svg
       viewBox="0 0 48 32"
-      className="h-10 w-auto animate-snip text-accent"
+      className="h-10 w-auto animate-snip text-highlight"
       fill="none"
       stroke="currentColor"
       strokeWidth="2.5"
@@ -62,10 +62,15 @@ export function LevelUpMoment({
       <p className="flex items-baseline gap-3 text-3xl font-bold tabular-nums">
         <span className="text-muted line-through">{formatKm(before.inseamCm)} cm</span>
         <span aria-hidden="true">→</span>
-        <span className="inline-block animate-drop">{formatKm(after.inseamCm)} cm</span>
+        {/* Red highlight: big bold text, so Vermilion's 3:1 is enough here. */}
+        <span className="inline-block animate-drop text-highlight">
+          {formatKm(after.inseamCm)} cm
+        </span>
       </p>
       <p>Snip! Your shorts just got shorter.</p>
-      <Button onClick={onDone}>Nice!</Button>
+      <Button variant="cta" onClick={onDone}>
+        Nice!
+      </Button>
     </section>
   )
 }

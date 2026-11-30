@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import App from './App'
-import { PROFILE_KEY, PROFILE_VERSION, THEME_KEY } from './storage/storage'
+import { PROFILE_KEY, PROFILE_VERSION } from './storage/storage'
 import { SAMPLE_PROFILE } from './test/fixtures'
 import { SAFETY_LINE } from './config/safety'
 
@@ -100,12 +100,9 @@ describe('App', () => {
     ).toHaveLength(6)
   })
 
-  it('switches to dark mode and remembers the choice', () => {
+  it('has no color theme switch (one brand palette, light only)', () => {
     render(<App />)
-    expect(screen.getByRole('radio', { name: 'System' })).toBeChecked()
-    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
-    expect(document.documentElement.dataset.theme).toBe('dark')
-    expect(localStorage.getItem(THEME_KEY)).toBe('dark')
+    expect(screen.queryByRole('group', { name: 'Color theme' })).not.toBeInTheDocument()
   })
 
   it('shows the saved profile on Home and navigates between sections', () => {

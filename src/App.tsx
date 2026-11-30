@@ -12,7 +12,6 @@ import { PlaceholderPage } from './pages/PlaceholderPage'
 import { ProfileProvider } from './profile/ProfileProvider'
 import { RunsProvider } from './runs/RunsProvider'
 import { WalletProvider } from './wallet/WalletProvider'
-import { ThemeProvider } from './theme/ThemeProvider'
 
 // The dashboard (and its chart library) loads only when you open it, keeping the app fast.
 const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'))
@@ -21,38 +20,36 @@ const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'))
 // directly on refresh, but the part after # never reaches the server, so it always works.
 export default function App() {
   return (
-    <ThemeProvider>
-      <ProfileProvider>
-        <RunsProvider>
-          <WalletProvider>
-            <HashRouter>
-              <Routes>
-                {/* Onboarding: focused flow without the main navigation. */}
-                <Route element={<AppShell showNav={false} />}>
-                  <Route path="onboarding" element={<OnboardingPage />} />
-                </Route>
-                <Route element={<AppShell />}>
-                  <Route index element={<HomePage />} />
-                  <Route path="plan" element={<PlanPage />} />
-                  <Route path="log" element={<LogPage />} />
-                  <Route path="import" element={<ImportPage />} />
-                  <Route
-                    path="dashboard"
-                    element={
-                      <Suspense fallback={<p className="text-muted">Loading charts…</p>}>
-                        <DashboardPage />
-                      </Suspense>
-                    }
-                  />
-                  <Route path="settings" element={<SettingsPage />} />
-                  <Route path="shop" element={<ShopPage />} />
-                  <Route path="*" element={<PlaceholderPage title="Page not found" />} />
-                </Route>
-              </Routes>
-            </HashRouter>
-          </WalletProvider>
-        </RunsProvider>
-      </ProfileProvider>
-    </ThemeProvider>
+    <ProfileProvider>
+      <RunsProvider>
+        <WalletProvider>
+          <HashRouter>
+            <Routes>
+              {/* Onboarding: focused flow without the main navigation. */}
+              <Route element={<AppShell showNav={false} />}>
+                <Route path="onboarding" element={<OnboardingPage />} />
+              </Route>
+              <Route element={<AppShell />}>
+                <Route index element={<HomePage />} />
+                <Route path="plan" element={<PlanPage />} />
+                <Route path="log" element={<LogPage />} />
+                <Route path="import" element={<ImportPage />} />
+                <Route
+                  path="dashboard"
+                  element={
+                    <Suspense fallback={<p className="text-muted">Loading charts…</p>}>
+                      <DashboardPage />
+                    </Suspense>
+                  }
+                />
+                <Route path="settings" element={<SettingsPage />} />
+                <Route path="shop" element={<ShopPage />} />
+                <Route path="*" element={<PlaceholderPage title="Page not found" />} />
+              </Route>
+            </Routes>
+          </HashRouter>
+        </WalletProvider>
+      </RunsProvider>
+    </ProfileProvider>
   )
 }

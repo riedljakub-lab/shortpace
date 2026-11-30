@@ -244,7 +244,9 @@ export function LogPage() {
 
           <div className="flex flex-col gap-4">
             <div>
-              <Button type="submit">Save run</Button>
+              <Button type="submit" variant="cta">
+                Save run
+              </Button>
             </div>
             <div role="status">
               {status ? (

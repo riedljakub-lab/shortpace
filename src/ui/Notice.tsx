@@ -10,7 +10,8 @@ export function Notice({
 }) {
   const colors = {
     info: 'bg-accent-soft border-accent',
-    warning: 'bg-warning-soft border-warning',
+    /** Red edge: warnings (spike, rest day, ambitious goal) are a highlight. */
+    warning: 'bg-warning-soft border-highlight',
     /** For the few warnings that really matter (e.g. novice + marathon). */
     strong: 'bg-warning-soft border-danger',
   }[tone]

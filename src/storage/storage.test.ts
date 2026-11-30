@@ -6,7 +6,6 @@ import {
   createRunRepository,
   PROFILE_KEY,
   RUNS_KEY,
-  THEME_KEY,
   type KeyValueStore,
 } from './storage'
 
@@ -30,31 +29,6 @@ const brokenStore: KeyValueStore = {
     throw new Error('storage blocked')
   },
 }
-
-describe('preferences repository: theme', () => {
-  it('defaults to "system" when nothing is saved', () => {
-    expect(createPreferencesRepository(memoryStore()).getThemePreference()).toBe('system')
-  })
-
-  it('remembers the saved choice', () => {
-    const repo = createPreferencesRepository(memoryStore())
-    repo.setThemePreference('dark')
-    expect(repo.getThemePreference()).toBe('dark')
-  })
-
-  it('ignores garbage values and falls back to "system"', () => {
-    const repo = createPreferencesRepository(memoryStore({ [THEME_KEY]: 'neon' }))
-    expect(repo.getThemePreference()).toBe('system')
-  })
-
-  it('never crashes when storage is missing or broken', () => {
-    for (const store of [null, brokenStore]) {
-      const repo = createPreferencesRepository(store)
-      expect(() => repo.setThemePreference('light')).not.toThrow()
-      expect(repo.getThemePreference()).toBe('system')
-    }
-  })
-})
 
 describe('preferences repository: last seen level', () => {
   it('remembers the last celebrated level and ignores garbage', () => {

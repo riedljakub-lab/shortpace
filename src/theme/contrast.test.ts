@@ -48,14 +48,25 @@ const PAIRS: [string, string, number][] = [
   // Form controls (input borders, choice cards) need 3:1 against what's around them.
   ['control', 'canvas', 3],
   ['control', 'surface', 3],
+  // Vermilion highlight: logo, focus ring, graphics only (3:1), never normal text.
+  ['highlight', 'canvas', 3],
+  ['highlight', 'surface', 3],
+  ['highlight', 'accent-soft', 3], // big red inseam number at level-up (large text)
+  ['highlight', 'page', 3], // red logo on the green header
+  // Green page: header, bottom nav.
+  ['on-page', 'page', 4.5],
+  ['on-page-muted', 'page', 4.5],
+  // The red main button: Bone text on it, and the button itself visible on Bone.
+  ['on-cta', 'cta', 4.5],
+  ['on-cta', 'cta-hover', 4.5],
+  ['cta', 'canvas', 3],
+  ['cta', 'surface', 3],
+  ['danger', 'surface', 4.5], // red "Big jump" text
 ]
 
-const THEMES = {
-  light: tokens(/:root\s*\{([^}]*)\}/),
-  dark: tokens(/:root\[data-theme='dark'\]\s*\{([^}]*)\}/),
-}
+const colors = tokens(/:root\s*\{([^}]*)\}/)
 
-describe.each(Object.entries(THEMES))('%s theme contrast (WCAG AA)', (_name, colors) => {
+describe('color contrast (WCAG AA)', () => {
   it('defines every token used in the checks', () => {
     for (const [fg, bg] of PAIRS) {
       expect(colors[fg], `--sp-${fg}`).toBeDefined()

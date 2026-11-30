@@ -253,6 +253,7 @@ export function ImportPage() {
             )}
             <div className="flex flex-wrap gap-3">
               <Button
+                variant="cta"
                 onClick={handleImport}
                 disabled={!plan?.runs.length}
                 className="disabled:opacity-50"

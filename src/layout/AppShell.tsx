@@ -2,7 +2,6 @@ import type { MouseEvent } from 'react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { Logo } from '../ui/Logo'
 import { GearIcon } from '../ui/icons'
-import { ThemeToggle } from '../ui/ThemeToggle'
 import { NAV_ITEMS } from './navItems'
 
 // With hash URLs, a normal href="#main" would change the page, so we move focus by hand.
@@ -12,8 +11,8 @@ function skipToContent(event: MouseEvent<HTMLAnchorElement>) {
 }
 
 /**
- * Layout for every page: header, page content (<Outlet />), and mobile bottom nav.
- * `showNav={false}` is for focused flows like onboarding (logo + theme toggle only).
+ * Layout for every page: green header, the content on a Bone sheet (<Outlet />), and the
+ * green mobile bottom nav. `showNav={false}` is for focused flows like onboarding.
  */
 export function AppShell({ showNav = true }: { showNav?: boolean }) {
   return (
@@ -26,7 +25,7 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
         Skip to content
       </a>
 
-      <header className="border-b border-line">
+      <header className="text-on-page">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
           <Link to="/" aria-label="ShortPace home" className="rounded-md">
             <Logo />
@@ -42,7 +41,7 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
                       end={to === '/'}
                       className={({ isActive }) =>
                         `block rounded-md px-3 py-2 text-sm font-medium ${
-                          isActive ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'
+                          isActive ? 'bg-canvas text-ink' : 'text-on-page-muted hover:text-on-page'
                         }`
                       }
                     >
@@ -62,30 +61,34 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
               title="Settings"
               className={({ isActive }) =>
                 `flex size-10 items-center justify-center rounded-full ${
-                  isActive ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'
+                  isActive ? 'bg-canvas text-ink' : 'text-on-page-muted hover:text-on-page'
                 }`
               }
             >
               <GearIcon />
             </NavLink>
-            <ThemeToggle />
           </div>
         </div>
       </header>
 
-      <main
-        id="main"
-        tabIndex={-1}
-        className={`mx-auto w-full max-w-5xl flex-1 px-4 pt-8 outline-none md:pb-12 ${showNav ? 'pb-28' : 'pb-12'}`}
+      {/* The content sits on a Bone sheet on top of the green page. */}
+      <div
+        className={`mx-auto w-full max-w-5xl flex-1 px-2 sm:px-4 md:pb-8 ${showNav ? 'pb-24' : 'pb-8'}`}
       >
-        <Outlet />
-      </main>
+        <main
+          id="main"
+          tabIndex={-1}
+          className="rounded-2xl bg-canvas px-4 py-8 text-ink outline-none sm:px-8"
+        >
+          <Outlet />
+        </main>
+      </div>
 
       {/* Phones: thumb-friendly tab bar at the bottom. Hidden from md (768px) up. */}
       {showNav ? (
         <nav
           aria-label="Main"
-          className="fixed inset-x-0 bottom-0 border-t border-line bg-canvas pb-[env(safe-area-inset-bottom)] md:hidden"
+          className="fixed inset-x-0 bottom-0 bg-page pb-[env(safe-area-inset-bottom)] md:hidden"
         >
           <ul className="mx-auto grid max-w-md grid-cols-4">
             {NAV_ITEMS.map(({ to, label, Icon }) => (
@@ -94,8 +97,11 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
                   to={to}
                   end={to === '/'}
                   className={({ isActive }) =>
-                    `flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium ${
-                      isActive ? 'text-accent' : 'text-muted hover:text-ink'
+                    // Active tab: Bone text plus a Bone bar on top (shape, not only color).
+                    `flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-[3px] text-xs font-medium ${
+                      isActive
+                        ? 'border-on-page font-bold text-on-page'
+                        : 'border-transparent text-on-page-muted hover:text-on-page'
                     }`
                   }
                 >

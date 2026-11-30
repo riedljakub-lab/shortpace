@@ -6,11 +6,11 @@ import type { ShortsPattern } from '../config/cosmetics'
  * Cartoon runner drawn in SVG. Everything comes from config/avatars.ts.
  * Only the shorts are dynamic: `inseamCm` sets their length (M7 maps level → inseam),
  * `cargoPocket` adds the pocket (level 1 and the "regress" state).
- * Fixed illustration colors sit on their own light backdrop, so they read in both themes.
+ * Fixed illustration colors sit on their own light backdrop.
  */
 
-const OUTLINE = '#1e293b'
-const BACKDROP = '#e8eef8'
+const OUTLINE = '#0f372b'
+const BACKDROP = '#f7f2ea'
 const SHOE = '#f8fafc'
 
 const SHOULDER: Record<Build, number> = { slim: 22, regular: 25, broad: 29 }

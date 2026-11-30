@@ -19,7 +19,6 @@ import { formatDuration, formatKm, formatPace } from '../../domain/pace'
 import { runTypeLabel } from '../../config/runTypes'
 import { useProfile } from '../../profile/profileContext'
 import { useRuns } from '../../runs/runsContext'
-import { useTheme } from '../../theme/themeContext'
 import { Avatar } from '../../ui/Avatar'
 import { Notice } from '../../ui/Notice'
 import { useWallet } from '../../wallet/walletContext'
@@ -32,7 +31,7 @@ import {
   TypeGapChart,
   WeeklyKmChart,
 } from './charts'
-import { chartColors } from './chartTheme'
+import { CHART_COLORS } from './chartTheme'
 import { signedSec } from './format'
 
 /** Default export so the router can load this page (and the chart library) only when needed. */
@@ -40,12 +39,11 @@ export default function DashboardPage() {
   const { profile } = useProfile()
   const { runs } = useRuns()
   const { wallet } = useWallet()
-  const { resolved } = useTheme()
 
   if (!profile) return <Navigate to="/onboarding" replace />
 
   const today = todayIso()
-  const colors = chartColors(resolved)
+  const colors = CHART_COLORS
   const goal = profile.goalPaceSecPerKm
   const progress = progression(profile, runs, today)
   const shorts = shortsStyle(wallet.equippedShorts)

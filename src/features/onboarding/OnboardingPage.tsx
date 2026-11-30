@@ -153,7 +153,9 @@ export function OnboardingPage() {
         ) : (
           <span />
         )}
-        <Button type="submit">{isLast ? 'Finish' : 'Next'}</Button>
+        <Button type="submit" variant="cta">
+          {isLast ? 'Finish' : 'Next'}
+        </Button>
       </div>
     </form>
   )

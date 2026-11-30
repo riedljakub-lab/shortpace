@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router'
 import { useProfile } from '../../profile/profileContext'
 import { useRuns } from '../../runs/runsContext'
 import { backupFileName, buildBackup, parseBackup, type ImportResult } from '../../storage/backup'
-import { useTheme } from '../../theme/themeContext'
 import { EMPTY_WALLET } from '../../domain/wallet'
 import { useWallet } from '../../wallet/walletContext'
 import { Button } from '../../ui/Button'
@@ -26,7 +25,6 @@ function formatExportDate(iso: string): string {
 export function SettingsPage() {
   const { profile, saveProfile, deleteProfile } = useProfile()
   const { runs, replaceRuns } = useRuns()
-  const { preference, setPreference } = useTheme()
   const { wallet, saveWallet } = useWallet()
   const navigate = useNavigate()
   const fileRef = useRef<HTMLInputElement>(null)
@@ -34,7 +32,7 @@ export function SettingsPage() {
   const [message, setMessage] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null)
 
   function handleExport() {
-    const backup = buildBackup({ profile, runs, theme: preference, wallet })
+    const backup = buildBackup({ profile, runs, wallet })
     downloadTextFile(backupFileName(), JSON.stringify(backup, null, 2))
     setMessage({ tone: 'info', text: `Backup downloaded with ${plural(runs.length, 'run')}.` })
   }
@@ -50,17 +48,11 @@ export function SettingsPage() {
 
   function applyImport() {
     if (!pending) return
-    const {
-      profile: importedProfile,
-      runs: importedRuns,
-      theme,
-      wallet: importedWallet,
-    } = pending.data
+    const { profile: importedProfile, runs: importedRuns, wallet: importedWallet } = pending.data
     if (importedProfile) saveProfile(importedProfile)
     else deleteProfile()
     replaceRuns(importedRuns)
     saveWallet(importedWallet)
-    setPreference(theme)
     setPending(null)
     setMessage({ tone: 'info', text: `Imported ${plural(importedRuns.length, 'run')}.` })
   }

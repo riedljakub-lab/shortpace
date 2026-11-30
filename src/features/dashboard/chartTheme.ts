@@ -1,14 +1,11 @@
-import type { ResolvedTheme } from '../../theme/theme'
-
 /*
- * Chart colors. Series colors are the validated data-viz palette (slot 1 blue, slot 2 orange),
- * checked with the palette validator against OUR surfaces: light #ffffff, dark #0b1120
- * (lightness band, chroma, colour-blind separation, 3:1 contrast all pass).
- * Grid/axis/text colors reuse the app's design tokens.
+ * Chart colors, drawn on the Bone canvas (#efe7da).
+ * Data: Bottle Green. Alert: Vermilion. Very different lightness, so a big-jump bar stands
+ * out for colour-blind users and in greyscale too. Both pass 3:1 against Bone, as chart
+ * marks must. Grid/axis/text colors reuse the app's design tokens.
  */
 export interface ChartColors {
   series1: string
-  series2: string
   /** Status "serious": only for a big-jump week, always with a label in legend/tooltip/table. */
   alert: string
   grid: string
@@ -17,24 +14,11 @@ export interface ChartColors {
   surface: string
 }
 
-export function chartColors(theme: ResolvedTheme): ChartColors {
-  return theme === 'dark'
-    ? {
-        series1: '#3987e5',
-        series2: '#d95926',
-        alert: '#ec835a',
-        grid: '#24304a',
-        axis: '#9aa6b8',
-        reference: '#c3c8d2',
-        surface: '#0b1120',
-      }
-    : {
-        series1: '#2a78d6',
-        series2: '#eb6834',
-        alert: '#ec835a',
-        grid: '#dde3ec',
-        axis: '#475569',
-        reference: '#475569',
-        surface: '#ffffff',
-      }
+export const CHART_COLORS: ChartColors = {
+  series1: '#0f372b',
+  alert: '#e8392b',
+  grid: '#d8ccb9',
+  axis: '#4a5f56',
+  reference: '#4a5f56',
+  surface: '#efe7da',
 }

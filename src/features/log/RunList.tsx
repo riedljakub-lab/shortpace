@@ -52,7 +52,7 @@ export function RunList({
               <p className="text-sm text-muted">
                 {details.join(' · ')}
                 {spikeRunIds.has(run.id) ? (
-                  <span className="font-semibold text-warning"> · Big jump</span>
+                  <span className="font-semibold text-danger"> · Big jump</span>
                 ) : null}
               </p>
               {run.notes ? <p className="text-sm break-words">{run.notes}</p> : null}

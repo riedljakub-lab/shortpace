@@ -1,18 +1,15 @@
 /*
  * THE storage module. Every read/write of saved data goes through here, so we can
  * swap localStorage for Supabase later without touching any screen.
- * Holds: theme preference (M1), profile (M2), runs (M4), wallet (M7).
+ * Holds: preferences, profile (M2), runs (M4), wallet (M7).
  */
 import type { Profile, Run } from '../domain/types'
-import { isThemePreference, type ThemePreference } from '../theme/theme'
 import { parseProfile } from './profileSchema'
 import { parseRuns, sortRunsNewestFirst } from './runSchema'
 import { parseWallet } from './walletSchema'
 import { EMPTY_WALLET, type Wallet } from '../domain/wallet'
 
 export const STORAGE_PREFIX = 'shortpace:'
-/** Also read by the small script in index.html (prevents a white flash in dark mode). */
-export const THEME_KEY = `${STORAGE_PREFIX}theme`
 export const PROFILE_KEY = `${STORAGE_PREFIX}profile`
 export const LAST_SEEN_LEVEL_KEY = `${STORAGE_PREFIX}lastSeenLevel`
 export const RUNS_KEY = `${STORAGE_PREFIX}runs`
@@ -30,8 +27,6 @@ export interface KeyValueStore {
 }
 
 export interface PreferencesRepository {
-  getThemePreference(): ThemePreference
-  setThemePreference(preference: ThemePreference): void
   /** The level the user last saw celebrated (for the level-up moment). Null if never. */
   getLastSeenLevel(): number | null
   setLastSeenLevel(level: number): void
@@ -64,21 +59,6 @@ export interface RunRepository {
 
 export function createPreferencesRepository(store: KeyValueStore | null): PreferencesRepository {
   return {
-    getThemePreference() {
-      try {
-        const stored = store?.getItem(THEME_KEY)
-        return isThemePreference(stored) ? stored : 'system'
-      } catch {
-        return 'system'
-      }
-    },
-    setThemePreference(preference) {
-      try {
-        store?.setItem(THEME_KEY, preference)
-      } catch {
-        // Not saved; the choice still applies until the page is reloaded.
-      }
-    },
     getLastSeenLevel() {
       try {
         const level = Number(store?.getItem(LAST_SEEN_LEVEL_KEY))

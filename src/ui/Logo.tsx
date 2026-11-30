@@ -35,11 +35,11 @@ export function LogoMark({ title, ...props }: SVGProps<SVGSVGElement> & { title?
   )
 }
 
-/** Mark + "ShortPace" wordmark, for the header. */
+/** Red mark + Bone "ShortPace" wordmark, for the green header. */
 export function Logo() {
   return (
-    <span className="flex items-center gap-2 text-lg font-bold tracking-tight text-ink">
-      <LogoMark className="h-8 w-8 text-accent" />
+    <span className="flex items-center gap-2 text-lg font-bold tracking-tight text-on-page">
+      <LogoMark className="h-8 w-8 text-highlight" />
       ShortPace
     </span>
   )

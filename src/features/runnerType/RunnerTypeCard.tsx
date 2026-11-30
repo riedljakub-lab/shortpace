@@ -63,7 +63,9 @@ export function RunnerTypeCard({ runs, persona }: { runs: readonly Run[]; person
         <>
           <p>Your runs have spoken. Ready to find out what kind of runner you really are?</p>
           <div>
-            <Button onClick={() => setRevealed(true)}>Reveal my runner type</Button>
+            <Button variant="cta" onClick={() => setRevealed(true)}>
+              Reveal my runner type
+            </Button>
           </div>
         </>
       ) : (
