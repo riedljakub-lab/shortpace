@@ -9,6 +9,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   test: {
     environment: 'jsdom',
+    // Unit tests never talk to a real backend, even when .env.local has one.
+    env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_KEY: '' },
     setupFiles: ['./src/test/setup.ts'],
     // Load real CSS in tests (Vitest blanks it by default); contrast.test.ts reads the tokens.
     css: true,

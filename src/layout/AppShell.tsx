@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react'
 import { Link, NavLink, Outlet } from 'react-router'
+import { useAuth } from '../auth/authContext'
 import { Logo } from '../ui/Logo'
 import { GearIcon } from '../ui/icons'
 import { NAV_ITEMS } from './navItems'
@@ -15,6 +16,7 @@ function skipToContent(event: MouseEvent<HTMLAnchorElement>) {
  * green mobile bottom nav. `showNav={false}` is for focused flows like onboarding.
  */
 export function AppShell({ showNav = true }: { showNav?: boolean }) {
+  const { status, account } = useAuth()
   return (
     <div className="flex min-h-svh flex-col">
       <a
@@ -54,6 +56,14 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
           ) : null}
 
           <div className="flex items-center gap-2">
+            {status === 'out' || status === 'in' ? (
+              <NavLink
+                to="/login"
+                className="max-w-32 truncate rounded-md px-2 py-2 text-sm font-medium text-on-page-muted hover:text-on-page"
+              >
+                {status === 'out' ? 'Log in' : (account?.nickname ?? 'Account')}
+              </NavLink>
+            ) : null}
             {/* Settings is always reachable, even during onboarding (e.g. to import a backup). */}
             <NavLink
               to="/settings"
