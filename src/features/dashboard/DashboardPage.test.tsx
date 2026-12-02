@@ -64,6 +64,31 @@ describe('Dashboard', () => {
     expect(screen.getByText(/Add km splits under “More details”/)).toBeInTheDocument()
   })
 
+  it('says "adjusted for climbing" only when it is, and keeps the real pace in the table', async () => {
+    const runs = series('2026-11-01', 4, 360, { elevationGainM: 160 }) // 8 km count as 9.6
+    openDashboard(runs)
+    const card = await screen.findByRole('region', { name: 'Pace vs goal' })
+    expect(card).toHaveTextContent('Up is faster. Adjusted for climbing.')
+    for (const name of ['Gap to goal, trend', 'Where you’re missing: by run type']) {
+      expect(screen.getByRole('region', { name })).toHaveTextContent('Adjusted for climbing.')
+    }
+    expect(screen.getByRole('region', { name: /Gap to goal pace/ })).toHaveTextContent(
+      'On goal pace',
+    )
+    fireEvent.click(within(card).getByRole('button', { name: /as a table/ }))
+    const row = within(card).getAllByRole('row')[1]
+    expect(row).toHaveTextContent('6:00 /km')
+    expect(row).toHaveTextContent('5:00 /km')
+  })
+
+  it('says nothing about climbing on flat runs', async () => {
+    openDashboard(series('2026-11-01', 4, 360, { elevationGainM: 0 }))
+    const card = await screen.findByRole('region', { name: 'Pace vs goal' })
+    expect(screen.queryByText(/[Aa]djusted for climbing/)).toBeNull()
+    fireEvent.click(within(card).getByRole('button', { name: /as a table/ }))
+    expect(within(card).getAllByRole('columnheader')).toHaveLength(4)
+  })
+
   it('switches a chart to its table and back', async () => {
     openDashboard(series('2026-11-01', 4, 330))
     const card = await screen.findByRole('region', { name: 'Weekly km' })

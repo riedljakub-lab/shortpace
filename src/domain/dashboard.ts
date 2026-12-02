@@ -3,6 +3,8 @@ import { distanceClass } from '../config/distances'
 import { recordGhostTime } from '../config/records'
 import { RUN_TYPES, type RunType } from '../config/runTypes'
 import { addDays, daysBetween, formatShortDate, mondayOf } from './dates'
+import { effortKm, flatKm } from './elevation'
+import { goalCheck } from './goalCheck'
 import { checkSpike } from './guard'
 import { longestRecentKm } from './history'
 import { baselineEstimate, bestEstimate } from './levels'
@@ -10,6 +12,28 @@ import { paceFromTime } from './pace'
 import type { Profile, Run } from './types'
 
 const pace = (r: Run) => paceFromTime(r.durationSec, r.distanceKm)
+type PaceOf = (run: Run) => number
+
+/**
+ * The pace to hold against the goal: climbing counts as extra distance. Where the goal check took
+ * your race to be as hilly as your runs, the pace is turned back into those hills, so both agree.
+ * Unknown climbing: the plain pace.
+ */
+export function comparablePace(profile: Profile, runs: readonly Run[], today: string): PaceOf {
+  const kmOf = effortKm(runs)
+  const { km } = distanceClass(profile.distanceClass)
+  const goalClimbM =
+    profile.baseline.kind === 'unknown'
+      ? goalCheck({ ...profile, runs, terrain: null, today }).goalClimbM
+      : 0
+  const perKm = flatKm(km, goalClimbM) / km
+  return (r) => {
+    const climbM = r.elevationGainM
+    // Unknown, or too much to be true.
+    if (climbM === undefined || (climbM > 0 && kmOf(r) === r.distanceKm)) return pace(r)
+    return paceFromTime(r.durationSec, kmOf(r)) * perKm
+  }
+}
 const oldestFirst = (runs: readonly Run[]) =>
   [...runs].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt))
 const avg = (values: number[]) =>
@@ -22,7 +46,10 @@ export interface PacePoint {
   date: string
   label: string
   type: RunType
+  /** What the watch said. */
   paceSec: number
+  /** Adjusted for climbing: what is compared with the goal. */
+  effortPaceSec: number
   /** Seconds per km slower than goal (negative = faster than goal). */
   gapSec: number
   /** Average gap of this run and the 4 before it (smooths out easy vs hard days). */
@@ -30,9 +57,14 @@ export interface PacePoint {
 }
 
 /** One point per run, oldest first, the most recent `limit` runs. */
-export function pacePoints(runs: readonly Run[], goalSecPerKm: number, limit = 30): PacePoint[] {
+export function pacePoints(
+  runs: readonly Run[],
+  goalSecPerKm: number,
+  limit = 30,
+  paceOf: PaceOf = pace,
+): PacePoint[] {
   const sorted = oldestFirst(runs)
-  const gaps = sorted.map((r) => pace(r) - goalSecPerKm)
+  const gaps = sorted.map((r) => paceOf(r) - goalSecPerKm)
   return sorted
     .map((r, i) => {
       const window = gaps.slice(Math.max(0, i - 4), i + 1)
@@ -42,6 +74,7 @@ export function pacePoints(runs: readonly Run[], goalSecPerKm: number, limit = 3
         label: dayMonth(r.date),
         type: r.type,
         paceSec: Math.round(pace(r)),
+        effortPaceSec: Math.round(paceOf(r)),
         gapSec: Math.round(gaps[i] ?? 0),
         rollingGapSec: Math.round(avg(window) ?? 0),
       }
@@ -56,8 +89,12 @@ export interface GapSummary {
   changeSec: number | null
 }
 
-export function gapSummary(runs: readonly Run[], goalSecPerKm: number): GapSummary | null {
-  const gaps = oldestFirst(runs).map((r) => pace(r) - goalSecPerKm)
+export function gapSummary(
+  runs: readonly Run[],
+  goalSecPerKm: number,
+  paceOf: PaceOf = pace,
+): GapSummary | null {
+  const gaps = oldestFirst(runs).map((r) => paceOf(r) - goalSecPerKm)
   const last = avg(gaps.slice(-5))
   if (last === null) return null
   const before = gaps.length >= 10 ? avg(gaps.slice(-10, -5)) : null
@@ -75,10 +112,14 @@ export interface TypeGap {
 }
 
 /** Average gap to goal per run type, in the app's run-type order. Types you haven't run are left out. */
-export function gapByType(runs: readonly Run[], goalSecPerKm: number): TypeGap[] {
+export function gapByType(
+  runs: readonly Run[],
+  goalSecPerKm: number,
+  paceOf: PaceOf = pace,
+): TypeGap[] {
   return RUN_TYPES.flatMap((t) => {
     const ofType = runs.filter((r) => r.type === t.id)
-    const gap = avg(ofType.map((r) => pace(r) - goalSecPerKm))
+    const gap = avg(ofType.map((r) => paceOf(r) - goalSecPerKm))
     return gap === null
       ? []
       : [{ type: t.id, label: t.label, runs: ofType.length, avgGapSec: Math.round(gap) }]
@@ -180,7 +221,8 @@ export interface GhostGap {
 export function ghostGap(profile: Profile, runs: readonly Run[], today: string): GhostGap | null {
   const cls = distanceClass(profile.distanceClass)
   const recent = runs.filter((r) => r.date >= addDays(today, -89) && r.date <= today)
-  const yourSec = bestEstimate(recent, cls.km) ?? baselineEstimate(profile, runs)
+  const kmOf = effortKm(runs)
+  const yourSec = bestEstimate(recent, cls.km, kmOf) ?? baselineEstimate(profile, runs, kmOf)
   if (!yourSec) return null
   const ghostSec = recordGhostTime(profile.sex, profile.distanceClass)
   const yourKmAtGhostFinish = Math.min(cls.km, (cls.km * ghostSec) / yourSec)

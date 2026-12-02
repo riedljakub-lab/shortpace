@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { sampleRun } from '../test/fixtures'
-import { flatKm, goalCheck, needsTerrain, suggestedPace, type GoalCheckInput } from './goalCheck'
+import { flatKm } from './elevation'
+import { goalCheck, needsTerrain, suggestedPace, type GoalCheckInput } from './goalCheck'
 import { predictTime } from './riegel'
 import { realityCheck } from './realityCheck'
 

@@ -95,3 +95,37 @@ describe('joining mid-week', () => {
     ])
   })
 })
+
+describe('only real runs pay', () => {
+  const coins = (runs: ReturnType<typeof sampleRun>[]) =>
+    totals(earningEvents(profile, runs, '2026-11-17').filter((e) => e.kind === 'run'))
+  const at = (id: string, distanceKm: number, hour = 8) =>
+    sampleRun({ id, distanceKm, date: '2026-11-17', createdAt: `2026-11-17T0${hour}:00:00.000Z` })
+
+  it('pays from 1 km on', () => {
+    expect(coins([at('a', 0.99)])).toEqual({ xp: 0, coins: 0 })
+    expect(coins([at('a', 1)])).toEqual({ xp: 12, coins: 5 })
+  })
+  it('pays the first two runs of a day, in the order they were logged', () => {
+    expect(coins([at('a', 9, 9), at('c', 2, 7), at('b', 3, 8)])).toEqual({ xp: 30, coins: 10 })
+    expect(coins([at('c', 7), at('a', 2), at('b', 9)])).toEqual({ xp: 42, coins: 10 }) // same time
+  })
+  it('a short jog does not use up one of the two', () => {
+    expect(coins([at('a', 0.5, 6), at('b', 2, 7), at('c', 3, 8)])).toEqual({ xp: 30, coins: 10 })
+  })
+  it('a complete week counts days of at least 1 km, not entries', () => {
+    const weeks = (list: [string, number][]) =>
+      earningEvents(
+        profile,
+        list.map(([date, distanceKm], i) => sampleRun({ id: `${i}`, date, distanceKm })),
+        '2026-11-23',
+      ).filter((e) => e.kind === 'week-complete').length
+    const two: [string, number][] = [
+      ['2026-11-17', 5],
+      ['2026-11-19', 5],
+    ]
+    expect(weeks([...two, ['2026-11-19', 5]])).toBe(0)
+    expect(weeks([...two, ['2026-11-21', 0.99]])).toBe(0)
+    expect(weeks([...two, ['2026-11-22', 1]])).toBe(1)
+  })
+})

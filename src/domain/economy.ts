@@ -1,5 +1,5 @@
 // XP and coins, calculated from your data (never stored, so they can't drift out of sync).
-import { EARNINGS as E } from '../config/economy'
+import { EARNINGS as E, PAYING_RUNS } from '../config/economy'
 import { addDays, mondayOf } from './dates'
 import { generateWeekPlan, type WeekPlan } from './plan'
 import type { Profile, Run } from './types'
@@ -24,9 +24,15 @@ export function earningEvents(
   const events: EarningEvent[] = []
   const runDates = new Set(runs.map((r) => r.date))
 
-  // Runs: from the start date on.
-  for (const run of runs) {
-    if (run.date < start || run.date > today) continue
+  // Runs: from the start date on, the first few of each day in the order they were logged.
+  const paying = runs
+    .filter((r) => r.date >= start && r.date <= today && r.distanceKm >= PAYING_RUNS.minKm)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+  const perDay = new Map<string, number>()
+  for (const run of paying) {
+    const n = (perDay.get(run.date) ?? 0) + 1
+    perDay.set(run.date, n)
+    if (n > PAYING_RUNS.perDay) continue
     events.push({
       date: run.date,
       kind: 'run',
@@ -69,9 +75,7 @@ export function earningEvents(
     // Only days from the start date count (joining on a Saturday shouldn't fail week 1).
     const planned = plan.days.filter((d) => RUN_KINDS.has(d.session.kind) && d.date >= start).length
     const sunday = addDays(monday, 6)
-    const logged = runs.filter(
-      (r) => r.date >= monday && r.date <= sunday && r.date >= start,
-    ).length
+    const logged = [...perDay.keys()].filter((date) => date >= monday && date <= sunday).length
     if (planned === 0) continue // nothing was planned yet: neither completes nor breaks a streak
     if (logged >= planned) {
       streak += 1

@@ -57,7 +57,7 @@ export function PaceChart({
   goal: number
   colors: ChartColors
 }) {
-  const paces = [...data.map((d) => d.paceSec), goal]
+  const paces = [...data.map((d) => d.effortPaceSec), goal]
   // Round axis to whole 30-second steps (60 s when the range is wide): 5:30, 6:00, 6:30...
   const lo = Math.floor((Math.min(...paces) - 10) / 30) * 30
   const hi = Math.ceil((Math.max(...paces) + 10) / 30) * 30
@@ -96,13 +96,19 @@ export function PaceChart({
             return (
               <TooltipBox
                 title={`${formatShortDate(p.date)} · ${runTypeLabel(p.type)}`}
-                lines={[`${formatPace(p.paceSec)} /km`, `${signedSec(p.gapSec)} vs goal`]}
+                lines={[
+                  `${formatPace(p.paceSec)} /km`,
+                  ...(p.effortPaceSec === p.paceSec
+                    ? []
+                    : [`${formatPace(p.effortPaceSec)} /km adjusted for climbing`]),
+                  `${signedSec(p.gapSec)} vs goal`,
+                ]}
               />
             )
           }}
         />
         <Line
-          dataKey="paceSec"
+          dataKey="effortPaceSec"
           stroke={colors.series1}
           strokeWidth={2}
           strokeLinejoin="round"

@@ -1,24 +1,20 @@
 // The goal check for people who brought their runs: climbing counts as extra flat distance.
 import { distanceClass, type DistanceClassId } from '../config/distances'
 import { MIN_ESTIMATE_DISTANCE_KM } from '../config/levels'
-import { LOG_LIMITS } from '../config/logRules'
 import { PROFILE_LIMITS } from '../config/profileRules'
 import {
-  CLIMB_M_PER_FLAT_KM,
   GOAL_CHECK_DAYS,
-  OUTLIER,
   SUGGESTED_PACE_STEP,
   TERRAINS,
   type Category,
   type Terrain,
 } from '../config/terrain'
 import { addDays } from './dates'
+import { fastestBelievable, flatKm } from './elevation'
 import { paceFromTime, timeFromPace } from './pace'
 import { compareWithGoal, realityCheck, type RealityCheck } from './realityCheck'
 import { exponentFor, predictTime } from './riegel'
 import type { Profile, Run } from './types'
-
-export const flatKm = (km: number, climbM: number): number => km + climbM / CLIMB_M_PER_FLAT_KM
 
 export const checkableRuns = (runs: readonly Run[], today: string): Run[] =>
   runs.filter(
@@ -38,12 +34,7 @@ export function needsTerrain(category: Category, runs: readonly Run[], today: st
 /** Leaves out runs that can't be right: one broken barometer must not make any goal "realistic". */
 function believable(runs: Run[], climbOf: (r: Run) => number): Run[] {
   const pace = (r: Run) => paceFromTime(r.durationSec, flatKm(r.distanceKm, climbOf(r)))
-  const paces = runs.map(pace).sort((a, b) => a - b)
-  const median = paces[Math.floor(paces.length / 2)] ?? 0
-  const floor = Math.max(
-    LOG_LIMITS.fastestPaceSecPerKm,
-    paces.length >= OUTLIER.minRuns ? median * OUTLIER.fasterThanShareOfMedian : 0,
-  )
+  const floor = fastestBelievable(runs.map(pace))
   return runs.filter((r) => pace(r) >= floor)
 }
 

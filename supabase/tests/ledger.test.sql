@@ -115,5 +115,33 @@ select is(pg_temp.total(),'0 xp 0 coins','the other account is untouched');
 select save_plan_weeks(jsonb_build_array(pg_temp.week(0)),current_date);
 select settle_rewards(current_date);
 select is((select count(*) from ledger_entry),(select count(*) from plan_session s where kind='rest' and date < current_date),'a rest day is paid only once it is over');
+
+-- Only real runs pay (V10a). Same cases as economy.test.ts.
+create function pg_temp.runs_paid() returns text language sql as $$
+ select coalesce(sum(xp),0)||' xp '||coalesce(sum(coins),0)||' coins' from ledger_entry where account_id=auth.uid() and kind='run' $$;
+create function pg_temp.at(weeks int, d int, km numeric, minute int) returns void language sql as $$
+ insert into run(account_id,date,distance_km,duration_s,type,effort,source,created_at)
+ values (auth.uid(),pg_temp.mon(weeks)+d,km,1800,'easy',4,'manual',now()+minute*interval '1 minute') $$;
+select save_plan_weeks(jsonb_build_array(pg_temp.week(-3),pg_temp.week(-2),pg_temp.week(-1)),current_date);
+select pg_temp.at(-3,1,0.99,0); select settle_rewards(current_date);
+select is(pg_temp.runs_paid(),'0 xp 0 coins','0.99 km pays nothing');
+select pg_temp.at(-3,1,1,1); select settle_rewards(current_date);
+select is(pg_temp.runs_paid(),'12 xp 5 coins','1 km pays, and the short jog before it took no place');
+select pg_temp.at(-3,1,3,2),pg_temp.at(-3,1,40,3); select settle_rewards(current_date);
+select is(pg_temp.runs_paid(),'28 xp 10 coins','the third run of a day pays nothing');
+select is((select count(*)::int from ledger_entry where source_key='week:'||pg_temp.mon(-3)),0,'three runs on one day are one run day of two');
+select pg_temp.at(-3,5,0.99,4); select settle_rewards(current_date);
+select is((select count(*)::int from ledger_entry where source_key='week:'||pg_temp.mon(-3)),0,'and 0.99 km is no run day');
+select pg_temp.at(-3,6,1,5); select settle_rewards(current_date);
+select is((select count(*)::int from ledger_entry where source_key='week:'||pg_temp.mon(-3)),1,'two run days complete the week');
+-- Paid under the old rules: kept, and still part of the streak.
+reset role;
+insert into ledger_entry(account_id,kind,xp,coins,source_key,earned_on) values
+ ('00000000-0000-0000-0000-0000000000a2','run',11,5,'run:'||pg_temp.mon(-2)+1||':3',pg_temp.mon(-2)+1),
+ ('00000000-0000-0000-0000-0000000000a2','week-complete',25,15,'week:'||pg_temp.mon(-2),pg_temp.mon(-2)+6);
+set local role authenticated;
+select pg_temp.at(-1,1,5,6),pg_temp.at(-1,5,5,7); select settle_rewards(current_date);
+select is((select count(*)::int from ledger_entry where source_key like 'run:%:3'),1,'what was paid stays paid');
+select is((select coins from ledger_entry where source_key='week:'||pg_temp.mon(-1)),20,'and an old paid week keeps the streak: third in a row');
 select * from finish();
 rollback;

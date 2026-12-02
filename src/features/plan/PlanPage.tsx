@@ -55,7 +55,7 @@ function DayCard({
           ) : null}
           {session.hard ? (
             <span className="rounded-full border border-accent px-2 text-xs font-semibold text-accent">
-              Hard
+              Key run
             </span>
           ) : null}
           {isToday ? (

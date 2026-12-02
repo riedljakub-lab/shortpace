@@ -3,6 +3,7 @@ import { shortsStyle } from '../../config/cosmetics'
 import { SPLIT_FROM_LEVEL } from '../../config/levels'
 import { ghostCategory } from '../../config/records'
 import {
+  comparablePace,
   gapByKm,
   gapByType,
   gapSummary,
@@ -15,7 +16,8 @@ import {
 } from '../../domain/dashboard'
 import { formatShortDate, todayIso } from '../../domain/dates'
 import { progression, regressMessage } from '../../domain/levels'
-import { formatDuration, formatKm, formatPace } from '../../domain/pace'
+import type { Run } from '../../domain/types'
+import { formatDuration, formatKm, formatPace, paceFromTime } from '../../domain/pace'
 import { runTypeLabel } from '../../config/runTypes'
 import { useProfile } from '../../profile/profileContext'
 import { useRuns } from '../../runs/runsContext'
@@ -34,6 +36,9 @@ import {
 import { CHART_COLORS } from './chartTheme'
 import { signedSec } from './format'
 
+const ADJUSTED = ' Adjusted for climbing.'
+const plainPace = (r: Run) => Math.round(paceFromTime(r.durationSec, r.distanceKm))
+
 /** Default export so the router can load this page (and the chart library) only when needed. */
 export default function DashboardPage() {
   const { profile } = useProfile()
@@ -48,9 +53,13 @@ export default function DashboardPage() {
   const progress = progression(profile, runs, today, events)
   const shorts = shortsStyle(wallet.equippedShorts)
   const ghost = ghostGap(profile, runs, today)
-  const gap = gapSummary(runs, goal)
-  const points = pacePoints(runs, goal)
-  const byType = gapByType(runs, goal)
+  const paceOf = comparablePace(profile, runs, today)
+  const gap = gapSummary(runs, goal, paceOf)
+  const points = pacePoints(runs, goal, 30, paceOf)
+  const byType = gapByType(runs, goal, paceOf)
+  const isAdjusted = (r: Run) => Math.round(paceOf(r)) !== plainPace(r)
+  const trendNote = points.some((p) => p.effortPaceSec !== p.paceSec) ? ADJUSTED : ''
+  const typeNote = runs.some(isAdjusted) ? ADJUSTED : ''
   const byKm = gapByKm(runs, goal)
   const weeks = weeklyKm(runs, today)
   const longest = longestVsLimit(profile, runs, today)
@@ -157,7 +166,7 @@ export default function DashboardPage() {
                 {gap.currentSec <= 0 ? 'On goal pace' : `${gap.currentSec} s/km slower`}
               </p>
               <p className="text-sm text-muted">
-                Average of your last 5 runs.{' '}
+                Average of your last 5 runs{typeNote ? ', adjusted for climbing' : ''}.{' '}
                 {gap.changeSec === null
                   ? 'The trend appears after 10 runs.'
                   : gap.changeSec < 0
@@ -199,13 +208,14 @@ export default function DashboardPage() {
           <ChartCard
             id="pace"
             title="Pace vs goal"
-            description="Each dot is a run. Up is faster."
+            description={`Each dot is a run. Up is faster.${trendNote}`}
             table={{
-              columns: ['Date', 'Type', 'Pace', 'vs goal'],
+              columns: ['Date', 'Type', 'Pace', ...(trendNote ? ['Adjusted'] : []), 'vs goal'],
               rows: points.map((p) => [
                 formatShortDate(p.date),
                 runTypeLabel(p.type),
                 `${formatPace(p.paceSec)} /km`,
+                ...(trendNote ? [`${formatPace(p.effortPaceSec)} /km`] : []),
                 signedSec(p.gapSec),
               ]),
             }}
@@ -216,7 +226,7 @@ export default function DashboardPage() {
           <ChartCard
             id="gap"
             title="Gap to goal, trend"
-            description="Average of 5 runs at a time, so easy and hard days balance out. Up is closer to goal."
+            description={`Average of 5 runs at a time, so easy and hard days balance out. Up is closer to goal.${trendNote}`}
             table={{
               columns: ['Date', 'This run', '5-run average'],
               rows: points.map((p) => [
@@ -232,7 +242,7 @@ export default function DashboardPage() {
           <ChartCard
             id="by-type"
             title="Where you’re missing: by run type"
-            description="Seconds per km vs goal. Easy and long runs are meant to be slower than goal pace."
+            description={`Seconds per km vs goal. Easy and long runs are meant to be slower than goal pace.${typeNote}`}
             table={{
               columns: ['Type', 'Runs', 'vs goal (per km)'],
               rows: byType.map((t) => [t.label, t.runs, signedSec(t.avgGapSec)]),
@@ -245,7 +255,7 @@ export default function DashboardPage() {
             <ChartCard
               id="by-km"
               title="Where you’re missing: by kilometre"
-              description="From runs with km splits. Shows where in a run you fade (or finish strong)."
+              description="From runs with km splits, not adjusted for climbing. Shows where in a run you fade (or finish strong)."
               table={{
                 columns: ['Km', 'Runs', 'vs goal (per km)'],
                 rows: byKm.map((k) => [k.label, k.runs, signedSec(k.avgGapSec)]),

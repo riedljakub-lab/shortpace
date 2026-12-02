@@ -36,6 +36,8 @@ describe('Plan page', () => {
     expect(days[3]).toHaveTextContent('Easy run · 40 min')
     // Long run: 8 km recent longest + 10% = 8.8 → rounded down to 8.5 km.
     expect(days[5]).toHaveTextContent('Long run · 8.5 km')
+    expect(days[5]).toHaveTextContent('Key run')
+    expect(screen.queryByText('Hard')).toBeNull()
     expect(days[5]).toHaveAttribute('aria-current', 'date')
     expect(days[6]).toHaveTextContent('Rest day')
   })
