@@ -5,11 +5,10 @@ import { RunnerAvatar } from '../../ui/RunnerAvatar'
 import { EmptyState, PageHead } from '../../ui/Card'
 import { PeopleIcon } from '../../ui/icons'
 import { CoachError, CoachLoading } from './CoachLoad'
-import { InviteRunner } from './InviteRunner'
 import { useLoad } from '../../data/useLoad'
 
-/** The list of people you coach. Also the start of the Plan tab, where you pick someone. */
-export function TraineesPage({ title = 'Trainees' }: { title?: string }) {
+/** The start of the coach's Plan tab: pick whose plan to open. Invitations live on the Dashboard. */
+export function TraineesPage() {
   const { source } = useData()
   const desk = source.coach as CoachDesk // CoachOnly guards these screens
   const { data, failed, reload } = useLoad('trainees', () => desk.trainees())
@@ -17,13 +16,21 @@ export function TraineesPage({ title = 'Trainees' }: { title?: string }) {
     <section className="flex flex-col gap-6">
       <PageHead
         eyebrow="Coach"
-        title={title}
+        title="Whose plan?"
         stats={data?.length ? [{ label: 'Runners', value: data.length }] : undefined}
       />
       {failed ? <CoachError onRetry={reload} /> : !data ? <CoachLoading /> : null}
       {data && !data.length ? (
         <EmptyState title="No trainees yet" icon={<PeopleIcon width={28} height={28} />}>
-          <p>Create a code below and send it to your first runner.</p>
+          <p>
+            <Link
+              to="/coach"
+              className="font-semibold text-accent underline-offset-4 hover:underline"
+            >
+              Invite your first runner
+            </Link>{' '}
+            on the Dashboard.
+          </p>
         </EmptyState>
       ) : null}
       {data?.length ? (
@@ -44,7 +51,6 @@ export function TraineesPage({ title = 'Trainees' }: { title?: string }) {
           ))}
         </ul>
       ) : null}
-      {source.invites && title === 'Trainees' ? <InviteRunner desk={source.invites} /> : null}
     </section>
   )
 }

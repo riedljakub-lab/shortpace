@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { LoginPage } from './features/auth/LoginPage'
@@ -19,10 +19,21 @@ import { SettingsPage } from './features/settings/SettingsPage'
 import { ShopPage } from './features/shop/ShopPage'
 import { AppShell } from './layout/AppShell'
 import { HomePage } from './pages/HomePage'
+import { useProfile } from './profile/profileContext'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 
-// The dashboard (and its chart library) loads only when you open it, keeping the app fast.
+// The dashboards (and their chart library) load only when opened, keeping the first load small.
 const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'))
+const CoachRunnerPage = lazy(() => import('./features/coach/CoachRunnerPage'))
+const charts = (page: ReactNode) => (
+  <Suspense fallback={<p className="text-muted">Loading charts…</p>}>{page}</Suspense>
+)
+
+/** No profile yet: straight to onboarding, without waiting for the chart library. */
+function StartPage() {
+  const { profile } = useProfile()
+  return profile ? charts(<DashboardPage />) : <Navigate to="/onboarding" replace />
+}
 
 // HashRouter: URLs look like /shortpace/#/log. GitHub Pages can't serve /shortpace/log
 // directly on refresh, but the part after # never reaches the server, so it always works.
@@ -40,30 +51,26 @@ export default function App() {
               <Route path="invite/:code" element={<InvitePage />} />
             </Route>
             <Route element={<AppShell />}>
-              <Route index element={<PlanPage />} />
+              <Route index element={<StartPage />} />
               <Route path="home" element={<HomePage />} />
-              {/* The old address of the plan. */}
-              <Route path="plan" element={<Navigate to="/" replace />} />
+              <Route path="plan" element={<PlanPage />} />
+              {/* The old address of the dashboard. */}
+              <Route path="dashboard" element={<Navigate to="/" replace />} />
               <Route path="messages" element={<MessagesPage />} />
               <Route path="messages/:chatId" element={<ChatPage />} />
               <Route path="profile" element={<ProfilePage />} />
               <Route path="log" element={<LogPage />} />
               <Route path="import" element={<ImportPage />} />
-              <Route
-                path="dashboard"
-                element={
-                  <Suspense fallback={<p className="text-muted">Loading charts…</p>}>
-                    <DashboardPage />
-                  </Suspense>
-                }
-              />
               <Route path="coach" element={<CoachOnly />}>
-                <Route index element={<TraineesPage />} />
-                <Route path="plan" element={<TraineesPage title="Whose plan?" />} />
+                <Route index element={<CoachDashboardPage />} />
+                <Route path="runner/:traineeId" element={charts(<CoachRunnerPage />)} />
+                <Route path="plan" element={<TraineesPage />} />
                 <Route path="plan/:traineeId" element={<TraineePlanPage />} />
                 <Route path="messages" element={<MessagesPage asCoach />} />
                 <Route path="messages/:chatId" element={<ChatPage asCoach />} />
-                <Route path="dashboard" element={<CoachDashboardPage />} />
+                {/* Old addresses: the trainees list and dashboard are one page now. */}
+                <Route path="dashboard" element={<Navigate to="/coach" replace />} />
+                <Route path="trainees" element={<Navigate to="/coach" replace />} />
               </Route>
               <Route path="settings" element={<SettingsPage />} />
               <Route path="shop" element={<ShopPage />} />

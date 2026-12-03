@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../App'
@@ -233,34 +233,42 @@ describe('navigation', () => {
   const heading = (name: string | RegExp) => screen.getByRole('heading', { level: 1, name })
   beforeEach(() => localStorage.clear())
 
-  it('both menus have Plan, Log, Dashboard, Messages, and no Home', () => {
-    open('#/')
+  it('both menus have Dashboard, Plan, Log, Messages, and no Home or Coach (not a coach)', () => {
+    open('#/plan')
     const menus = screen.getAllByRole('navigation', { name: 'Main' })
     expect(menus).toHaveLength(2)
     for (const menu of menus) {
       const names = within(menu)
         .getAllByRole('link')
         .map((l) => l.textContent)
-      expect(names).toEqual(['Plan', 'Log', 'Dashboard', 'Messages'])
+      expect(names).toEqual(['Dashboard', 'Plan', 'Log', 'Messages'])
     }
   })
-  it('lands on Plan, and marks only Plan as current', () => {
+  it('lands on the Dashboard, and marks only Dashboard as current', async () => {
     open('')
-    expect(heading('Your plan')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Dashboard' }, { timeout: 5000 }),
+    ).toBeInTheDocument()
     const current = screen.getAllByRole('link', { current: 'page' }).map((l) => l.textContent)
-    expect([...new Set(current)]).toEqual(['Plan'])
+    expect([...new Set(current)]).toEqual(['Dashboard'])
   })
-  it('Home opens from the logo and marks no tab', () => {
-    open('#/')
-    fireEvent.click(screen.getByRole('link', { name: 'ShortPace home' }))
+  it('the logo opens the Dashboard; Home opens from your runner and marks no tab', () => {
+    open('#/plan')
+    expect(screen.getByRole('link', { name: 'ShortPace home' })).toHaveAttribute('href', '#/')
+    fireEvent.click(screen.getByRole('link', { name: /^Your runner/ }))
     expect(heading(/^Training for/)).toBeInTheDocument()
     for (const menu of screen.getAllByRole('navigation', { name: 'Main' })) {
       expect(within(menu).queryByRole('link', { current: 'page' })).not.toBeInTheDocument()
     }
   })
-  it('old plan links still work', () => {
+  it('the plan has its own address, and old dashboard links still work', async () => {
     open('#/plan')
     expect(heading('Your plan')).toBeInTheDocument()
+    cleanup()
+    open('#/dashboard')
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Dashboard' }, { timeout: 5000 }),
+    ).toBeInTheDocument()
     expect(window.location.hash).toBe('#/')
   })
   it('Messages is an honest empty state', () => {

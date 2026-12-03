@@ -85,7 +85,7 @@ export function HomePage() {
           icon={<PlanIcon />}
           action={
             <Link
-              to="/"
+              to="/plan"
               className="inline-flex min-h-11 items-center font-semibold text-accent underline-offset-4 hover:underline"
             >
               See your week

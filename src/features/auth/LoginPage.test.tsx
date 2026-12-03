@@ -1,7 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { AuthProvider } from '../../auth/AuthProvider'
+import { AccountCard } from './AccountCard'
 import { LoginPage } from './LoginPage'
 
 type Listener = (event: string, session: { user: { id: string } } | null) => void
@@ -50,7 +52,21 @@ function fakeClient() {
 const show = (client: SupabaseClient | null) =>
   render(
     <AuthProvider client={client}>
-      <LoginPage />
+      <MemoryRouter initialEntries={['/login']}>
+        <Routes>
+          <Route path="login" element={<LoginPage />} />
+          {/* Stand-in for the Dashboard, with the account card that Settings shows. */}
+          <Route
+            index
+            element={
+              <>
+                <h1>Start page</h1>
+                <AccountCard />
+              </>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
     </AuthProvider>,
   )
 const fill = async (password: string) => {
@@ -60,17 +76,18 @@ const fill = async (password: string) => {
 }
 
 describe('login', () => {
-  it('logs in, shows the account, and logs out', async () => {
+  it('logs in to the start page; the account card shows who and logs out', async () => {
     const f = fakeClient()
     show(f.client)
     await fill('right-pass-1')
     expect(f.signIn).toHaveBeenCalledWith({ email: 'a@b.test', password: 'right-pass-1' })
     await f.answer('u1', 'CoachCora')
+    expect(screen.getByRole('heading', { level: 1, name: 'Start page' })).toBeInTheDocument()
     expect(screen.getByText('CoachCora')).toBeInTheDocument()
     expect(screen.getByText('Runner and coach')).toBeInTheDocument()
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Log out' })))
     expect(screen.queryByText('CoachCora')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Password')).toHaveValue('')
+    expect(screen.queryByRole('button', { name: 'Log out' })).not.toBeInTheDocument()
   })
 
   it('does not reveal whether the email exists, and clears the password', async () => {

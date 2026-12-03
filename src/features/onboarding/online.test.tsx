@@ -4,6 +4,7 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '../../auth/AuthProvider'
 import { DataGate } from '../../data/DataGate'
+import { AccountCard } from '../auth/AccountCard'
 import { LoginPage } from '../auth/LoginPage'
 import { OnboardingPage } from './OnboardingPage'
 
@@ -92,10 +93,11 @@ async function open(b: ReturnType<typeof backend>) {
     <AuthProvider client={b.client}>
       <DataGate client={b.client}>
         <MemoryRouter initialEntries={['/onboarding']}>
-          <Link to="/login">leave</Link>
+          <Link to="/settings">leave</Link>
           <Routes>
             <Route path="onboarding" element={<OnboardingPage />} />
             <Route path="login" element={<LoginPage />} />
+            <Route path="settings" element={<AccountCard />} />
             <Route index element={<h1>Home screen</h1>} />
           </Routes>
         </MemoryRouter>

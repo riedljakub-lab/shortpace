@@ -14,6 +14,11 @@ function saveSampleProfile() {
 
 const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }))
 const heading = (name: string | RegExp) => screen.getByRole('heading', { level: 1, name })
+/** The Dashboard is the landing page; its chart library loads on its own, so wait for it. */
+const landing = () =>
+  screen.findByRole('heading', { level: 1, name: 'Dashboard' }, { timeout: 5000 })
+/** Home opens from your runner's head in the app bar. */
+const goHome = () => fireEvent.click(screen.getByRole('link', { name: /^Your runner/ }))
 const pickIn = (group: string | RegExp, option: string | RegExp) =>
   fireEvent.click(
     within(screen.getByRole('group', { name: group })).getByRole('radio', { name: option }),
@@ -102,11 +107,11 @@ describe('App', () => {
     expect(screen.queryByRole('group', { name: 'Color theme' })).not.toBeInTheDocument()
   })
 
-  it('shows the saved profile on Home and navigates between sections', () => {
+  it('shows the saved profile on Home and navigates between sections', async () => {
     saveSampleProfile()
     render(<App />)
-    expect(heading('Your plan')).toBeInTheDocument() // the landing page
-    fireEvent.click(screen.getByRole('link', { name: 'ShortPace home' }))
+    expect(await landing()).toBeInTheDocument()
+    goHome()
     expect(heading('Training for the 10K')).toBeInTheDocument()
     const [planLink] = screen.getAllByRole('link', { name: 'Plan' })
     if (!planLink) throw new Error('Plan link not found')
@@ -140,7 +145,7 @@ describe('Onboarding', () => {
     expect(screen.getByRole('radio', { name: /^Gym girlie/ })).toBeChecked()
   })
 
-  it('walks every step and saves the profile', () => {
+  it('walks every step and saves the profile', async () => {
     render(<App />)
     goToRealityCheck()
 
@@ -149,8 +154,8 @@ describe('Onboarding', () => {
     expect(screen.queryByText(SAFETY_LINE)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
 
-    expect(heading('Your plan')).toBeInTheDocument() // the landing page
-    fireEvent.click(screen.getByRole('link', { name: 'ShortPace home' }))
+    expect(await landing()).toBeInTheDocument()
+    goHome()
     expect(heading('Training for the Half marathon')).toBeInTheDocument()
     expect(screen.getByText('Locked for 30 more days')).toBeInTheDocument()
 
@@ -167,7 +172,7 @@ describe('Onboarding', () => {
     })
   })
 
-  it('tells you on the landing page when the browser refused to save', () => {
+  it('tells you on the landing page when the browser refused to save', async () => {
     render(<App />)
     goToRealityCheck()
     const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
@@ -175,23 +180,23 @@ describe('Onboarding', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
     setItem.mockRestore()
-    expect(heading('Your plan')).toBeInTheDocument()
+    expect(await landing()).toBeInTheDocument()
     expect(screen.getByText(/didn’t let us save your profile/)).toBeInTheDocument()
   })
 
-  it('warns when the goal is faster than the prediction, but lets you keep it', () => {
+  it('warns when the goal is faster than the prediction, but lets you keep it', async () => {
     render(<App />)
     // 25:00 5K predicts 52:07 for 10K (5:13/km). Goal 5:00/km is 13 s/km faster.
     goToRealityCheck({ distance: /^10K/, baseline: 'race', goal: '5:00' })
     expect(screen.getByText('Ambitious goal.')).toBeInTheDocument()
     expect(screen.getByText(/13 s\/km \(4.2%\)/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
-    expect(heading('Your plan')).toBeInTheDocument() // the landing page
-    fireEvent.click(screen.getByRole('link', { name: 'ShortPace home' }))
+    expect(await landing()).toBeInTheDocument()
+    goHome()
     expect(heading('Training for the 10K')).toBeInTheDocument()
   })
 
-  it('gives a novice marathoner a strong warning, a path, and the safety line', () => {
+  it('gives a novice marathoner a strong warning, a path, and the safety line', async () => {
     render(<App />)
     goToRealityCheck({
       distance: /^Marathon/,
@@ -216,17 +221,17 @@ describe('Onboarding', () => {
     expect(screen.getByText('Your goal for the 5K')).toBeInTheDocument()
     expect(screen.getByText(SAFETY_LINE)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
-    expect(heading('Your plan')).toBeInTheDocument() // the landing page
-    fireEvent.click(screen.getByRole('link', { name: 'ShortPace home' }))
+    expect(await landing()).toBeInTheDocument()
+    goHome()
     expect(heading('Training for the 5K')).toBeInTheDocument()
   })
 
-  it('lets a novice keep the marathon', () => {
+  it('lets a novice keep the marathon', async () => {
     render(<App />)
     goToRealityCheck({ distance: /^Marathon/, regular: 'No', baseline: 'unknown', goal: '7:00' })
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
-    expect(heading('Your plan')).toBeInTheDocument() // the landing page
-    fireEvent.click(screen.getByRole('link', { name: 'ShortPace home' }))
+    expect(await landing()).toBeInTheDocument()
+    goHome()
     expect(heading('Training for the Marathon')).toBeInTheDocument()
   })
 

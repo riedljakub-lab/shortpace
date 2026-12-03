@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { useData } from '../../data/dataContext'
 import { afterSave } from '../../data/dataSource'
 import { YourCoach } from '../invite/YourCoach'
+import { AccountCard } from '../auth/AccountCard'
 import { useProfile } from '../../profile/profileContext'
 import { useRuns } from '../../runs/runsContext'
 import { backupFileName, buildBackup, parseBackup, type ImportResult } from '../../storage/backup'
@@ -128,6 +129,8 @@ export function SettingsPage() {
   return (
     <div className="flex max-w-2xl flex-col gap-10">
       <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Settings</h1>
+
+      <AccountCard />
 
       <section
         aria-labelledby="data-heading"

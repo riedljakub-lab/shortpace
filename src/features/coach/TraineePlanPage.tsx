@@ -58,7 +58,7 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
 
   const back = (
     <Link to="/coach" className="font-semibold text-accent underline-offset-4 hover:underline">
-      All trainees
+      All runners
     </Link>
   )
   if (failed) return <CoachError onRetry={reload} />

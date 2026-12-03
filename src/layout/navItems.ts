@@ -1,16 +1,31 @@
-import { ChartIcon, LogIcon, MessageIcon, PeopleIcon, PlanIcon } from '../ui/icons'
+import type { ComponentType, SVGProps } from 'react'
+import { ChartIcon, LogIcon, MessageIcon, PlanIcon, RunnerIcon, StopwatchIcon } from '../ui/icons'
 
-/** One list feeds both the desktop top nav and the mobile bottom tab bar. Home is the logo. */
-export const NAV_ITEMS = [
-  { to: '/', label: 'Plan', Icon: PlanIcon },
+export interface NavItem {
+  to: string
+  label: string
+  Icon: ComponentType<SVGProps<SVGSVGElement>>
+  /** Switches between runner and coach mode. Coaches only, drawn in the attention colour. */
+  switch?: boolean
+}
+
+/** One list feeds both the desktop top nav and the mobile bottom tab bar. Home is your runner. */
+export const NAV_ITEMS: readonly NavItem[] = [
+  { to: '/', label: 'Dashboard', Icon: ChartIcon },
+  { to: '/plan', label: 'Plan', Icon: PlanIcon },
   { to: '/log', label: 'Log', Icon: LogIcon },
-  { to: '/dashboard', label: 'Dashboard', Icon: ChartIcon },
   { to: '/messages', label: 'Messages', Icon: MessageIcon },
-] as const
+  { to: '/coach', label: 'Coach', Icon: StopwatchIcon, switch: true },
+]
 
-export const COACH_NAV_ITEMS = [
-  { to: '/coach', label: 'Trainees', Icon: PeopleIcon },
+export const COACH_NAV_ITEMS: readonly NavItem[] = [
+  { to: '/coach', label: 'Dashboard', Icon: ChartIcon },
   { to: '/coach/plan', label: 'Plan', Icon: PlanIcon },
   { to: '/coach/messages', label: 'Messages', Icon: MessageIcon },
-  { to: '/coach/dashboard', label: 'Dashboard', Icon: ChartIcon },
-] as const
+  { to: '/', label: 'My stats', Icon: RunnerIcon, switch: true },
+]
+
+/** The tabs this person sees: the switch only for coaches. */
+export function navItemsFor(coachMode: boolean, isCoach: boolean): readonly NavItem[] {
+  return (coachMode ? COACH_NAV_ITEMS : NAV_ITEMS).filter((i) => !i.switch || isCoach)
+}

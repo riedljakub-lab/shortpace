@@ -71,13 +71,15 @@ describe('Shorts progression on Home', () => {
     expect(localStorage.getItem(LAST_SEEN_LEVEL_KEY)).toBe('2')
   })
 
-  it('celebrates on Plan too, because that is where people land', () => {
+  it('celebrates on the Dashboard too, because that is where people land', async () => {
     setToday('2026-10-04')
     localStorage.setItem(LAST_SEEN_LEVEL_KEY, '1')
     openHome(series('2026-10-04', 12, 339), profile, '#/')
-    expect(screen.getByRole('heading', { level: 1, name: 'Your plan' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Dashboard' }, { timeout: 5000 }),
+    ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Nice' }))
-    fireEvent.click(screen.getByRole('link', { name: 'ShortPace home' }))
+    fireEvent.click(screen.getByRole('link', { name: /^Your runner/ }))
     expect(screen.queryByText(/Level up:/)).not.toBeInTheDocument() // once is enough
   })
 

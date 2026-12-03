@@ -191,10 +191,7 @@ export function ImportPage() {
             >
               See your runs
             </Link>
-            <Link
-              to="/dashboard"
-              className="font-semibold text-accent underline-offset-4 hover:underline"
-            >
+            <Link to="/" className="font-semibold text-accent underline-offset-4 hover:underline">
               Open the dashboard
             </Link>
           </div>

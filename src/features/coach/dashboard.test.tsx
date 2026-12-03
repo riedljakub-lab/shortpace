@@ -33,7 +33,8 @@ const runner = (nickname: string, over: Partial<RunnerData> = {}): RunnerData =>
 const run = (date: string, distanceKm: number, over = {}) =>
   sampleRun({ id: date, date, distanceKm, ...over })
 const page = async (overview: () => Promise<RunnerData[]>) => {
-  const source = { coach: { overview } } as unknown as DataSource
+  const invites = { open: async () => [] }
+  const source = { coach: { overview }, invites } as unknown as DataSource
   render(
     <DataContext value={{ source, reload: () => undefined }}>
       <MemoryRouter>
@@ -55,7 +56,7 @@ describe('coach dashboard', () => {
     await page(async () => [runner('Anna'), away, jumpy, tired])
     const needy = within(list('Needs attention')).getAllByRole('link')
     expect(needy.map((l) => l.getAttribute('href'))).toEqual(
-      ['Away', 'Jumpy', 'Tired'].map((n) => `/coach/plan/${n}`),
+      ['Away', 'Jumpy', 'Tired'].map((n) => `/coach/runner/${n}`),
     )
     expect(needy[0]).toHaveTextContent('3 of 3 planned runs missing in the last 7 days.')
     expect(needy[1]).toHaveTextContent(
@@ -95,12 +96,10 @@ describe('coach dashboard', () => {
     expect(screen.queryByText('Everyone else')).toBeNull()
     expect(screen.getByText(/Not medical advice/)).toBeVisible()
   })
-  it('invites when there is no runner', async () => {
+  it('invites right here, with or without runners', async () => {
     await page(async () => [])
-    expect(screen.getByRole('link', { name: 'Create an invitation' })).toHaveAttribute(
-      'href',
-      '/coach',
-    )
+    expect(screen.getByText(/Create an invitation below/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Invite a runner' })).toBeInTheDocument()
     expect(screen.queryByText('Nobody needs your attention right now.')).toBeNull()
   })
   it('loading, then an error with retry', async () => {

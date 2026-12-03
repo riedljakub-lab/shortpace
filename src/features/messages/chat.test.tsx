@@ -143,11 +143,14 @@ describe('the badge', () => {
   it('a coach in runner mode sees that a trainee wrote, and the other way round', async () => {
     const d = makeDesk([chat({ unread: 3, iAmCoach: true })])
     const { unmount } = await open(d.desk, '/', true)
-    expect(screen.getByRole('link', { name: 'Switch to coach, 3 unread' })).toBeInTheDocument()
-    expect(screen.queryByText('3')).not.toBeInTheDocument()
+    // On the Coach tab in both menus, and not on the runner's own Messages.
+    expect(
+      screen.getAllByRole('link', { name: 'Coach, switch to coach mode, 3 unread' }),
+    ).toHaveLength(2)
+    expect(screen.getAllByRole('link', { name: 'Messages' })).toHaveLength(2)
     unmount()
     await open(d.desk, '/coach/messages', true)
-    expect(screen.getByRole('link', { name: 'Switch to runner' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'My stats, switch to runner' })).toHaveLength(2)
     expect(screen.getAllByRole('link', { name: 'Messages, 3 unread' })).toHaveLength(2)
   })
 })

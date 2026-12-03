@@ -30,6 +30,7 @@ import { CoachOnly } from './CoachOnly'
 import { draftToSession, sessionDraft, validateSession, withKind } from './sessionDraft'
 import { TraineePlanPage } from './TraineePlanPage'
 import { TraineesPage } from './TraineesPage'
+import { CoachDashboardPage } from './CoachDashboardPage'
 import { useLoad } from '../../data/useLoad'
 
 const MONDAY = '2026-11-30'
@@ -133,11 +134,12 @@ function tree(
                 <Link to="/coach/plan/Bob">jump to Bob</Link>
                 <Routes>
                   <Route element={<AppShell />}>
+                    {/* The runner's start page is the Dashboard; the plan stands in here, without charts. */}
                     <Route index element={<PlanPage />} />
                     <Route path="home" element={<HomePage />} />
                     <Route path="coach" element={<CoachOnly />}>
-                      <Route index element={<TraineesPage />} />
-                      <Route path="plan" element={<TraineesPage title="Whose plan?" />} />
+                      <Route index element={<CoachDashboardPage />} />
+                      <Route path="plan" element={<TraineesPage />} />
                       <Route path="plan/:traineeId" element={<TraineePlanPage />} />
                     </Route>
                   </Route>
@@ -165,23 +167,36 @@ afterEach(() => {
 })
 
 describe('the coach switch', () => {
-  it('shows only to coaches', () => {
+  it('shows only to coaches, as the fifth tab in both menus', () => {
     const { unmount } = open('/', makeDesk(), { isCoach: false })
-    expect(screen.queryByRole('link', { name: 'Switch to coach' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /switch to coach/ })).not.toBeInTheDocument()
     unmount()
     open('/', makeDesk())
-    expect(screen.getByRole('link', { name: 'Switch to coach' })).toBeInTheDocument()
+    for (const menu of screen.getAllByRole('navigation', { name: 'Main' })) {
+      const links = within(menu).getAllByRole('link')
+      expect(links.map((l) => l.textContent)).toEqual([
+        'Dashboard',
+        'Plan',
+        'Log',
+        'Messages',
+        'Coach',
+      ])
+      expect(links.at(-1)).toHaveAccessibleName('Coach, switch to coach mode')
+    }
   })
   it('swaps the menu both ways, and the logo stays in the mode', async () => {
     open('/', makeDesk())
-    await act(async () => fireEvent.click(screen.getByRole('link', { name: 'Switch to coach' })))
+    const [toCoach] = screen.getAllByRole('link', { name: /switch to coach/ })
+    await act(async () => fireEvent.click(toCoach as HTMLElement))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
     for (const menu of screen.getAllByRole('navigation', { name: 'Main' })) {
       const links = within(menu).getAllByRole('link')
-      expect(links.map((l) => l.textContent)).toEqual(['Trainees', 'Plan', 'Messages', 'Dashboard'])
+      expect(links.map((l) => l.textContent)).toEqual(['Dashboard', 'Plan', 'Messages', 'My stats'])
       expect(links.filter((l) => l.getAttribute('aria-current'))).toHaveLength(1)
     }
     expect(screen.getByRole('link', { name: 'ShortPace home' })).toHaveAttribute('href', '/coach')
-    fireEvent.click(screen.getByRole('link', { name: 'Switch to runner' }))
+    const [toRunner] = screen.getAllByRole('link', { name: /switch to runner/ })
+    fireEvent.click(toRunner as HTMLElement)
     expect(screen.getByRole('heading', { level: 1, name: 'Your plan' })).toBeInTheDocument()
   })
   it.each([
@@ -195,22 +210,22 @@ describe('the coach switch', () => {
   })
 })
 
-describe('trainees', () => {
+describe('whose plan (the Plan tab)', () => {
   it('lists nickname and real name, linking to the plan', async () => {
-    open('/coach', makeDesk())
+    open('/coach/plan', makeDesk())
     const list = await screen.findByRole('list', { name: 'Your trainees' })
     const link = within(list).getByRole('link', { name: 'Anna Real Anna' })
     expect(link).toHaveAttribute('href', '/coach/plan/Anna')
   })
   it('says so when there are none', async () => {
-    open('/coach', makeDesk({ trainees: async () => [] }))
+    open('/coach/plan', makeDesk({ trainees: async () => [] }))
     expect(await screen.findByText('No trainees yet')).toBeInTheDocument()
   })
   it('explains an unreachable server and tries again', async () => {
     const trainees = vi.fn(async () => [person('Anna', 'Anna')])
     trainees.mockRejectedValueOnce(new Error('down'))
     const desk = makeDesk({ trainees })
-    open('/coach', desk)
+    open('/coach/plan', desk)
     expect(await screen.findByRole('alert')).toHaveTextContent('can’t reach the server')
     await click('Try again')
     expect(await screen.findByText('Anna')).toBeInTheDocument()
@@ -421,13 +436,17 @@ describe('the trainee’s plan', () => {
       await end(desk)
       expect(desk.coachingWith).toHaveBeenCalledWith('Anna')
       expect(desk.end).toHaveBeenCalledWith('k1')
-      expect(screen.getByRole('heading', { level: 1, name: 'Trainees' })).toBeInTheDocument()
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Dashboard' }),
+      ).toBeInTheDocument()
     })
     it('is fine when the runner was faster', async () => {
       const desk = invites({ coachingWith: async () => null })
       await end(desk)
       expect(desk.end).not.toHaveBeenCalled()
-      expect(screen.getByRole('heading', { level: 1, name: 'Trainees' })).toBeInTheDocument()
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Dashboard' }),
+      ).toBeInTheDocument()
     })
     it.each([
       ['ending is refused', invites({ end: async () => false })],
@@ -437,7 +456,7 @@ describe('the trainee’s plan', () => {
       await end(desk)
       expect(screen.getByText(/Nothing changed/)).toBeInTheDocument()
     })
-    it('inviting is on the list, not on the Plan tab', async () => {
+    it('inviting is on the Dashboard, not on the Plan tab', async () => {
       const { unmount } = open('/coach', makeDesk(), { invites: invites() })
       expect(await screen.findByRole('heading', { name: 'Invite a runner' })).toBeInTheDocument()
       unmount()

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Navigate, useLocation } from 'react-router'
+import { Navigate } from 'react-router'
 import { PLAN_IS_DRAFT } from '../../config/planRules'
 import {
   addDays,
@@ -23,7 +23,6 @@ import { weekPlanFor } from '../../data/ledger'
 import { useProfile } from '../../profile/profileContext'
 import { useRuns } from '../../runs/runsContext'
 import { progression } from '../../domain/levels'
-import { Notice } from '../../ui/Notice'
 import { useWallet } from '../../wallet/walletContext'
 import { LevelUpGate } from '../progress/LevelUpGate'
 import { Button } from '../../ui/Button'
@@ -199,8 +198,6 @@ export function PlanPage() {
   const { source } = useData()
   const weeks = usePlanWeeks()
   const { events } = useWallet()
-  const location = useLocation()
-  const saveFailed = (location.state as { saveFailed?: boolean } | null)?.saveFailed === true
   const [weeksAhead, setWeeksAhead] = useState(0)
   const achievements = useAchievements(weeks)
 
@@ -242,13 +239,6 @@ export function PlanPage() {
           ) : null
         }
       />
-
-      {saveFailed ? (
-        <Notice tone="warning">
-          This browser didn’t let us save your profile (private mode?). It will be gone when you
-          close the tab.
-        </Notice>
-      ) : null}
 
       <LevelUpGate
         level={progression(profile, runs, today, events).level}

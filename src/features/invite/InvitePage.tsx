@@ -137,7 +137,7 @@ function Accept({ code, desk }: { code: string; desk: InviteDesk }) {
           <Link to="/messages" className={LINK}>
             Write a message
           </Link>
-          <Link to="/" className={LINK}>
+          <Link to="/plan" className={LINK}>
             See your plan
           </Link>
         </p>
@@ -166,7 +166,7 @@ function Accept({ code, desk }: { code: string; desk: InviteDesk }) {
         <Notice tone="warning">{PROBLEM[invite.status]}</Notice>
         {invite.status === 'not-found' ? <CodeForm /> : null}
         <p>
-          <Link to="/" className={LINK}>
+          <Link to="/plan" className={LINK}>
             Back to your plan
           </Link>
         </p>

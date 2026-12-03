@@ -143,7 +143,7 @@ export function PageHead({
         <h1
           id={id}
           tabIndex={-1}
-          className="font-display text-3xl font-bold tracking-tight outline-none sm:text-4xl"
+          className="font-display text-3xl font-bold tracking-tight wrap-anywhere outline-none sm:text-4xl"
         >
           {title}
         </h1>

@@ -18,8 +18,9 @@ import { ProgressRing } from '../../ui/charts'
 import { CheckIcon, PeopleIcon } from '../../ui/icons'
 import { Notice } from '../../ui/Notice'
 import { CoachError, CoachLoading } from './CoachLoad'
+import { InviteRunner } from './InviteRunner'
 
-/** Who needs you first, then everyone else. */
+/** The coach's start page: who needs you first, then everyone else, then invitations. */
 export function CoachDashboardPage() {
   const { source } = useData()
   const desk = source.coach as CoachDesk // CoachOnly guards these screens
@@ -56,15 +57,7 @@ export function CoachDashboardPage() {
       {failed ? <CoachError onRetry={reload} /> : !data ? <CoachLoading /> : null}
       {data && !cards.length ? (
         <EmptyState title="Invite your first runner" icon={<PeopleIcon width={28} height={28} />}>
-          <p>
-            <Link
-              to="/coach"
-              className="font-semibold text-accent underline-offset-4 hover:underline"
-            >
-              Create an invitation
-            </Link>{' '}
-            and they will show up here.
-          </p>
+          <p>Create an invitation below. Runners show up here once they accept.</p>
         </EmptyState>
       ) : null}
       {cards.length ? (
@@ -115,6 +108,8 @@ export function CoachDashboardPage() {
           Based on logged runs only. Runs logged late can clear a warning. Not medical advice.
         </p>
       ) : null}
+      {/* After the squad, so the page has one loading state. */}
+      {source.invites && data ? <InviteRunner desk={source.invites} /> : null}
     </section>
   )
 }
@@ -142,7 +137,7 @@ function RunnerCard({ trainee, overview }: Card) {
   const { thisWeek, weeks, attention } = overview
   return (
     <Link
-      to={`/coach/plan/${trainee.id}`}
+      to={`/coach/runner/${trainee.id}`}
       className="flex h-full flex-col gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card transition-colors hover:border-accent"
     >
       <span className="flex items-center gap-3">
