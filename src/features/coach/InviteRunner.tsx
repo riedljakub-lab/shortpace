@@ -93,7 +93,7 @@ export function InviteRunner({ desk }: { desk: InviteDesk }) {
   return (
     <section
       aria-labelledby="invite-heading"
-      className="flex max-w-2xl flex-col gap-4 rounded-xl bg-surface p-5"
+      className="flex max-w-2xl flex-col gap-4 rounded-xl border border-hairline bg-surface shadow-card p-5"
     >
       <h2 id="invite-heading" className="text-xl font-bold tracking-tight">
         Invite a runner

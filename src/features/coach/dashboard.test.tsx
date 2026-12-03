@@ -77,10 +77,18 @@ describe('coach dashboard', () => {
     expect(anna).toHaveTextContent(text)
     expect(screen.getAllByText(/^Km per week/)[0]).toHaveClass('sr-only')
     const heights = (el?: HTMLElement) =>
-      [...(el?.querySelectorAll<HTMLElement>('.bg-accent') ?? [])].map((b) => b.style.height)
+      [...(el?.querySelectorAll<HTMLElement>('[data-bar]') ?? [])].map((b) => b.style.height)
     expect(heights(anna)[0]).toBe('100%')
     expect(parseFloat(heights(anna)[3] ?? '')).toBeCloseTo((7.25 / 10.4) * 100, 1)
     expect(heights(bob)).toEqual(['0px', '0px', '0px', '0px'])
+    // This week is the darker bar, so it reads as "now" in greyscale too.
+    const bars = [...(anna?.querySelectorAll('[data-bar]') ?? [])]
+    expect(bars.map((b) => b.classList.contains('bg-chart-hard'))).toEqual([
+      false,
+      false,
+      false,
+      true,
+    ])
   })
   it('says so when all is well or nobody is there', async () => {
     await page(async () => [runner('Anna')])

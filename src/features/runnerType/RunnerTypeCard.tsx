@@ -34,7 +34,7 @@ export function RunnerTypeCard({ runs, look }: { runs: readonly Run[]; look: Loo
   return (
     <section
       aria-labelledby="runner-type-heading"
-      className="flex flex-col gap-3 rounded-xl border border-line p-5"
+      className="flex flex-col gap-3 rounded-xl border border-hairline bg-surface p-5 shadow-card"
     >
       <h2 id="runner-type-heading" className="text-xl font-bold tracking-tight">
         Runner type reveal

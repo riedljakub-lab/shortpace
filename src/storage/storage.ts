@@ -14,6 +14,7 @@ export const PROFILE_KEY = `${STORAGE_PREFIX}profile`
 export const LAST_SEEN_LEVEL_KEY = `${STORAGE_PREFIX}lastSeenLevel`
 export const RUNS_KEY = `${STORAGE_PREFIX}runs`
 export const WALLET_KEY = `${STORAGE_PREFIX}wallet`
+export const BADGES_KEY = `${STORAGE_PREFIX}badges`
 /** Bump when the saved shape changes, and add a migration for the old version. */
 export const PROFILE_VERSION = 1
 export const RUNS_VERSION = 1
@@ -169,7 +170,32 @@ function browserStore(): KeyValueStore | null {
   }
 }
 
+/** Badges kept in this browser. Only known-looking ids come back. */
+export function createBadgeRepository(store: KeyValueStore | null) {
+  const list = (): string[] => {
+    try {
+      const saved: unknown = JSON.parse(store?.getItem(BADGES_KEY) ?? '[]')
+      return Array.isArray(saved)
+        ? saved.filter((id): id is string => typeof id === 'string' && /^[a-z0-9-]{1,40}$/.test(id))
+        : []
+    } catch {
+      return []
+    }
+  }
+  return {
+    list,
+    keep(ids: string[]) {
+      try {
+        store?.setItem(BADGES_KEY, JSON.stringify([...new Set([...list(), ...ids])]))
+      } catch {
+        // Not saved: still earned, and kept the next time it is checked.
+      }
+    },
+  }
+}
+
 export const preferences = createPreferencesRepository(browserStore())
 export const profiles = createProfileRepository(browserStore())
 export const runLog = createRunRepository(browserStore())
 export const walletStore = createWalletRepository(browserStore())
+export const badgeStore = createBadgeRepository(browserStore())

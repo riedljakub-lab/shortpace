@@ -49,7 +49,7 @@ describe('Shorts progression on Home', () => {
     const checklist = screen.getByRole('list', { name: 'What the next level needs' })
     expect(checklist).toHaveTextContent('XP earned: 0 (need 100)')
     // Nothing to celebrate on day one.
-    expect(screen.queryByText(/Level up!/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Level up:/)).not.toBeInTheDocument()
     expect(localStorage.getItem(LAST_SEEN_LEVEL_KEY)).toBe('1')
   })
 
@@ -58,7 +58,7 @@ describe('Shorts progression on Home', () => {
     localStorage.setItem(LAST_SEEN_LEVEL_KEY, '1')
     openHome(series('2026-10-04', 12, 339))
 
-    const heading = screen.getByRole('heading', { name: 'Level up! Basketball baggies' })
+    const heading = screen.getByRole('heading', { name: 'Level up: Basketball baggies' })
     expect(heading).toHaveFocus()
     expect(screen.getByText('30 cm')).toHaveClass('line-through')
     expect(screen.getByText('25 cm')).toBeInTheDocument()
@@ -66,8 +66,8 @@ describe('Shorts progression on Home', () => {
       screen.getByRole('heading', { name: 'Level 2 · Basketball baggies' }),
     ).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Nice!' }))
-    expect(screen.queryByText(/Level up!/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Nice' }))
+    expect(screen.queryByText(/Level up:/)).not.toBeInTheDocument()
     expect(localStorage.getItem(LAST_SEEN_LEVEL_KEY)).toBe('2')
   })
 
@@ -76,9 +76,9 @@ describe('Shorts progression on Home', () => {
     localStorage.setItem(LAST_SEEN_LEVEL_KEY, '1')
     openHome(series('2026-10-04', 12, 339), profile, '#/')
     expect(screen.getByRole('heading', { level: 1, name: 'Your plan' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Nice!' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Nice' }))
     fireEvent.click(screen.getByRole('link', { name: 'ShortPace home' }))
-    expect(screen.queryByText(/Level up!/)).not.toBeInTheDocument() // once is enough
+    expect(screen.queryByText(/Level up:/)).not.toBeInTheDocument() // once is enough
   })
 
   it('shows the cargo pocket message kindly when easy runs get slower', () => {
@@ -91,7 +91,7 @@ describe('Shorts progression on Home', () => {
     expect(screen.getByText(/about 20 s\/km slower/)).toBeInTheDocument()
     expect(screen.getByText(/the scissors come back/)).toBeInTheDocument()
     // Going down is never "celebrated", and coming back up will be.
-    expect(screen.queryByText(/Level up!/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Level up:/)).not.toBeInTheDocument()
     expect(localStorage.getItem(LAST_SEEN_LEVEL_KEY)).toBe('1')
   })
 })

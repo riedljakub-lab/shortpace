@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useAuth } from '../../auth/authContext'
 import { Button } from '../../ui/Button'
 import { TextField } from '../../ui/form'
+import { LogoTile, Slogan } from '../../ui/Logo'
 import { Notice } from '../../ui/Notice'
 
 export function LoginPage() {
@@ -30,8 +31,14 @@ export function LoginPage() {
   }
 
   return (
-    <section className="mx-auto flex max-w-md flex-col gap-6">
-      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+    <section className="mx-auto flex max-w-md flex-col gap-6 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-8">
+      {status === 'in' ? null : (
+        <div className="flex flex-col gap-3">
+          <LogoTile size="lg" />
+          <Slogan />
+        </div>
+      )}
+      <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
         {status === 'in' ? 'Your account' : 'Log in'}
       </h1>
       <div role="alert">{error ? <Notice tone="warning">{error}</Notice> : null}</div>

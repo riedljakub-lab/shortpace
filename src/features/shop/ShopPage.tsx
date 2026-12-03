@@ -141,7 +141,7 @@ export function ShopPage() {
   return (
     <div className="flex flex-col gap-10">
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Shop</h1>
+        <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Shop</h1>
         <p className="text-lg">
           You have <strong className="tabular-nums">{balance} coins</strong>.
         </p>
@@ -154,7 +154,10 @@ export function ShopPage() {
         {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
       </div>
 
-      <section aria-labelledby="shorts-heading" className="flex flex-col gap-4">
+      <section
+        aria-labelledby="shorts-heading"
+        className="flex flex-col gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-6"
+      >
         <div>
           <h2 id="shorts-heading" className="text-xl font-bold tracking-tight">
             Shorts
@@ -217,7 +220,10 @@ export function ShopPage() {
         </ul>
       </section>
 
-      <section aria-labelledby="switch-heading" className="flex max-w-xl flex-col gap-4">
+      <section
+        aria-labelledby="switch-heading"
+        className="flex max-w-xl flex-col gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-6"
+      >
         <div>
           <h2 id="switch-heading" className="text-xl font-bold tracking-tight">
             Switch distance

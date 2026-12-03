@@ -76,7 +76,7 @@ export function PeopleIcon(props: IconProps) {
   )
 }
 
-/** A stopwatch, drawn bold: it has to stand out in red on the green header. */
+/** A stopwatch, drawn bold. */
 export function StopwatchIcon(props: IconProps) {
   return (
     <Icon strokeWidth="2.25" {...props}>
@@ -91,6 +91,66 @@ export function RunnerIcon(props: IconProps) {
     <Icon strokeWidth="2.25" {...props}>
       <circle cx="15" cy="4.5" r="2" />
       <path d="m5 10 4-3 4 1-3 5 4 3v5M10 13l-2 4H4M13 8l2 3h4" />
+    </Icon>
+  )
+}
+
+// Added with the design system, same drawing rules.
+export function ChevronLeftIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m15 18-6-6 6-6" />
+    </Icon>
+  )
+}
+
+export function ChevronRightIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m9 18 6-6-6-6" />
+    </Icon>
+  )
+}
+
+export function PlusIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 5v14M5 12h14" />
+    </Icon>
+  )
+}
+
+export function CheckIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </Icon>
+  )
+}
+
+export function AlertIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 3.5 2.5 20h19Z" />
+      <path d="M12 10v4.5M12 17.5v.01" />
+    </Icon>
+  )
+}
+
+export function FlameIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 21a6.5 6.5 0 0 0 6.5-6.5c0-4-3-6-4-10-2.5 2-3.5 4-3.5 6.5-1-1-1.5-2-1.5-3.5-2 1.5-4 4.5-4 7A6.5 6.5 0 0 0 12 21Z" />
+    </Icon>
+  )
+}
+
+export function RouteIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="6" cy="18" r="2.5" />
+      <circle cx="18" cy="6" r="2.5" />
+      <path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5" />
     </Icon>
   )
 }

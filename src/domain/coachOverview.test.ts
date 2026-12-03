@@ -146,3 +146,21 @@ describe('the numbers on the card', () => {
     ])
   })
 })
+
+describe('squadWeek', () => {
+  it('adds up run days and km, and counts who needs the coach', async () => {
+    const { squadWeek } = await import('./coachOverview')
+    const o = (done: number, planned: number, km: number, needs = false) => ({
+      thisWeek: { done, planned, km },
+      weeks: [],
+      attention: needs ? [{ kind: 'tired' as const, runs: [] }] : [],
+    })
+    expect(squadWeek([o(2, 3, 12.25), o(0, 3, 0, true), o(1, 2, 5.1)])).toEqual({
+      done: 3,
+      planned: 8,
+      km: 17.4,
+      needYou: 1,
+    })
+    expect(squadWeek([])).toEqual({ done: 0, planned: 0, km: 0, needYou: 0 })
+  })
+})

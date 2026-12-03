@@ -4,6 +4,7 @@ import { Navigate, useNavigate } from 'react-router'
 import { useAuth } from '../../auth/authContext'
 import { EMPTY_WALLET } from '../../domain/wallet'
 import { useWallet } from '../../wallet/walletContext'
+import { LogoTile, Slogan } from '../../ui/Logo'
 import { Notice } from '../../ui/Notice'
 import { afterSave } from '../../data/dataSource'
 import { useRuns } from '../../runs/runsContext'
@@ -177,10 +178,16 @@ export function OnboardingPage() {
       onSubmit={(e) => void handleSubmit(e)}
       inert={busy}
       noValidate
-      className="mx-auto flex max-w-2xl flex-col gap-6"
+      className="mx-auto flex max-w-2xl flex-col gap-6 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-8"
     >
+      {stepIndex === 0 ? (
+        <div className="flex items-center gap-4">
+          <LogoTile size="lg" />
+          <Slogan />
+        </div>
+      ) : null}
       <div>
-        <p className="text-sm font-medium text-muted">
+        <p className="text-xs font-semibold tracking-[0.08em] text-muted uppercase">
           Step {stepIndex + 1} of {steps.length}
         </p>
         <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-full bg-line">
@@ -195,7 +202,7 @@ export function OnboardingPage() {
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className="text-2xl font-bold tracking-tight outline-none sm:text-3xl"
+          className="font-display text-3xl font-bold tracking-tight outline-none sm:text-4xl"
         >
           {title}
         </h1>
@@ -206,7 +213,7 @@ export function OnboardingPage() {
 
       <div role="alert">{problem ? <Notice tone="warning">{problem}</Notice> : null}</div>
 
-      <div className="flex items-center justify-between gap-3 border-t border-line pt-6">
+      <div className="flex items-center justify-between gap-3 border-t border-hairline pt-6">
         {stepIndex > 0 ? (
           <Button variant="secondary" onClick={handleBack}>
             Back

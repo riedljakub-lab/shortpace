@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SAMPLE_PROFILE, sampleRun } from '../test/fixtures'
 import {
+  createBadgeRepository,
   createPreferencesRepository,
   createProfileRepository,
   createRunRepository,
@@ -148,5 +149,27 @@ describe('run repository', () => {
       expect(repo.saveRuns([sampleRun()])).toBe(false)
       expect(repo.listRuns()).toEqual([])
     }
+  })
+})
+
+describe('badge repository', () => {
+  it('keeps ids once, and only id-like ones come back', () => {
+    const store = memoryStore()
+    const repo = createBadgeRepository(store)
+    expect(repo.list()).toEqual([])
+    repo.keep(['a', 'b'])
+    repo.keep(['b', 'c'])
+    expect(repo.list()).toEqual(['a', 'b', 'c'])
+    store.setItem('shortpace:badges', JSON.stringify(['ok', 7, '<script>', 'x'.repeat(41)]))
+    expect(repo.list()).toEqual(['ok'])
+    store.setItem('shortpace:badges', '{')
+    expect(repo.list()).toEqual([])
+    store.setItem('shortpace:badges', '{"a":1}')
+    expect(repo.list()).toEqual([])
+  })
+  it('a broken browser storage is not an error', () => {
+    const repo = createBadgeRepository(brokenStore)
+    expect(repo.list()).toEqual([])
+    expect(() => repo.keep(['a'])).not.toThrow()
   })
 })

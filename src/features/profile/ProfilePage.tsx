@@ -131,9 +131,12 @@ function ProfileForm({ profile }: { profile: Profile }) {
       inert={busy}
       className="mx-auto flex max-w-2xl flex-col gap-10"
     >
-      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Your profile</h1>
+      <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Your profile</h1>
 
-      <section aria-labelledby="running-heading" className="flex flex-col gap-8">
+      <section
+        aria-labelledby="running-heading"
+        className="flex flex-col gap-8 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-6"
+      >
         <h2 id="running-heading" className="text-xl font-bold tracking-tight">
           You and your running
         </h2>
@@ -237,7 +240,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
 
       <section
         aria-labelledby="look-heading"
-        className="flex flex-col gap-8 [&_input]:scroll-mt-60"
+        className="flex flex-col gap-8 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-6 [&_input]:scroll-mt-60"
       >
         <h2 id="look-heading" className="text-xl font-bold tracking-tight">
           Your runner

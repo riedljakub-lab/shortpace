@@ -60,6 +60,8 @@ function show(result: () => Promise<ProfileSaved>, profile: Profile = SAMPLE_PRO
     deleteRun: async () => true,
     replaceAll: async () => true,
     saveWallet: () => true,
+    badges: [],
+    keepBadges: () => undefined,
   }
   const view = render(
     <AuthContext value={a}>

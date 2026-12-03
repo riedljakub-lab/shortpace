@@ -45,7 +45,7 @@ export function canBuyShorts(wallet: Wallet, id: ShortsStyleId, balance: number)
   if (ownsShorts(wallet, id)) return { ok: false, message: 'You already own these.' }
   const price = shortsStyle(id).price
   if (balance < price) {
-    return { ok: false, message: `You need ${price - balance} more coins. Keep running!` }
+    return { ok: false, message: `You need ${price - balance} more coins. Keep running.` }
   }
   return { ok: true }
 }

@@ -41,7 +41,7 @@ export function RunList({
         return (
           <li
             key={run.id}
-            className="flex items-start justify-between gap-4 rounded-xl border border-line p-4"
+            className="flex items-start justify-between gap-4 rounded-lg border border-hairline bg-paper p-4"
           >
             <div className="flex min-w-0 flex-col gap-1">
               <p className="text-sm text-muted">

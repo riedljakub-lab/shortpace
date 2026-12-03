@@ -10,6 +10,9 @@ export interface WalletContextValue {
   events: EarningEvent[] | null
   /** Pays new rewards and reads the ledger again. */
   refresh: () => Promise<void>
+  /** Badges kept so far. */
+  keptBadges: ReadonlySet<string>
+  keepBadges: (ids: string[]) => void
 }
 
 export const WalletContext = createContext<WalletContextValue | null>(null)

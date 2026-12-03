@@ -4,10 +4,20 @@ import { shortsStyle } from '../../config/cosmetics'
 import type { CoachDesk, Trainee } from '../../data/coachDesk'
 import { useData } from '../../data/dataContext'
 import { useLoad } from '../../data/useLoad'
-import { runnerOverview, type Attention, type RunnerOverview } from '../../domain/coachOverview'
-import { formatShortDate } from '../../domain/dates'
+import {
+  runnerOverview,
+  squadWeek,
+  type Attention,
+  type RunnerOverview,
+} from '../../domain/coachOverview'
+import { addDays, formatDateRange, formatShortDate, mondayOf, todayIso } from '../../domain/dates'
 import { formatKm } from '../../domain/pace'
 import { Avatar } from '../../ui/Avatar'
+import { Badge } from '../../ui/Badge'
+import { EmptyState, Eyebrow, HeroBar, HeroCard, PageHead } from '../../ui/Card'
+import { ProgressRing } from '../../ui/charts'
+import { CheckIcon, PeopleIcon } from '../../ui/icons'
+import { Notice } from '../../ui/Notice'
 import { CoachError, CoachLoading } from './CoachLoad'
 
 /** Who needs you first, then everyone else. */
@@ -26,13 +36,27 @@ export function CoachDashboardPage() {
   const cards = data?.map((d) => ({ trainee: d.trainee, overview: runnerOverview(d) })) ?? []
   const needy = cards.filter((c) => c.overview.attention.length > 0)
   const fine = cards.filter((c) => c.overview.attention.length === 0)
+  const squad = squadWeek(cards.map((c) => c.overview))
+  const today = todayIso()
+  const monday = mondayOf(today)
   return (
     <section className="flex flex-col gap-6">
-      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Dashboard</h1>
+      <PageHead
+        eyebrow={`This week · ${formatDateRange(monday, addDays(monday, 6))}`}
+        title="Dashboard"
+        stats={
+          cards.length
+            ? [
+                { label: 'Runners', value: cards.length },
+                { label: 'Run days', value: `${squad.done}/${squad.planned}` },
+                { label: 'Need you', value: squad.needYou },
+              ]
+            : undefined
+        }
+      />
       {failed ? <CoachError onRetry={reload} /> : !data ? <CoachLoading /> : null}
       {data && !cards.length ? (
-        <div className="rounded-xl bg-surface p-6">
-          <p className="text-lg font-semibold">Invite your first runner</p>
+        <EmptyState title="Invite your first runner" icon={<PeopleIcon width={28} height={28} />}>
           <p>
             <Link
               to="/coach"
@@ -42,11 +66,47 @@ export function CoachDashboardPage() {
             </Link>{' '}
             and they will show up here.
           </p>
-        </div>
+        </EmptyState>
+      ) : null}
+      {cards.length ? (
+        <HeroCard
+          label="Your squad this week"
+          eyebrow="Squad · km this week"
+          value={formatKm(squad.km)}
+          unit="km"
+          meta={
+            <>
+              {squad.planned ? (
+                <HeroBar
+                  value={squad.done}
+                  goal={squad.planned}
+                  label={`${squad.done} of ${squad.planned} planned run days done`}
+                />
+              ) : null}
+              <span>
+                <strong className="font-semibold text-on-hero">
+                  {squad.done} of {squad.planned} run days
+                </strong>{' '}
+                so far
+              </span>
+            </>
+          }
+          panel={
+            <>
+              <Eyebrow onHero>Needs you</Eyebrow>
+              <p className="mt-0.5 font-display text-2xl font-bold tabular-nums">
+                {squad.needYou}{' '}
+                <span className="font-sans text-sm font-semibold text-on-hero-muted">
+                  of {cards.length} {cards.length === 1 ? 'runner' : 'runners'}
+                </span>
+              </p>
+            </>
+          }
+        />
       ) : null}
       {needy.length ? <Group title="Needs attention" cards={needy} /> : null}
       {cards.length && !needy.length ? (
-        <p className="rounded-xl bg-surface p-4">Nobody needs your attention right now.</p>
+        <Notice>Nobody needs your attention right now.</Notice>
       ) : null}
       {fine.length ? (
         <Group title={needy.length ? 'Everyone else' : 'Your runners'} cards={fine} />
@@ -65,7 +125,7 @@ type Card = { trainee: Trainee; overview: RunnerOverview }
 function Group({ title, cards }: { title: string; cards: Card[] }) {
   return (
     <div className="flex flex-col gap-3">
-      <h2 className="text-xl font-bold tracking-tight">
+      <h2 className="text-xl font-bold">
         {title} <span className="font-normal text-muted">({cards.length})</span>
       </h2>
       <ul aria-label={title} className="grid gap-3 lg:grid-cols-2">
@@ -84,7 +144,7 @@ function RunnerCard({ trainee, overview }: Card) {
   return (
     <Link
       to={`/coach/plan/${trainee.id}`}
-      className="flex h-full flex-col gap-3 rounded-xl border border-line p-4 hover:bg-surface"
+      className="flex h-full flex-col gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card transition-colors hover:border-accent"
     >
       <span className="flex items-center gap-3">
         <Avatar
@@ -93,34 +153,46 @@ function RunnerCard({ trainee, overview }: Card) {
           shortsColor={shortsStyle(trainee.shorts).color}
           shortsPattern={shortsStyle(trainee.shorts).pattern}
           decorative
-          className="h-20 w-auto shrink-0"
+          className="h-16 w-auto shrink-0 rounded-md bg-canvas p-1"
         />
-        <span className="min-w-0">
-          <span className="block truncate text-lg font-bold">{trainee.nickname}</span>{' '}
-          <span className="block truncate text-muted">{trainee.realName}</span>{' '}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-lg font-semibold">{trainee.nickname}</span>{' '}
+          <span className="block truncate text-sm text-muted">{trainee.realName}</span>{' '}
           <span className="block text-sm">
             This week: {thisWeek.done} of {thisWeek.planned} run days, {kmText(thisWeek.km)} km
           </span>
         </span>
+        <ProgressRing
+          value={thisWeek.planned ? thisWeek.done / thisWeek.planned : 0}
+          text={`${thisWeek.done}/${thisWeek.planned}`}
+          label={`${thisWeek.done} of ${thisWeek.planned} run days`}
+          tone={attention.length ? 'highlight' : 'accent'}
+        />
       </span>
       {attention.length ? (
         <span className="flex flex-col gap-2">
           {attention.map((a) => (
-            <span
-              key={a.kind}
-              className="rounded-lg border-l-4 border-highlight bg-warning-soft px-3 py-2 text-sm"
-            >
-              <strong>{TITLES[a.kind]}</strong> {reason(a)}
+            <span key={a.kind} className="flex flex-col items-start gap-1 text-sm">
+              <Badge tone="highlight" dot>
+                {TITLES[a.kind]}
+              </Badge>{' '}
+              <span>{reason(a)}</span>
             </span>
           ))}
         </span>
-      ) : null}
+      ) : (
+        <span>
+          <Badge tone="success" icon={<CheckIcon width={14} height={14} strokeWidth={2.5} />}>
+            On track
+          </Badge>
+        </span>
+      )}
       <WeekBars weeks={weeks} />
     </Link>
   )
 }
 
-const TITLES = { missed: 'Missed sessions.', jump: 'Big jump.', tired: 'Tired.' } as const
+const TITLES = { missed: 'Missed sessions', jump: 'Big jump', tired: 'Tired' } as const
 
 function reason(a: Attention): string {
   switch (a.kind) {
@@ -160,11 +232,12 @@ function WeekBars({ weeks }: { weeks: RunnerOverview['weeks'] }) {
             <span className="font-semibold whitespace-nowrap tabular-nums">{kmText(w.km)} km</span>
             <span className="flex h-12 w-6 items-end">
               <span
-                className="block w-full rounded-t bg-accent"
+                data-bar
+                className={`block w-full rounded-t-sm ${i === weeks.length - 1 ? 'bg-chart-hard' : 'bg-chart-long'}`}
                 style={{ height: top > 0 ? `${(w.km / top) * 100}%` : 0 }}
               />
             </span>
-            <span className="w-full border-t border-control pt-1 text-muted">
+            <span className="w-full border-t border-line pt-1 text-muted">
               {label(i, w.monday)}
             </span>
           </span>

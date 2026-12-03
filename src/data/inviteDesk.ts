@@ -46,7 +46,8 @@ export interface InviteDesk {
 }
 
 /** Goes up when the wording on the accept screen changes. Stored with every consent. */
-export const CONSENT_VERSION = 1
+/** 2: badges and streaks added to what a coach won't see (V10b). */
+export const CONSENT_VERSION = 2
 
 type Row = Record<string, unknown>
 const STATUSES: readonly InviteStatus[] = [

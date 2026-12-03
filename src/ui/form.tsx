@@ -25,7 +25,7 @@ export function FieldError({ id, children }: { id: string; children: ReactNode }
 }
 
 const INPUT =
-  'w-full rounded-lg border border-control bg-canvas px-3 py-2 text-base text-ink placeholder:text-muted aria-invalid:border-2 aria-invalid:border-danger'
+  'w-full min-h-11 rounded-md border border-control bg-paper px-3.5 py-2.5 text-base text-ink transition-colors placeholder:text-muted hover:border-ink focus-visible:border-ink aria-invalid:border-2 aria-invalid:border-danger'
 
 export function TextField({
   id,
@@ -44,7 +44,7 @@ export function TextField({
   const errorId = error ? `${id}-error` : undefined
   return (
     <div className="flex flex-col gap-1" data-invalid={error ? true : undefined}>
-      <label htmlFor={id} className="font-medium">
+      <label htmlFor={id} className="text-sm font-semibold">
         {label}
       </label>
       {hint ? (
@@ -75,7 +75,7 @@ export function SelectField({
   const errorId = error ? `${id}-error` : undefined
   return (
     <div className="flex flex-col gap-1" data-invalid={error ? true : undefined}>
-      <label htmlFor={id} className="font-medium">
+      <label htmlFor={id} className="text-sm font-semibold">
         {label}
       </label>
       <select
@@ -128,12 +128,12 @@ export function RadioCards<T extends string>({
       data-invalid={error ? true : undefined}
       aria-describedby={errorId}
     >
-      <legend className={hideLegend ? 'sr-only' : 'mb-2 font-medium'}>{legend}</legend>
+      <legend className={hideLegend ? 'sr-only' : 'mb-2 text-sm font-semibold'}>{legend}</legend>
       <div className={`grid gap-3 ${className}`}>
         {options.map((option) => (
           <label
             key={option.value}
-            className={`group relative flex cursor-pointer flex-col gap-1 rounded-xl border border-control bg-canvas hover:bg-surface has-checked:border-2 has-checked:border-accent has-checked:bg-accent-soft has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${
+            className={`group relative flex cursor-pointer flex-col gap-1 rounded-lg border border-control bg-paper transition-colors hover:border-ink has-checked:border-2 has-checked:border-accent has-checked:bg-accent-soft has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-highlight ${
               compact ? 'px-4 py-2.5' : 'p-4'
             }`}
           >
@@ -194,7 +194,7 @@ export function CheckboxChips<T extends string>({
       data-invalid={error ? true : undefined}
       aria-describedby={describedBy(hintId, errorId)}
     >
-      <legend className="mb-1 font-medium">{legend}</legend>
+      <legend className="mb-1 text-sm font-semibold">{legend}</legend>
       {hint ? (
         <p id={hintId} className="text-sm text-muted">
           {hint}
@@ -204,7 +204,7 @@ export function CheckboxChips<T extends string>({
         {options.map((option) => (
           <label
             key={option.value}
-            className="flex min-h-11 min-w-14 cursor-pointer items-center justify-center rounded-full border border-control px-3 font-medium hover:bg-surface has-checked:border-accent has-checked:bg-accent has-checked:text-on-accent has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
+            className="flex min-h-11 min-w-14 cursor-pointer items-center justify-center rounded-full border border-control bg-paper px-3 font-medium transition-colors hover:border-ink has-checked:border-accent has-checked:bg-accent has-checked:text-on-accent has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-highlight"
           >
             <input
               type="checkbox"
@@ -250,7 +250,7 @@ export function RadioChips<T extends string>({
       data-invalid={error ? true : undefined}
       aria-describedby={describedBy(hintId, errorId)}
     >
-      <legend className="mb-1 font-medium">{legend}</legend>
+      <legend className="mb-1 text-sm font-semibold">{legend}</legend>
       {hint ? (
         <p id={hintId} className="text-sm text-muted">
           {hint}
@@ -260,7 +260,7 @@ export function RadioChips<T extends string>({
         {options.map((option) => (
           <label
             key={option.value}
-            className="flex size-11 cursor-pointer items-center justify-center rounded-full border border-control font-semibold tabular-nums hover:bg-surface has-checked:border-accent has-checked:bg-accent has-checked:text-on-accent has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
+            className="flex size-11 cursor-pointer items-center justify-center rounded-full border border-control bg-paper font-semibold tabular-nums transition-colors hover:border-ink has-checked:border-accent has-checked:bg-accent has-checked:text-on-accent has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-highlight"
           >
             <input
               type="radio"
@@ -296,7 +296,7 @@ export function TextArea({
   const errorId = error ? `${id}-error` : undefined
   return (
     <div className="flex flex-col gap-1" data-invalid={error ? true : undefined}>
-      <label htmlFor={id} className="font-medium">
+      <label htmlFor={id} className="text-sm font-semibold">
         {label}
       </label>
       {hint ? (

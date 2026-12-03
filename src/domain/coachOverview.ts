@@ -96,3 +96,14 @@ export function runnerOverview(input: OverviewInput): RunnerOverview {
     attention,
   }
 }
+
+/** The whole squad this week: run days done and planned, and km, summed over every runner. */
+export function squadWeek(overviews: readonly RunnerOverview[]) {
+  const sum = (pick: (o: RunnerOverview) => number) => overviews.reduce((s, o) => s + pick(o), 0)
+  return {
+    done: sum((o) => o.thisWeek.done),
+    planned: sum((o) => o.thisWeek.planned),
+    km: Math.round(sum((o) => o.thisWeek.km) * 10) / 10,
+    needYou: overviews.filter((o) => o.attention.length > 0).length,
+  }
+}

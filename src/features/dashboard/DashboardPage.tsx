@@ -23,6 +23,7 @@ import { useProfile } from '../../profile/profileContext'
 import { useRuns } from '../../runs/runsContext'
 import { Avatar } from '../../ui/Avatar'
 import { Notice } from '../../ui/Notice'
+import { HeroCard, PageHead } from '../../ui/Card'
 import { useWallet } from '../../wallet/walletContext'
 import { ChartCard, Legend, LegendItem } from './ChartCard'
 import {
@@ -67,14 +68,49 @@ export default function DashboardPage() {
   const totalRequirements = progress.next?.requirements.length ?? 1
 
   return (
-    <div className="flex flex-col gap-8">
-      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Dashboard</h1>
+    <div className="flex flex-col gap-6">
+      <PageHead
+        eyebrow={`Goal pace ${formatPace(goal)} /km`}
+        title="Dashboard"
+        stats={[
+          { label: 'Level', value: progress.level },
+          { label: 'Runs', value: runs.length },
+          { label: 'This week', value: formatKm(weeks.at(-1)?.km ?? 0), unit: 'km' },
+        ]}
+      />
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <HeroCard
+        label={`Gap to goal pace (${formatPace(goal)} /km)`}
+        eyebrow="Gap to goal pace"
+        value={gap ? Math.max(0, gap.currentSec) : '–'}
+        unit={gap ? (gap.currentSec <= 0 ? 's/km · On goal pace' : 's/km slower') : undefined}
+        meta={
+          gap ? (
+            <span>
+              Average of your last 5 runs{typeNote ? ', adjusted for climbing' : ''}.{' '}
+              {gap.changeSec === null ? (
+                'The trend appears after 10 runs.'
+              ) : (
+                <strong className="font-semibold text-on-hero">
+                  {gap.changeSec < 0
+                    ? `${Math.abs(gap.changeSec)} s/km closer than the 5 runs before.`
+                    : gap.changeSec > 0
+                      ? `${gap.changeSec} s/km further than the 5 runs before.`
+                      : 'Same as the 5 runs before.'}
+                </strong>
+              )}
+            </span>
+          ) : (
+            <span>Log a run to see your gap to goal pace.</span>
+          )
+        }
+      />
+
+      <div className="grid gap-6 md:grid-cols-2">
         {/* Level */}
         <section
           aria-labelledby="level-title"
-          className="flex items-center gap-4 rounded-xl bg-surface p-4"
+          className="flex items-center gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card"
         >
           <Avatar
             look={profile.look}
@@ -127,7 +163,7 @@ export default function DashboardPage() {
         {/* Record Ghost */}
         <section
           aria-labelledby="ghost-title"
-          className="flex flex-col gap-1 rounded-xl bg-surface p-4"
+          className="flex flex-col gap-1 rounded-xl border border-hairline bg-surface p-5 shadow-card"
         >
           <h2 id="ghost-title" className="text-sm text-muted">
             Record Ghost
@@ -149,35 +185,6 @@ export default function DashboardPage() {
             <p className="text-sm text-muted">
               Log a run of 2 km or more to see how far behind the ghost you’d be.
             </p>
-          )}
-        </section>
-
-        {/* Gap to goal */}
-        <section
-          aria-labelledby="gap-title"
-          className="flex flex-col gap-1 rounded-xl bg-surface p-4"
-        >
-          <h2 id="gap-title" className="text-sm text-muted">
-            Gap to goal pace ({formatPace(goal)} /km)
-          </h2>
-          {gap ? (
-            <>
-              <p className="text-2xl font-bold">
-                {gap.currentSec <= 0 ? 'On goal pace' : `${gap.currentSec} s/km slower`}
-              </p>
-              <p className="text-sm text-muted">
-                Average of your last 5 runs{typeNote ? ', adjusted for climbing' : ''}.{' '}
-                {gap.changeSec === null
-                  ? 'The trend appears after 10 runs.'
-                  : gap.changeSec < 0
-                    ? `${Math.abs(gap.changeSec)} s/km closer than the 5 runs before.`
-                    : gap.changeSec > 0
-                      ? `${gap.changeSec} s/km further than the 5 runs before.`
-                      : 'Same as the 5 runs before.'}
-              </p>
-            </>
-          ) : (
-            <p className="text-sm text-muted">Log a run to see your gap to goal pace.</p>
           )}
         </section>
       </div>
@@ -264,7 +271,7 @@ export default function DashboardPage() {
               <KmGapChart data={byKm} colors={colors} />
             </ChartCard>
           ) : (
-            <section className="flex flex-col gap-2 rounded-xl border border-line p-4">
+            <section className="flex flex-col gap-2 rounded-lg border border-hairline bg-paper p-4">
               <h2 className="font-bold tracking-tight">Where you’re missing: by kilometre</h2>
               <p className="text-sm text-muted">
                 Add km splits under “More details” when you log a run, and this chart shows where in

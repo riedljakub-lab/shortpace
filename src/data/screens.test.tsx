@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { EMPTY_WALLET } from '../domain/wallet'
@@ -48,6 +48,8 @@ function show(page: Page, over: Partial<DataSource>) {
     deleteRun: async () => true,
     replaceAll: async () => true,
     saveWallet: vi.fn(() => true),
+    badges: [],
+    keepBadges: () => undefined,
     ...over,
   }
   render(
@@ -148,6 +150,56 @@ const bank = (over: Partial<Bank>): Bank => ({
   ...over,
 })
 
+describe('reward panel in an account', () => {
+  const today = todayIso()
+  const paidToday: EarningEvent[] = [{ date: today, kind: 'run', xp: 20, coins: 5, label: 'run' }]
+  const logFive = async () => {
+    type('Date', today)
+    type('Distance (km)', '5')
+    type(/^Time/, '30:00')
+    fireEvent.click(screen.getByRole('radio', { name: 'Effort 4 of 10' }))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save run' })))
+  }
+  const panel = () => screen.queryByRole('region', { name: 'What this earned' })
+
+  it('waits until the server has paid, then shows what it paid', async () => {
+    let pay: (v: { events: EarningEvent[]; wallet: typeof EMPTY_WALLET }) => void = () => undefined
+    const settle = vi.fn(
+      () => new Promise<{ events: EarningEvent[]; wallet: typeof EMPTY_WALLET }>((r) => (pay = r)),
+    )
+    show('log', {
+      profile: { ...SAMPLE_PROFILE, classChosenOn: addDays(today, -14) },
+      bank: bank({ settle }),
+    })
+    await logFive()
+    expect(panel()).not.toBeInTheDocument()
+    await act(async () => pay({ events: paidToday, wallet: EMPTY_WALLET }))
+    expect(panel()).toHaveTextContent('+20 XP · +5 coins')
+  })
+
+  it('keeps only badges that are not kept yet', async () => {
+    const keepBadges = vi.fn()
+    show('log', {
+      profile: { ...SAMPLE_PROFILE, classChosenOn: addDays(today, -14) },
+      badges: ['first-run'],
+      keepBadges,
+      bank: bank({ settle: async () => ({ events: paidToday, wallet: EMPTY_WALLET }) }),
+    })
+    await logFive()
+    expect(keepBadges.mock.calls).toEqual([[['run-5k']]])
+  })
+
+  it('shows no reward when paying fails', async () => {
+    show('log', {
+      profile: { ...SAMPLE_PROFILE, classChosenOn: addDays(today, -14) },
+      bank: bank({ settle: async () => null }),
+    })
+    await logFive()
+    expect(screen.getByRole('status')).toHaveTextContent('Saved: 5 km')
+    expect(panel()).not.toBeInTheDocument()
+  })
+})
+
 describe('rewards in an account', () => {
   it('shows what the ledger paid, not what the runs would calculate to', () => {
     show('shop', { events: paid(77), runs: [sampleRun(), sampleRun({ id: 'b' })] })
@@ -235,7 +287,8 @@ describe('stored plan', () => {
 
   it('this week comes from the database; later weeks are previews', () => {
     show('plan', { weeks: [week] })
-    expect(screen.getAllByText('Coach special')).toHaveLength(7)
+    const sessions = screen.getByRole('list', { name: /sessions$/ })
+    expect(within(sessions).getAllByText('Coach special')).toHaveLength(7)
     fireEvent.click(screen.getByRole('button', { name: 'Next week' }))
     expect(screen.queryByText('Coach special')).not.toBeInTheDocument()
     expect(screen.getByText(/preview/)).toBeInTheDocument()

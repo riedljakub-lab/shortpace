@@ -62,7 +62,7 @@ describe('Shop', () => {
   it('explains what’s missing when you can’t afford something', () => {
     openShop(profile, [])
     fireEvent.click(screen.getByRole('button', { name: 'Buy Checkered flag for 100 coins' }))
-    expect(status()).toHaveTextContent(/You need \d+ more coins\. Keep running!/)
+    expect(status()).toHaveTextContent(/You need \d+ more coins\. Keep running\./)
     expect(JSON.parse(localStorage.getItem(WALLET_KEY) ?? 'null')).toBeNull() // nothing bought
   })
 

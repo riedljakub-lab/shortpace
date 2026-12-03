@@ -14,8 +14,8 @@ import type { DataSource } from './dataSource'
 
 function Screen({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <main className="mx-auto mt-16 flex w-[calc(100%-1rem)] max-w-md flex-col gap-4 rounded-2xl bg-canvas p-6 text-ink">
-      <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+    <main className="mx-auto mt-16 flex w-[calc(100%-1rem)] max-w-md flex-col gap-4 rounded-xl border border-hairline bg-surface p-6 text-ink shadow-card">
+      <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
       {children}
     </main>
   )

@@ -13,7 +13,7 @@ export function MessagesPage({ asCoach = false }: { asCoach?: boolean }) {
 
   return (
     <section className="flex max-w-2xl flex-col gap-4">
-      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Messages</h1>
+      <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Messages</h1>
       {failed ? (
         <div className="flex flex-col gap-3">
           <p role="alert">We can’t reach the server. Your messages are safe.</p>
@@ -25,7 +25,7 @@ export function MessagesPage({ asCoach = false }: { asCoach?: boolean }) {
         <p role="status">Loading…</p>
       ) : null}
       {mine && !mine.length && !failed ? (
-        <div className="flex flex-col gap-2 rounded-xl bg-surface p-6">
+        <div className="flex flex-col gap-2 rounded-xl border border-hairline bg-surface shadow-card p-6">
           <p className="text-lg font-semibold">No messages yet</p>
           <p className="text-muted">
             {!desk && status === 'out' ? (
@@ -50,7 +50,7 @@ export function MessagesPage({ asCoach = false }: { asCoach?: boolean }) {
             <li key={c.id}>
               <Link
                 to={`${base}/${c.id}`}
-                className="flex items-center justify-between gap-3 rounded-xl border border-line p-4 hover:bg-surface"
+                className="flex items-center justify-between gap-3 rounded-lg border border-hairline bg-paper p-4 hover:bg-accent-soft"
               >
                 <span className="min-w-0">
                   <span className={`block truncate ${c.unread ? 'font-bold' : 'font-semibold'}`}>

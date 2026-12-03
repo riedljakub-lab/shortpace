@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SAMPLE_PROFILE, sampleRun } from '../test/fixtures'
-import { currentStreak, earningEvents, totals } from './economy'
+import { earningEvents, totals } from './economy'
+import { currentStreak } from './streak'
 
 // SAMPLE_PROFILE: experienced, runs Tue/Thu/Sat. Started Sat 21 Nov 2026.
 // Its plan (build phase): Tue quality, Thu easy, Sat long; every other day is rest.

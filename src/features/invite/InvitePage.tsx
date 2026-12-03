@@ -30,7 +30,9 @@ export function InvitePage() {
   const { source } = useData()
   return (
     <section className="flex max-w-2xl flex-col gap-6">
-      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Invitation from a coach</h1>
+      <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
+        Invitation from a coach
+      </h1>
       {status === 'unavailable' ? (
         <p>Coaching needs accounts, which this build doesn’t have.</p>
       ) : status !== 'in' || !account || !source.invites ? (
@@ -178,7 +180,7 @@ function Accept({ code, desk }: { code: string; desk: InviteDesk }) {
         <strong>{name}</strong> ({invite.coach?.realName}) wants to coach you.
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-xl bg-surface p-5">
+        <div className="rounded-xl border border-hairline bg-surface shadow-card p-5">
           <h2 className="font-bold">Your coach will see</h2>
           <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
             <li>Your real name, nickname and runner</li>
@@ -192,11 +194,11 @@ function Accept({ code, desk }: { code: string; desk: InviteDesk }) {
             <li>Write and send you voice messages</li>
           </ul>
         </div>
-        <div className="rounded-xl bg-surface p-5">
+        <div className="rounded-xl border border-hairline bg-surface shadow-card p-5">
           <h2 className="font-bold">Your coach won’t see</h2>
           <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
             <li>Your email and password</li>
-            <li>XP, coins and purchases</li>
+            <li>XP, coins, purchases, badges and streaks</li>
             <li>Messages with a former coach</li>
           </ul>
           <p className="mt-4">You can end it any time in Settings. Access stops at once.</p>

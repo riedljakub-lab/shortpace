@@ -1,5 +1,5 @@
 import { sortRunsNewestFirst } from '../storage/runSchema'
-import { preferences, profiles, runLog, walletStore } from '../storage/storage'
+import { badgeStore, preferences, profiles, runLog, walletStore } from '../storage/storage'
 import type { DataSource } from './dataSource'
 
 /** Logged out: everything lives in this browser, as in v1. */
@@ -35,5 +35,7 @@ export function browserSource(): DataSource {
       return (profile ? profiles.saveProfile(profile) : true) && savedRuns
     },
     saveWallet: (wallet) => walletStore.saveWallet(wallet),
+    badges: badgeStore.list(),
+    keepBadges: (ids) => badgeStore.keep(ids),
   }
 }

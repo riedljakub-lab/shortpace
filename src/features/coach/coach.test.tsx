@@ -121,6 +121,8 @@ function tree(
     deleteRun: async () => true,
     replaceAll: async () => true,
     saveWallet: () => true,
+    badges: [],
+    keepBadges: () => undefined,
   }
   return (
     <AuthContext value={auth}>
@@ -502,7 +504,8 @@ describe('the runner’s side', () => {
     expect(screen.queryByText(/Coach idea/)).not.toBeInTheDocument()
     loadWeeks.mockResolvedValue([edited])
     await act(async () => void document.dispatchEvent(new Event('visibilitychange')))
-    expect(screen.getByText(/Coach idea/)).toBeInTheDocument()
+    // Plan shows today's session twice (hero and list); Home once.
+    expect(screen.getAllByText(/Coach idea/).length).toBeGreaterThan(0)
   })
 })
 

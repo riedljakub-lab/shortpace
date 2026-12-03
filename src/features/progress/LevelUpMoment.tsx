@@ -55,11 +55,11 @@ export function LevelUpMoment({
         ref={headingRef}
         id="levelup-heading"
         tabIndex={-1}
-        className="text-2xl font-bold tracking-tight outline-none"
+        className="font-display text-3xl font-bold tracking-tight outline-none"
       >
-        Level up! {after.name}
+        Level up: {after.name}
       </h2>
-      <p className="flex items-baseline gap-3 text-3xl font-bold tabular-nums">
+      <p className="flex items-baseline gap-3 font-display text-4xl font-bold tabular-nums">
         <span className="text-muted line-through">{formatKm(before.inseamCm)} cm</span>
         <span aria-hidden="true">→</span>
         {/* Red highlight: big bold text, so Vermilion's 3:1 is enough here. */}
@@ -67,9 +67,9 @@ export function LevelUpMoment({
           {formatKm(after.inseamCm)} cm
         </span>
       </p>
-      <p>Snip! Your shorts just got shorter.</p>
+      <p>Snip. Your shorts just got shorter.</p>
       <Button variant="cta" onClick={onDone}>
-        Nice!
+        Nice
       </Button>
     </section>
   )

@@ -1,3 +1,5 @@
+import { useAchievements, type Achievements } from '../../progress/useAchievements'
+import { RewardPanel } from '../progress/RewardPanel'
 import { useRef, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router'
 import { REQUIRED_FIELDS } from '../../config/importRules'
@@ -66,6 +68,9 @@ export function ImportPage() {
         })
       : null
 
+  const now = useAchievements(source.weeks)
+  const [before, setBefore] = useState<Achievements | null>(null)
+
   function handleImport() {
     if (stage.kind !== 'map' || busy) return
     const key = JSON.stringify([mapping, unit])
@@ -81,6 +86,7 @@ export function ImportPage() {
           })
     attempt.current = { key, plan: final }
     setBusy(true)
+    setBefore(now)
     afterSave(addRuns(final.runs), (saved) => {
       setBusy(false)
       if (!saved && source.kind === 'account') {
@@ -96,7 +102,9 @@ export function ImportPage() {
   return (
     <div className="flex max-w-3xl flex-col gap-8">
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Import from Garmin</h1>
+        <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
+          Import from Garmin
+        </h1>
         <p className="text-muted">
           {source.kind === 'account'
             ? 'The file is read here in your browser. Only the runs you import are saved to your account.'
@@ -165,6 +173,11 @@ export function ImportPage() {
               the tab.
             </Notice>
           ) : null}
+          <div aria-live="polite">
+            {before && now && (source.kind === 'browser' || now.events !== before.events) ? (
+              <RewardPanel before={before} after={now} calm compact />
+            ) : null}
+          </div>
           {stage.skipped.length ? (
             <div className="flex flex-col gap-2">
               <p>Skipped {plural(stage.skipped.length, 'row')}:</p>

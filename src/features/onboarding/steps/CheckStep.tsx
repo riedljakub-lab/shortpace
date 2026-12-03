@@ -34,7 +34,7 @@ export function CheckStep({ draft, update }: StepProps) {
     <div className="flex flex-col gap-6">
       {check.status === 'no-baseline' ? (
         <>
-          <dl className="rounded-xl bg-surface p-5">
+          <dl className="rounded-xl border border-hairline bg-surface shadow-card p-5">
             <Estimate label={`Your goal for the ${cls.label}`} estimate={check.goal} />
           </dl>
           <Notice>
@@ -45,7 +45,7 @@ export function CheckStep({ draft, update }: StepProps) {
         </>
       ) : (
         <>
-          <dl className="grid grid-cols-2 gap-4 rounded-xl bg-surface p-5">
+          <dl className="grid grid-cols-2 gap-4 rounded-xl border border-hairline bg-surface shadow-card p-5">
             <Estimate label={`Predicted ${cls.label} today`} estimate={check.predicted} />
             <Estimate label="Your goal" estimate={check.goal} />
           </dl>
@@ -71,7 +71,7 @@ export function CheckStep({ draft, update }: StepProps) {
             </Notice>
           ) : null}
           {suggestion ? (
-            <div className="flex flex-col gap-2 rounded-xl border border-line p-4">
+            <div className="flex flex-col gap-2 rounded-lg border border-hairline bg-paper p-4">
               <p>
                 A goal your fitness supports today:{' '}
                 <strong className="tabular-nums">{formatPace(suggestion)} /km</strong>. Keeping

@@ -127,9 +127,12 @@ export function SettingsPage() {
 
   return (
     <div className="flex max-w-2xl flex-col gap-10">
-      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Settings</h1>
+      <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Settings</h1>
 
-      <section aria-labelledby="data-heading" className="flex flex-col gap-4">
+      <section
+        aria-labelledby="data-heading"
+        className="flex flex-col gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-6"
+      >
         <h2 id="data-heading" className="text-xl font-bold tracking-tight">
           Your data
         </h2>
@@ -207,7 +210,10 @@ export function SettingsPage() {
       </section>
 
       {source.invites ? (
-        <section aria-labelledby="coach-heading" className="flex flex-col gap-4">
+        <section
+          aria-labelledby="coach-heading"
+          className="flex flex-col gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-6"
+        >
           <h2 id="coach-heading" className="text-xl font-bold tracking-tight">
             Your coach
           </h2>
@@ -215,7 +221,10 @@ export function SettingsPage() {
         </section>
       ) : null}
 
-      <section aria-labelledby="danger-heading" className="flex flex-col gap-4">
+      <section
+        aria-labelledby="danger-heading"
+        className="flex flex-col gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-6"
+      >
         <h2 id="danger-heading" className="text-xl font-bold tracking-tight">
           Start over
         </h2>

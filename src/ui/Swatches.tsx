@@ -14,7 +14,7 @@ export function Swatches<T extends string>({
 }) {
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-1 font-medium">
+      <legend className="mb-1 text-sm font-semibold">
         {legend}{' '}
         <span className="font-normal text-muted" aria-hidden="true">
           {options.find((o) => o.id === value)?.name}
@@ -25,7 +25,7 @@ export function Swatches<T extends string>({
           <label
             key={o.id}
             title={o.name}
-            className="group relative size-11 cursor-pointer rounded-full border border-control p-1 has-checked:border-3 has-checked:border-accent has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
+            className="group relative size-11 cursor-pointer rounded-full border border-control p-1 has-checked:border-3 has-checked:border-accent has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-highlight"
           >
             <input
               type="radio"

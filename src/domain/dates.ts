@@ -53,6 +53,19 @@ export function formatShortDate(iso: string): string {
   }).format(new Date(y, m - 1, d))
 }
 
+/** "30 Nov–6 Dec", or "1–7 Dec" when both days are in the same month. */
+export function formatDateRange(first: string, last: string): string {
+  const fmt = (iso: string) => {
+    const [y, m, d] = iso.split('-').map(Number) as [number, number, number]
+    return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(
+      new Date(y, m - 1, d),
+    )
+  }
+  const [a, b] = [fmt(first), fmt(last)]
+  const [aDay, aMonth] = a.split(' ')
+  return aMonth === b.split(' ')[1] ? `${aDay}–${b}` : `${a}–${b}`
+}
+
 function toUtc(iso: string): Date {
   const [y, m, d] = iso.split('-').map(Number) as [number, number, number]
   return new Date(Date.UTC(y, m - 1, d))

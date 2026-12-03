@@ -44,7 +44,9 @@ export function ChatPage({ asCoach = false }: { asCoach?: boolean }) {
   if (chats === null) return <p role="status">Loading…</p>
   return (
     <section className="flex flex-col gap-3">
-      <h1 className="text-2xl font-bold tracking-tight">This chat isn’t available</h1>
+      <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
+        This chat isn’t available
+      </h1>
       <p>It doesn’t exist, or the coaching has ended.</p>
       <p>{back}</p>
     </section>
@@ -199,7 +201,7 @@ function Thread({ chat, desk, back }: { chat: Chat; desk: ChatDesk; back: React.
   return (
     <section className="flex max-w-2xl flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h1 className="min-w-0 text-2xl font-bold tracking-tight break-all sm:text-3xl">
+        <h1 className="min-w-0 font-display text-3xl font-bold tracking-tight break-all sm:text-4xl">
           {chatName(chat)}
         </h1>
         {back}
@@ -225,7 +227,7 @@ function Thread({ chat, desk, back }: { chat: Chat; desk: ChatDesk; back: React.
             const el = e.currentTarget
             follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
           }}
-          className="flex max-h-[55svh] min-h-40 flex-col gap-2 overflow-y-auto rounded-xl border border-line p-3"
+          className="flex max-h-[55svh] min-h-40 flex-col gap-2 overflow-y-auto rounded-lg border border-hairline bg-paper p-3"
         >
           {hasMore ? (
             <div className="text-center">

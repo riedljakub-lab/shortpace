@@ -68,7 +68,7 @@ export function BirthYearField({
           role="group"
           aria-label="Birth year"
           onKeyDown={onKeyDown}
-          className="grid max-h-72 max-w-md grid-cols-5 gap-2 overflow-y-auto rounded-xl border border-line bg-surface p-3"
+          className="grid max-h-72 max-w-md grid-cols-5 gap-2 overflow-y-auto rounded-lg border border-hairline bg-paper bg-surface p-3"
         >
           {years.map((year) => (
             <button

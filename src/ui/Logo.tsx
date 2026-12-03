@@ -1,46 +1,70 @@
 import type { SVGProps } from 'react'
 
 /*
- * Logo mark: line-drawn shorts, a dashed cut line at the hem, loose threads falling off.
- * Uses currentColor, so it takes the text color of wherever it sits.
- * public/favicon.svg is the same drawing with fixed colors. Keep them in sync.
+ * The ShortPace mark "Unravel": solid shorts whose hem comes apart into three threads,
+ * each shorter and thinner than the one above. The faster you get, the shorter the shorts.
+ * Uses currentColor: vermilion on a hero tile or on canvas, bottle green where vermilion
+ * is already used nearby. public/favicon.svg is the same drawing on a hero tile.
  */
 export function LogoMark({ title, ...props }: SVGProps<SVGSVGElement> & { title?: string }) {
   return (
     <svg
-      viewBox="0 0 48 48"
-      fill="none"
+      viewBox="10 10 28 28"
+      fill="currentColor"
       stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
       role={title ? 'img' : undefined}
       aria-hidden={title ? undefined : true}
       focusable="false"
       {...props}
     >
       {title ? <title>{title}</title> : null}
-      {/* waistband */}
-      <path d="M10 6h28v5H10z" />
-      {/* legs */}
-      <path d="M10 11 7 33M38 11l3 22M24 21l-3 12M24 21l3 12" />
-      {/* dashed cut line (the hem) */}
-      <path d="M7 33h14M27 33h14" strokeDasharray="2.5 3" />
-      {/* loose threads */}
       <path
-        d="M11 35.5c0 2.5-1.6 3.5-.8 6.5M17 35.5c.3 2 1.6 2.4 1.2 4.8M31 35.5c-.4 2.3-1.8 3-1.3 5.5M37 35.5c.2 2.2 1.3 3.2.6 5.8"
-        strokeWidth="1.6"
+        strokeWidth="2"
+        strokeLinejoin="round"
+        d="M13.5 12H34.5L34.63 13.3H13.37ZM12.99 17.1H35.01L36 27H25.6L24 19.5L22.4 27H12Z"
       />
+      <g fill="none" strokeLinecap="round">
+        <path strokeWidth="2.2" d="M12.78 30.4h8.84M26.38 30.4h8.84" />
+        <path strokeWidth="1.6" d="M14.21 33.4h5.98M27.81 33.4h5.98" />
+        <path strokeWidth="1" d="M15.64 36.4h3.12M29.24 36.4h3.12" />
+      </g>
     </svg>
   )
 }
 
-/** Red mark + Bone "ShortPace" wordmark, for the green header. */
-export function Logo() {
+/** The mark in a green tile, as in the app bar and the app icon. */
+export function LogoTile({ size = 'md' }: { size?: 'md' | 'lg' }) {
   return (
-    <span className="flex items-center gap-2 text-lg font-bold tracking-tight text-on-page">
-      <LogoMark className="h-8 w-8 text-highlight" />
-      ShortPace
+    <span
+      className={`flex shrink-0 items-center justify-center rounded-md bg-hero text-highlight ${
+        size === 'lg' ? 'size-16' : 'size-10'
+      }`}
+    >
+      <LogoMark className={size === 'lg' ? 'size-10' : 'size-6.5'} />
     </span>
+  )
+}
+
+/** Tile + "ShortPace" in the display face. `sub` is a small line under the name. */
+export function Logo({ sub }: { sub?: string }) {
+  return (
+    <span className="flex items-center gap-2.5 text-ink">
+      <LogoTile />
+      <span className="min-w-0">
+        <span className="block font-display text-xl leading-6 font-extrabold tracking-tight">
+          ShortPace
+        </span>
+        {sub ? <span className="block truncate text-xs text-muted">{sub}</span> : null}
+      </span>
+    </span>
+  )
+}
+
+/** Only under the logo lockup: on the cover, sign-in and onboarding. Never on working screens. */
+export function Slogan() {
+  return (
+    <p className="font-display text-lg font-semibold text-muted">
+      The shorter the shorts, the faster the pace.
+    </p>
   )
 }

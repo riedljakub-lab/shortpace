@@ -67,7 +67,7 @@ export function VoiceComposer({
       role="group"
       aria-label="Voice message"
       tabIndex={-1}
-      className="flex flex-col gap-3 rounded-xl border border-line p-4 outline-none"
+      className="flex flex-col gap-3 rounded-lg border border-hairline bg-paper p-4 outline-none"
     >
       {state.kind === 'asking' ? (
         <>

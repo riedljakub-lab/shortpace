@@ -49,11 +49,18 @@ export async function loadAccount(db: SupabaseClient, userId: string): Promise<D
     if (runs.some((r) => r === null)) throw new Error('A saved run could not be read')
     return sortRunsNewestFirst(runs.filter((r): r is Run => r !== null))
   }
-  const [account, avatar, profileRow, runs] = await Promise.all([
+  const [account, avatar, profileRow, runs, badges] = await Promise.all([
     one('account', 'id'),
     one('avatar', 'account_id'),
     one('runner_profile', 'account_id'),
     loadRuns(),
+    db
+      .from('badge')
+      .select('id')
+      .then(({ data, error }) => {
+        if (error) throw new Error(error.message)
+        return (data as Row[]).map((b) => String(b.id))
+      }),
   ])
   const today = todayIso()
   const profile = profileRow ? rowsToProfile(profileRow, avatar, runs, today) : null
@@ -162,5 +169,9 @@ export async function loadAccount(db: SupabaseClient, userId: string): Promise<D
       return !error
     },
     saveWallet: () => false, // the server's ledger decides, see `bank`
+    badges,
+    keepBadges: (ids) => {
+      void db.rpc('keep_badges', { p_ids: ids, p_today: todayIso() }).then()
+    },
   }
 }

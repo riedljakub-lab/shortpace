@@ -20,12 +20,18 @@ import { shortsStyle } from '../config/cosmetics'
 import { coinBalance } from '../domain/wallet'
 import { useWallet } from '../wallet/walletContext'
 import { Avatar } from '../ui/Avatar'
+import { useAchievements } from '../progress/useAchievements'
+import { BadgesCard } from '../features/progress/BadgesCard'
+import { StreakCard } from '../features/progress/StreakCard'
+import { Card, PageHead } from '../ui/Card'
+import { PlanIcon } from '../ui/icons'
 
 export function HomePage() {
   const { profile } = useProfile()
   const { runs } = useRuns()
   const { wallet, events } = useWallet()
   const weeks = usePlanWeeks()
+  const achievements = useAchievements(weeks)
 
   // New here? The avatar screen is the first thing you see.
   if (!profile) return <Navigate to="/onboarding" replace />
@@ -45,31 +51,19 @@ export function HomePage() {
     .join(', ')
 
   return (
-    <section className="flex flex-col gap-8">
+    <section className="flex flex-col gap-6">
       <LevelUpGate level={progress.level} />
 
-      <RestDayAlert />
-
-      <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
-        <Avatar
-          look={profile.look}
-          inseamCm={progress.rung.inseamCm}
-          cargoPocket={progress.level === 1 || progress.regress !== null}
-          split={progress.level >= SPLIT_FROM_LEVEL}
-          shortsColor={shorts.color}
-          shortsPattern={shorts.pattern}
-          className="h-56 w-auto shrink-0"
-        />
-        <div className="flex flex-col gap-2 text-center sm:text-left">
-          <p className="text-sm font-medium text-muted">{runnerClassName(profile.look)}</p>
-          <h1 className="text-3xl font-bold tracking-tight">Training for the {cls.label}</h1>
-          <p className="text-lg text-muted">
+      <PageHead
+        eyebrow={runnerClassName(profile.look)}
+        title={`Training for the ${cls.label}`}
+        intro={
+          <p>
             Goal pace{' '}
             <span className="font-semibold text-ink">
               {formatPace(profile.goalPaceSecPerKm)} /km
-            </span>
-          </p>
-          <p>
+            </span>{' '}
+            ·{' '}
             <Link
               to="/profile"
               className="font-semibold text-accent underline-offset-4 hover:underline"
@@ -77,35 +71,60 @@ export function HomePage() {
               Edit profile
             </Link>
           </p>
-        </div>
-      </div>
+        }
+      />
+
+      <RestDayAlert />
+
+      <ProgressCard
+        progress={progress}
+        coinBalance={coinBalance(progress.coins, wallet)}
+        art={
+          <Avatar
+            look={profile.look}
+            inseamCm={progress.rung.inseamCm}
+            cargoPocket={progress.level === 1 || progress.regress !== null}
+            split={progress.level >= SPLIT_FROM_LEVEL}
+            shortsColor={shorts.color}
+            shortsPattern={shorts.pattern}
+            className="h-52 w-auto rounded-lg bg-canvas p-2"
+          />
+        }
+      />
 
       {todaysSession ? (
-        <section
-          aria-labelledby="today-heading"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-accent p-5"
+        <Card
+          title="Today"
+          icon={<PlanIcon />}
+          action={
+            <Link
+              to="/"
+              className="inline-flex min-h-11 items-center font-semibold text-accent underline-offset-4 hover:underline"
+            >
+              See your week
+            </Link>
+          }
         >
           <div>
-            <h2 id="today-heading" className="text-sm font-medium text-muted">
-              Today
-            </h2>
-            <p className="text-xl font-bold">
+            <p className="text-lg font-semibold">
               {todaysSession.title}
               {sessionTarget(todaysSession) ? ` · ${sessionTarget(todaysSession)}` : ''}
             </p>
             <p className="text-sm text-muted">{todaysSession.detail}</p>
           </div>
-          <Link to="/" className="font-semibold text-accent underline-offset-4 hover:underline">
-            See your week
-          </Link>
-        </section>
+        </Card>
       ) : null}
 
-      <ProgressCard progress={progress} coinBalance={coinBalance(progress.coins, wallet)} />
+      {achievements ? (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          <StreakCard week={achievements.week} />
+          <BadgesCard badges={achievements.badges} />
+        </div>
+      ) : null}
 
       <RunnerTypeCard runs={runs} look={profile.look} />
 
-      <dl className="grid gap-4 rounded-xl bg-surface p-5 sm:grid-cols-3">
+      <dl className="grid gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:grid-cols-3">
         <div>
           <dt className="text-sm text-muted">Run days</dt>
           <dd className="font-semibold">{days}</dd>

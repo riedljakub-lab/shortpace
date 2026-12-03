@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { Link } from 'react-router'
 import { RUN_TYPES } from '../../config/runTypes'
 import { formatShortDate, isIsoDate, todayIso } from '../../domain/dates'
-import { checkSpike, spikeMessage, type GuardMessage } from '../../domain/guard'
+import { checkSpike, restDayAdvice, spikeMessage, type GuardMessage } from '../../domain/guard'
 import { intensityLabel, personalMaxHr } from '../../domain/intensity'
 import { longestRecentKm } from '../../domain/history'
 import { formatDuration, formatKm, formatPace, paceFromTime, parseKm } from '../../domain/pace'
@@ -15,6 +15,7 @@ import { useRuns } from '../../runs/runsContext'
 import { Button } from '../../ui/Button'
 import { RadioCards, RadioChips, TextArea, TextField } from '../../ui/form'
 import { Notice } from '../../ui/Notice'
+import { PageHead } from '../../ui/Card'
 import {
   draftToRun,
   emptyRunDraft,
@@ -27,6 +28,9 @@ import {
 } from './runDraft'
 import { GuardNotice, RestDayAlert } from '../guard/GuardNotice'
 import { RunList } from './RunList'
+import { usePlanWeeks } from '../../plan/usePlanWeeks'
+import { useAchievements, type Achievements } from '../../progress/useAchievements'
+import { RewardPanel } from '../progress/RewardPanel'
 
 const EFFORT_OPTIONS = Array.from({ length: 10 }, (_, i) => {
   const n = String(i + 1)
@@ -58,6 +62,12 @@ export function LogPage() {
     guard: GuardMessage | null
   } | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
+  const weeks = usePlanWeeks()
+  const now = useAchievements(weeks)
+  const [reward, setReward] = useState<{ before: Achievements; calm: boolean } | null>(null)
+  // An account pays on the server: wait until the new rewards have arrived.
+  const paidNow =
+    reward && now && (source.kind === 'browser' || now.events !== reward.before.events)
   const pace = livePace(draft)
   const maxHr = profile ? personalMaxHr(profile.age, runs) : null
   const intensity = profile ? liveIntensity(draft, profile.age, runs, today) : null
@@ -86,6 +96,7 @@ export function LogPage() {
     setDraft((d) => ({ ...d, ...patch }))
     setErrors((e) => Object.fromEntries(Object.entries(e).filter(([key]) => !(key in patch))))
     setStatus(null)
+    setReward(null)
   }
 
   function handleSubmit(event: FormEvent) {
@@ -114,7 +125,10 @@ export function LogPage() {
     const summary = `${formatKm(run.distanceKm)} km in ${formatDuration(run.durationSec)} (${formatPace(
       paceFromTime(run.durationSec, run.distanceKm),
     )} /km)`
+    const before = now
+    const calm = guard?.tone === 'warning' || restDayAdvice([...runs, run], today) !== null
     setBusy(true)
+    setReward(null)
     afterSave(addRuns([run]), (saved) => {
       setBusy(false)
       if (!saved && source.kind === 'account') {
@@ -127,6 +141,7 @@ export function LogPage() {
         return
       }
       pendingId.current = null
+      if (before) setReward({ before, calm })
       setStatus(
         saved
           ? { tone: 'info', text: `Saved: ${summary}.`, guard }
@@ -159,26 +174,28 @@ export function LogPage() {
   }
 
   return (
-    <div className="flex flex-col gap-12">
+    <div className="flex flex-col gap-6">
       <section aria-labelledby="log-heading" className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h1 id="log-heading" className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Log a run
-          </h1>
-          <Link
-            to="/import"
-            className="text-sm font-semibold text-accent underline-offset-4 hover:underline"
-          >
-            Import from Garmin (CSV)
-          </Link>
-        </div>
+        <PageHead
+          id="log-heading"
+          eyebrow={formatShortDate(today)}
+          title="Log a run"
+          aside={
+            <Link
+              to="/import"
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-accent underline-offset-4 hover:underline"
+            >
+              Import from Garmin (CSV)
+            </Link>
+          }
+        />
 
         <form
           ref={formRef}
           onSubmit={handleSubmit}
           noValidate
           inert={busy}
-          className="flex flex-col gap-8"
+          className="flex flex-col gap-8 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-6"
         >
           <div className="grid gap-4 sm:grid-cols-3">
             <TextField
@@ -257,7 +274,7 @@ export function LogPage() {
           <details
             open={showMore}
             onToggle={(e) => setShowMore(e.currentTarget.open)}
-            className="rounded-xl border border-line p-4"
+            className="rounded-lg border border-hairline bg-paper p-4"
           >
             <summary className="cursor-pointer font-medium">More details (optional)</summary>
             <div className="mt-4 flex flex-col gap-6">
@@ -334,12 +351,20 @@ export function LogPage() {
               ) : null}
             </div>
             <RestDayAlert />
+            <div aria-live="polite">
+              {reward && now && paidNow ? (
+                <RewardPanel before={reward.before} after={now} calm={reward.calm} />
+              ) : null}
+            </div>
           </div>
         </form>
       </section>
 
-      <section aria-labelledby="runs-heading" className="flex flex-col gap-4">
-        <h2 id="runs-heading" className="text-xl font-bold tracking-tight">
+      <section
+        aria-labelledby="runs-heading"
+        className="flex flex-col gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-6"
+      >
+        <h2 id="runs-heading" className="text-xl font-bold">
           Your runs {runs.length ? <span className="text-muted">({runs.length})</span> : null}
         </h2>
         <RunList runs={runs} maxHr={maxHr} spikeRunIds={spikeRunIds} onDelete={handleDelete} />

@@ -64,4 +64,8 @@ export interface DataSource {
   /** All or nothing in an account. A null profile keeps the account's profile. */
   replaceAll(profile: Profile | null, runs: Run[]): Saved
   saveWallet(wallet: Wallet): boolean
+  /** Badges kept from before. */
+  badges: string[]
+  /** Best effort: a badge that wasn't kept is simply kept next time. */
+  keepBadges(ids: string[]): void
 }

@@ -52,10 +52,28 @@ const PAIRS: [string, string, number][] = [
   ['highlight', 'canvas', 3],
   ['highlight', 'surface', 3],
   ['highlight', 'accent-soft', 3], // big red inseam number at level-up (large text)
-  ['highlight', 'page', 3], // red logo on the green header
-  // Green page: header, bottom nav.
-  ['on-page', 'page', 4.5],
-  ['on-page-muted', 'page', 4.5],
+  ['highlight', 'hero', 3], // red logo tile, today dot and line on the hero card
+  ['highlight', 'paper', 3],
+  // Raised parts: stat strip, nav track, chips, inputs.
+  ['ink', 'paper', 4.5],
+  ['muted', 'paper', 4.5],
+  ['muted', 'accent-soft', 4.5],
+  ['control', 'paper', 3],
+  // The hero card and the phone tab bar.
+  ['on-hero', 'hero', 4.5],
+  ['on-hero-muted', 'hero', 4.5],
+  ['on-hero', 'hero-raised', 4.5],
+  ['on-hero-muted', 'hero-raised', 4.5],
+  // Status text on its soft fill.
+  ['danger', 'highlight-soft', 4.5],
+  ['danger', 'danger-soft', 4.5],
+  ['success', 'success-soft', 4.5],
+  ['success', 'surface', 4.5],
+  ['warning', 'surface', 4.5],
+  // Charts: the darkest series must stand out from the card, the lightest from the grid.
+  ['chart-hard', 'surface', 3],
+  ['chart-long', 'surface', 3],
+  ['heat-4', 'heat-0', 3],
   // The red main button: Bone text on it, and the button itself visible on Bone.
   ['on-cta', 'cta', 4.5],
   ['on-cta', 'cta-hover', 4.5],

@@ -1,5 +1,5 @@
 /*
- * Chart colors, drawn on the Bone canvas (#efe7da).
+ * Chart colors, drawn on a card (surface #f7f2ea).
  * Data: Bottle Green. Alert: Vermilion. Very different lightness, so a big-jump bar stands
  * out for colour-blind users and in greyscale too. Both pass 3:1 against Bone, as chart
  * marks must. Grid/axis/text colors reuse the app's design tokens.
@@ -20,5 +20,5 @@ export const CHART_COLORS: ChartColors = {
   grid: '#d8ccb9',
   axis: '#4a5f56',
   reference: '#4a5f56',
-  surface: '#efe7da',
+  surface: '#f7f2ea',
 }

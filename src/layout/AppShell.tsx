@@ -13,14 +13,14 @@ function skipToContent(event: MouseEvent<HTMLAnchorElement>) {
   document.getElementById('main')?.focus()
 }
 
-/** Red number on Messages. Decoration: the link itself is named "Messages, 3 unread". */
+/** Unread count on Messages. Decoration: the link itself is named "Messages, 3 unread". */
 function UnreadBadge({ count, corner = false }: { count: number; corner?: boolean }) {
   if (!count) return null
   return (
     <span
       aria-hidden="true"
-      className={`rounded-full bg-cta px-1.5 text-xs font-bold text-on-cta ${
-        corner ? 'absolute -top-2 left-3' : 'ml-1.5'
+      className={`min-w-5 rounded-full bg-cta px-1.5 text-center text-xs leading-5 font-bold text-on-cta tabular-nums ${
+        corner ? 'absolute -top-2 left-3 ring-2 ring-hero' : ''
       }`}
     >
       {badge(count)}
@@ -28,9 +28,13 @@ function UnreadBadge({ count, corner = false }: { count: number; corner?: boolea
   )
 }
 
+/** Round raised button in the app bar (coach switch, settings). */
+const ROUND =
+  'relative flex size-10 shrink-0 items-center justify-center rounded-full border border-hairline bg-paper text-ink shadow-card transition-colors hover:bg-accent-soft'
+
 /**
- * Layout for every page: green header, the content on a Bone sheet (<Outlet />), and the
- * green mobile bottom nav. `showNav={false}` is for focused flows like onboarding.
+ * Layout for every page: the app bar on the bone page, the content (<Outlet />), and on phones
+ * a green tab bar at the bottom. `showNav={false}` is for focused flows like onboarding.
  */
 export function AppShell({ showNav = true }: { showNav?: boolean }) {
   const { status, account } = useAuth()
@@ -44,6 +48,8 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
   const switchLabel = `${coachMode ? 'Switch to runner' : 'Switch to coach'}${
     otherSide ? `, ${badge(otherSide)} unread` : ''
   }`
+  const messagesLabel = (label: string) =>
+    label === 'Messages' && unread ? `Messages, ${badge(unread)} unread` : undefined
   return (
     <div className="flex min-h-svh flex-col">
       <PendingInvite />
@@ -55,125 +61,128 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
         Skip to content
       </a>
 
-      <header className="text-on-page">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-3 sm:gap-4">
-          <Link
-            to={coachMode ? '/coach' : '/home'}
-            aria-label="ShortPace home"
-            className="shrink-0 rounded-md"
-          >
-            <Logo />
-          </Link>
+      <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 pt-4 sm:px-8 sm:pt-6">
+        <Link
+          to={coachMode ? '/coach' : '/home'}
+          aria-label="ShortPace home"
+          className="shrink-0 rounded-md"
+        >
+          <Logo sub={coachMode ? 'Coach' : undefined} />
+        </Link>
 
-          {showNav ? (
-            <nav aria-label="Main" className="hidden md:block">
-              <ul className="flex gap-1">
-                {items.map(({ to, label }) => (
-                  <li key={to}>
-                    <NavLink
-                      to={to}
-                      end={to === '/' || to === '/coach'}
-                      aria-label={
-                        label === 'Messages' && unread
-                          ? `Messages, ${badge(unread)} unread`
-                          : undefined
-                      }
-                      className={({ isActive }) =>
-                        `block rounded-md px-3 py-2 text-sm font-medium ${
-                          isActive ? 'bg-canvas text-ink' : 'text-on-page-muted hover:text-on-page'
-                        }`
-                      }
-                    >
-                      {label}
-                      {label === 'Messages' ? <UnreadBadge count={unread} /> : null}
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          ) : null}
+        {showNav ? (
+          <nav aria-label="Main" className="hidden lg:block">
+            <ul className="flex gap-0.5 rounded-full border border-hairline bg-paper p-1 shadow-card">
+              {items.map(({ to, label, Icon }) => (
+                <li key={to} className="flex">
+                  <NavLink
+                    to={to}
+                    end={to === '/' || to === '/coach'}
+                    aria-label={messagesLabel(label)}
+                    className={({ isActive }) =>
+                      `inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm whitespace-nowrap transition-colors ${
+                        isActive
+                          ? 'bg-accent font-semibold text-on-accent'
+                          : 'font-medium text-muted hover:bg-canvas hover:text-ink'
+                      }`
+                    }
+                  >
+                    <Icon width={16} height={16} />
+                    {label}
+                    {label === 'Messages' ? <UnreadBadge count={unread} /> : null}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ) : null}
 
-          {/* The name shortens on small phones; the icons never do. */}
-          <div className="flex min-w-0 items-center rounded-xl bg-canvas px-1 text-accent">
-            {status === 'out' || status === 'in' ? (
-              <NavLink
-                to="/login"
-                className="max-w-32 min-w-0 truncate rounded-lg px-2 py-2 text-sm font-semibold hover:underline"
-              >
-                {status === 'out' ? 'Log in' : (account?.nickname ?? 'Account')}
-              </NavLink>
-            ) : null}
-            {account?.isCoach ? (
-              <Link
-                to={coachMode ? '/' : '/coach'}
-                aria-label={switchLabel}
-                title={switchLabel}
-                className="relative flex size-10 shrink-0 items-center justify-center rounded-lg text-highlight hover:bg-accent-soft"
-              >
-                {coachMode ? (
-                  <RunnerIcon width={24} height={24} />
-                ) : (
-                  <StopwatchIcon width={24} height={24} />
-                )}
-                {otherSide ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-1 right-1 size-2.5 rounded-full bg-accent"
-                  />
-                ) : null}
-              </Link>
-            ) : null}
-            {/* Settings is always reachable, even during onboarding (e.g. to import a backup). */}
+        {/* The name shortens on small phones; the round buttons never do. */}
+        <div className="flex min-w-0 items-center gap-2">
+          {status === 'out' ? (
             <NavLink
-              to="/settings"
-              aria-label="Settings"
-              title="Settings"
-              className={({ isActive }) =>
-                `flex size-10 shrink-0 items-center justify-center rounded-lg hover:bg-accent-soft ${
-                  isActive ? 'bg-accent-soft' : ''
-                }`
-              }
+              to="/login"
+              className="rounded-md px-2 py-2 text-sm font-semibold whitespace-nowrap text-accent hover:underline"
             >
-              <GearIcon />
+              Log in
             </NavLink>
-          </div>
+          ) : null}
+          {status === 'in' ? (
+            <NavLink
+              to="/login"
+              aria-label={`Account: ${account?.nickname ?? 'you'}`}
+              className={`${ROUND} font-display font-bold text-accent lg:hidden`}
+            >
+              {(account?.nickname ?? 'A').slice(0, 1).toUpperCase()}
+            </NavLink>
+          ) : null}
+          {status === 'in' ? (
+            <NavLink
+              to="/login"
+              className="hidden max-w-32 min-w-0 truncate rounded-md px-2 py-2 text-sm font-semibold text-accent hover:underline lg:block"
+            >
+              {account?.nickname ?? 'Account'}
+            </NavLink>
+          ) : null}
+          {account?.isCoach ? (
+            <Link
+              to={coachMode ? '/' : '/coach'}
+              aria-label={switchLabel}
+              title={switchLabel}
+              className={ROUND}
+            >
+              {coachMode ? (
+                <RunnerIcon width={20} height={20} />
+              ) : (
+                <StopwatchIcon width={20} height={20} />
+              )}
+              {otherSide ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-2 right-2 size-2 rounded-full bg-highlight ring-2 ring-paper"
+                />
+              ) : null}
+            </Link>
+          ) : null}
+          {/* Settings is always reachable, even during onboarding (e.g. to import a backup). */}
+          <NavLink
+            to="/settings"
+            aria-label="Settings"
+            title="Settings"
+            className={({ isActive }) => `${ROUND} ${isActive ? 'bg-accent-soft' : ''}`}
+          >
+            <GearIcon width={18} height={18} />
+          </NavLink>
         </div>
       </header>
 
-      {/* The content sits on a Bone sheet on top of the green page. */}
-      <div
-        className={`mx-auto w-full max-w-5xl flex-1 px-2 sm:px-4 md:pb-8 ${showNav ? 'pb-24' : 'pb-8'}`}
+      <main
+        id="main"
+        tabIndex={-1}
+        className={`mx-auto w-full max-w-6xl flex-1 px-4 pt-6 text-ink outline-none sm:px-8 sm:pt-8 lg:pb-12 ${showNav ? 'pb-28' : 'pb-12'}`}
       >
-        <main
-          id="main"
-          tabIndex={-1}
-          className="rounded-2xl bg-canvas px-4 py-8 text-ink outline-none sm:px-8"
-        >
-          <Outlet />
-        </main>
-      </div>
+        <Outlet />
+      </main>
 
-      {/* Phones: thumb-friendly tab bar at the bottom. Hidden from md (768px) up. */}
+      {/* Phones: thumb-friendly green tab bar at the bottom. Hidden from md (768px) up. */}
       {showNav ? (
         <nav
           aria-label="Main"
-          className="fixed inset-x-0 bottom-0 bg-page pb-[env(safe-area-inset-bottom)] md:hidden"
+          className="fixed inset-x-0 bottom-0 z-10 rounded-t-xl bg-hero pb-[env(safe-area-inset-bottom)] shadow-hero lg:hidden"
         >
-          <ul className="mx-auto grid max-w-md grid-cols-4">
+          <ul className="mx-auto grid max-w-md grid-cols-4 px-2 py-1.5">
             {items.map(({ to, label, Icon }) => (
               <li key={to}>
                 <NavLink
                   to={to}
                   end={to === '/' || to === '/coach'}
-                  aria-label={
-                    label === 'Messages' && unread ? `Messages, ${badge(unread)} unread` : undefined
-                  }
+                  aria-label={messagesLabel(label)}
                   className={({ isActive }) =>
-                    // Active tab: Bone text plus a Bone bar on top (shape, not only color).
-                    `flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-[3px] text-xs font-medium ${
+                    // Active tab: a filled pill with Bone text (shape, not only colour).
+                    `mx-auto flex min-h-13 max-w-22 flex-col items-center justify-center gap-0.5 rounded-lg text-xs transition-colors ${
                       isActive
-                        ? 'border-on-page font-bold text-on-page'
-                        : 'border-transparent text-on-page-muted hover:text-on-page'
+                        ? 'bg-hero-raised font-bold text-on-hero'
+                        : 'font-medium text-on-hero-muted hover:text-on-hero'
                     }`
                   }
                 >

@@ -11,6 +11,18 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [wallet, setWallet] = useState<Wallet>(source.wallet)
   const [events, setEvents] = useState(source.events)
   const latest = useRef(0)
+  const [keptBadges, setKept] = useState<ReadonlySet<string>>(() => new Set(source.badges))
+  const kept = useRef(keptBadges)
+  const keepBadges = useCallback(
+    (ids: string[]) => {
+      const fresh = [...new Set(ids)].filter((id) => !kept.current.has(id))
+      if (!fresh.length) return
+      kept.current = new Set([...kept.current, ...fresh])
+      setKept(kept.current)
+      source.keepBadges(fresh)
+    },
+    [source],
+  )
 
   const refresh = useCallback(async () => {
     if (!source.bank) return
@@ -39,8 +51,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo(
-    () => ({ wallet, saveWallet, events, refresh }),
-    [wallet, saveWallet, events, refresh],
+    () => ({ wallet, saveWallet, events, refresh, keptBadges, keepBadges }),
+    [wallet, saveWallet, events, refresh, keptBadges, keepBadges],
   )
   return <WalletContext value={value}>{children}</WalletContext>
 }

@@ -104,14 +104,3 @@ export function totals(
     .filter((e) => onDate === undefined || e.date <= onDate)
     .reduce((sum, e) => ({ xp: sum.xp + e.xp, coins: sum.coins + e.coins }), { xp: 0, coins: 0 })
 }
-
-/** Current week streak: complete weeks in a row, ending with last week. */
-export function currentStreak(events: readonly EarningEvent[], today: string): number {
-  const lastSunday = addDays(mondayOf(today), -1)
-  const completeSundays = new Set(
-    events.filter((e) => e.kind === 'week-complete').map((e) => e.date),
-  )
-  let streak = 0
-  for (let sunday = lastSunday; completeSundays.has(sunday); sunday = addDays(sunday, -7)) streak++
-  return streak
-}

@@ -156,7 +156,7 @@ export function CsvReview({
         ) : null}
 
         {count ? (
-          <div className="flex flex-col gap-3 rounded-xl bg-surface p-4">
+          <div className="flex flex-col gap-3 rounded-xl border border-hairline bg-surface shadow-card p-4">
             <p className="text-lg font-semibold">Does this look right?</p>
             <div className="flex flex-wrap gap-3">
               <Button onClick={onAccept} disabled={busy} data-focus-first>
@@ -218,7 +218,7 @@ export function CsvReview({
               return (
                 <div
                   key={field}
-                  className="flex min-w-0 flex-col gap-2 rounded-xl border border-line p-4"
+                  className="flex min-w-0 flex-col gap-2 rounded-lg border border-hairline bg-paper p-4"
                 >
                   <SelectField
                     id={`map-${field}`}

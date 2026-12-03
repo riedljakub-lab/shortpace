@@ -28,7 +28,7 @@ describe('wallet', () => {
   it('explains why you can’t buy', () => {
     expect(canBuyShorts(EMPTY_WALLET, 'cobalt', 25)).toEqual({
       ok: false,
-      message: 'You need 15 more coins. Keep running!',
+      message: 'You need 15 more coins. Keep running.',
     })
     const w = buyShorts(EMPTY_WALLET, 'cobalt', '2026-11-21', 'p1')
     expect(canBuyShorts(w, 'cobalt', 500)).toMatchObject({
