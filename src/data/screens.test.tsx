@@ -142,8 +142,8 @@ const paid = (coins: number): EarningEvent[] => [
 ]
 const bank = (over: Partial<Bank>): Bank => ({
   settle: async () => null,
-  buyShorts: async () => true,
-  wearShorts: async () => true,
+  buyRunner: async () => true,
+  wearRunner: async () => true,
   switchDistance: async () => true,
   loadWeeks: async () => null,
   updateProfile: async () => 'saved',
@@ -220,40 +220,42 @@ describe('rewards in an account', () => {
 
   it('a purchase shows the ledger’s new balance, and two presses buy once', async () => {
     const after = {
-      events: paid(77),
+      events: paid(200),
       wallet: {
         purchases: [
           {
             id: '1',
             date: '2026-11-02',
-            kind: 'shorts' as const,
-            itemId: 'cobalt' as const,
-            cost: 40,
+            kind: 'runner' as const,
+            itemId: 'retro' as const,
+            cost: 150,
           },
         ],
-        equippedShorts: 'cobalt' as const,
       },
     }
-    const buyShorts = vi.fn(async () => true)
+    const buyRunner = vi.fn(async () => true)
     const { source } = show('shop', {
-      events: paid(77),
-      bank: bank({ buyShorts, settle: async () => after }),
+      events: paid(200),
+      bank: bank({ buyRunner, settle: async () => after }),
     })
-    const buy = screen.getByRole('button', { name: /Buy Cobalt/ })
+    const buy = screen.getByRole('button', { name: /Unlock the Retro 80s/ })
     await act(async () => {
       fireEvent.click(buy)
       fireEvent.click(buy)
     })
-    expect(buyShorts).toHaveBeenCalledTimes(1)
-    expect(screen.getByText('37 coins')).toBeInTheDocument()
+    expect(buyRunner).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('50 coins')).toBeInTheDocument()
+    expect(screen.getByText('Running as this')).toBeInTheDocument()
     expect(source.saveWallet).not.toHaveBeenCalled()
   })
 
   it('a refused purchase changes nothing', async () => {
-    show('shop', { events: paid(77), bank: bank({ buyShorts: async () => false }) })
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: /Buy Cobalt/ })))
+    show('shop', { events: paid(200), bank: bank({ buyRunner: async () => false }) })
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: /Unlock the Retro 80s/ })),
+    )
     expect(screen.getByText(/didn’t go through/)).toBeInTheDocument()
-    expect(screen.getByText('77 coins')).toBeInTheDocument()
+    expect(screen.getByText('200 coins')).toBeInTheDocument()
   })
 
   it('a refused distance switch keeps the distance', async () => {

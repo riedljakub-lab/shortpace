@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SAMPLE_PROFILE, sampleRun } from '../test/fixtures'
 import { backupFileName, buildBackup, parseBackup, type AppData } from './backup'
-import { buyShorts, EMPTY_WALLET } from '../domain/wallet'
+import { buyRunner, EMPTY_WALLET } from '../domain/wallet'
 
 const DATA: AppData = {
   profile: SAMPLE_PROFILE,
@@ -9,7 +9,7 @@ const DATA: AppData = {
     sampleRun({ id: 'b', date: '2026-11-20', splitsSecPerKm: [330, 331] }),
     sampleRun({ id: 'a', date: '2026-11-18', avgHeartRate: 148, notes: 'Hills' }),
   ],
-  wallet: buyShorts(EMPTY_WALLET, 'volt', '2026-11-20', 'p1'),
+  wallet: buyRunner(EMPTY_WALLET, 'retro', '2026-11-20', 'p1'),
 }
 const NOW = new Date('2026-11-21T10:00:00.000Z')
 

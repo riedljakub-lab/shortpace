@@ -44,18 +44,7 @@ export function rowToRun(row: Row): Run | null {
   })
 }
 
-export const lookFromRow = (avatar: Row) =>
-  toLook({
-    body: avatar.body,
-    runnerClass: avatar.class,
-    skin: avatar.skin,
-    hair: avatar.hair,
-    hairColor: avatar.hair_color,
-    facialHair: avatar.facial_hair,
-    shirtColor: avatar.shirt_color,
-    shoeType: avatar.shoe_type,
-    shoeColor: avatar.shoe_color,
-  })
+export const lookFromRow = (avatar: Row) => toLook({ runner: avatar.runner })
 
 export function rowsToProfile(p: Row, avatar: Row | null, runs: Run[], today: string): Profile {
   const derived = fitnessFromRuns(runs, today)

@@ -9,7 +9,7 @@ create function pg_temp.login(who text) returns void language sql as $$
  select set_config('request.jwt.claims', json_build_object('sub','00000000-0000-0000-0000-0000000000'||who,'role','authenticated')::text, true) $$;
 create function pg_temp.p(over jsonb default '{}', runner jsonb default '{}', avatar jsonb default '{}') returns jsonb language sql as $$
  select '{"nickname":" Ca_one ","real_name":"Test One","is_coach":true,"adult":true}'::jsonb || jsonb_build_object(
- 'avatar','{"body":"female","class":"gym","skin":"tan","hair":"bun","hair_color":"black","facial_hair":"none","shirt_color":"teal","shorts_style":"navy","shoe_type":"hill","shoe_color":"white"}'::jsonb||avatar,
+ 'avatar','{"runner":"gym-girlie"}'::jsonb||avatar,
  'runner','{"sex":"women","birth_year":1990,"distance_class":"10k","category":"universal","run_days":["tue","sat"],"long_run_day":"sat","baseline":{"kind":"unknown"},"longest_run_km":5,"can_run_30_min":true,"ran_regularly_3_months":false,"goal_pace_s":330,"goal_status":"realistic","class_chosen_on":"2020-01-01","has_data":true}'::jsonb||runner) || over $$;
 create function pg_temp.rows() returns text language sql as $$ select (select count(*) from account where id=auth.uid())||'/'||
  (select count(*) from avatar where account_id=auth.uid())||'/'||(select count(*) from runner_profile where account_id=auth.uid()) $$;
@@ -22,11 +22,11 @@ set local role authenticated;
 select pg_temp.login('a1');
 select throws_ok($$insert into account(id,nickname,real_name) values(auth.uid(),'x_x','Test')$$,'42501',null,'no side door into account');
 select throws_ok($$insert into runner_profile(account_id,sex) values(auth.uid(),'men')$$,'42501',null,'no side door into profile');
-select throws_ok($$insert into avatar(account_id,body) values(auth.uid(),'male')$$,'42501',null,'no side door into avatar');
+select throws_ok($$insert into avatar(account_id,runner) values(auth.uid(),'street')$$,'42501',null,'no side door into avatar');
 select throws_ok($$select create_account(pg_temp.p('{"adult":false}'),current_date)$$,'22023',null,'18+ must be confirmed');
 select throws_ok($$select create_account(pg_temp.p()-'adult',current_date)$$,'22023',null,'and cannot be left out');
 select throws_ok($$select create_account(pg_temp.p('{}',jsonb_build_object('birth_year',extract(year from current_date)::int-17)),current_date)$$,'23514',null,'17 is refused');
-select throws_ok($$select create_account(pg_temp.p('{}','{}','{"shorts_style":"checkered"}'),current_date)$$,'23514',null,'no shop items for free');
+select throws_ok($$select create_account(pg_temp.p('{}','{}','{"runner":"costume"}'),current_date)$$,'23514',null,'no shop items for free');
 select throws_ok($$select create_account(pg_temp.p('{}','{"long_run_day":"mon"}'),current_date)$$,'23514',null,'the profile is checked');
 select throws_ok($$select create_account(pg_temp.p('{"nickname":" x "}'),current_date)$$,'23514',null,'the nickname is checked');
 select is(pg_temp.rows(),'0/0/0','after every failure there is nothing, not half an account');

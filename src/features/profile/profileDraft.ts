@@ -71,7 +71,7 @@ export function applyDraft(p: Profile, d: ProfileDraft): Profile | null {
   return {
     ...p,
     sex: d.sex,
-    look: { ...d.look, body: d.sex === 'women' ? 'female' : 'male' },
+    look: d.look,
     age: Number(p.createdAt.slice(0, 4)) - d.birthYear,
     category: d.category,
     runDays: sortWeekdays(d.runDays),
@@ -86,16 +86,6 @@ export function draftToUpdate(next: Profile, d: ProfileDraft, runs: readonly Run
     nickname: d.nickname.trim(),
     real_name: d.realName.trim(),
     is_coach: d.isCoach,
-    avatar: {
-      class: next.look.runnerClass,
-      skin: next.look.skin,
-      hair: next.look.hair,
-      hair_color: next.look.hairColor,
-      facial_hair: next.look.facialHair,
-      shirt_color: next.look.shirtColor,
-      shoe_type: next.look.shoeType,
-      shoe_color: next.look.shoeColor,
-    },
     runner: {
       sex: next.sex,
       birth_year: d.birthYear,

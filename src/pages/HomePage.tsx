@@ -1,11 +1,10 @@
 import { Link, Navigate } from 'react-router'
 import { distanceClass } from '../config/distances'
-import { runnerClassName } from '../config/look'
+import { runnerName } from '../config/look'
 import { classLockStatus } from '../domain/classLock'
 import { todayIso, weekdayLabel, WEEKDAYS } from '../domain/dates'
 import { formatPace } from '../domain/pace'
 import { longestRecentKm } from '../domain/history'
-import { SPLIT_FROM_LEVEL } from '../config/levels'
 import { progression } from '../domain/levels'
 import { usePlanWeeks } from '../plan/usePlanWeeks'
 import { weekPlanFor } from '../data/ledger'
@@ -16,10 +15,9 @@ import { ProgressCard } from '../features/progress/ProgressCard'
 import { RunnerTypeCard } from '../features/runnerType/RunnerTypeCard'
 import { useProfile } from '../profile/profileContext'
 import { useRuns } from '../runs/runsContext'
-import { shortsStyle } from '../config/cosmetics'
 import { coinBalance } from '../domain/wallet'
 import { useWallet } from '../wallet/walletContext'
-import { Avatar } from '../ui/Avatar'
+import { RunnerAvatar } from '../ui/RunnerAvatar'
 import { useAchievements } from '../progress/useAchievements'
 import { BadgesCard } from '../features/progress/BadgesCard'
 import { StreakCard } from '../features/progress/StreakCard'
@@ -45,17 +43,16 @@ export function HomePage() {
     longestRecentKm: longestRecentKm({ profile, runs, onDate: today }),
   }).days.find((d) => d.date === today)?.session
   const progress = progression(profile, runs, today, events)
-  const shorts = shortsStyle(wallet.equippedShorts)
   const days = profile.runDays
     .map((id) => WEEKDAYS.find((d) => d.id === id)?.short ?? id)
     .join(', ')
 
   return (
     <section className="flex flex-col gap-6">
-      <LevelUpGate level={progress.level} />
+      <LevelUpGate level={progress.level} runner={profile.look.runner} />
 
       <PageHead
-        eyebrow={runnerClassName(profile.look)}
+        eyebrow={runnerName(profile.look)}
         title={`Training for the ${cls.label}`}
         intro={
           <p>
@@ -79,17 +76,7 @@ export function HomePage() {
       <ProgressCard
         progress={progress}
         coinBalance={coinBalance(progress.coins, wallet)}
-        art={
-          <Avatar
-            look={profile.look}
-            inseamCm={progress.rung.inseamCm}
-            cargoPocket={progress.level === 1 || progress.regress !== null}
-            split={progress.level >= SPLIT_FROM_LEVEL}
-            shortsColor={shorts.color}
-            shortsPattern={shorts.pattern}
-            className="h-52 w-auto rounded-lg bg-canvas p-2"
-          />
-        }
+        art={<RunnerAvatar runner={profile.look.runner} level={progress.level} size={128} />}
       />
 
       {todaysSession ? (

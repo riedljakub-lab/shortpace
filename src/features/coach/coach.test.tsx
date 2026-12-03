@@ -52,7 +52,6 @@ const person = (id: string, nickname: string) => ({
   nickname,
   realName: `Real ${nickname}`,
   look: DEFAULT_LOOK,
-  shorts: 'navy' as const,
 })
 const planOf = (nickname: string, weeks: WeekPlan[] = [week()]): TraineePlan => ({
   trainee: person(nickname, nickname),
@@ -108,8 +107,8 @@ function tree(
     bank: {
       settle: async () => null,
       loadWeeks: opts.loadWeeks ?? (async () => null),
-      buyShorts: async () => true,
-      wearShorts: async () => true,
+      buyRunner: async () => true,
+      wearRunner: async () => true,
       switchDistance: async () => true,
       updateProfile: async () => 'saved',
     },
@@ -582,18 +581,15 @@ describe('the coach desk', () => {
     .map((id) => ({ id, nickname: `N${id}`, real_name: 'R' }))
     .reverse()
   const avatar = [
-    { account_id: 'a', skin: 'dark', shorts_style: 'navy' },
-    { account_id: 'b', shorts_style: '??' },
+    { account_id: 'a', runner: 'costume' },
+    { account_id: 'b', runner: '??' },
   ]
 
   it('lists active trainees only, sorted, never the coach or the coach’s coach', async () => {
     const list = await createCoachDesk(db({ coaching, account, avatar }).client, 'c').trainees()
     expect(list.map((t) => t.id)).toEqual(['a', 'b'])
-    expect(list[0]).toMatchObject({
-      look: expect.objectContaining({ skin: 'dark' }),
-      shorts: 'navy',
-    })
-    expect(list[1]?.shorts).toBe('charcoal')
+    expect(list[0]?.look).toEqual({ runner: 'costume' })
+    expect(list[1]?.look).toEqual(DEFAULT_LOOK)
   })
   it('refuses a plan of someone who is not an active trainee, without asking for data', async () => {
     const d = db({ coaching, account, avatar })

@@ -1,3 +1,5 @@
+import type { RunnerId } from '../../config/runners'
+import { RunnerAvatar } from '../../ui/RunnerAvatar'
 import { useEffect, useRef } from 'react'
 import { rungFor } from '../../domain/levels'
 import { formatKm } from '../../domain/pace'
@@ -29,10 +31,13 @@ function Scissors() {
 export function LevelUpMoment({
   from,
   to,
+  runner,
   onDone,
 }: {
   from: number
   to: number
+  /** Your runner, drawn before and after. */
+  runner?: RunnerId
   onDone: () => void
 }) {
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -59,14 +64,23 @@ export function LevelUpMoment({
       >
         Level up: {after.name}
       </h2>
-      <p className="flex items-baseline gap-3 font-display text-4xl font-bold tabular-nums">
-        <span className="text-muted line-through">{formatKm(before.inseamCm)} cm</span>
+      <p className="flex flex-wrap items-baseline justify-center gap-x-3 font-display text-3xl font-bold tabular-nums sm:text-4xl">
+        <span className="whitespace-nowrap text-muted line-through">
+          {formatKm(before.inseamCm)} cm
+        </span>
         <span aria-hidden="true">→</span>
         {/* Red highlight: big bold text, so Vermilion's 3:1 is enough here. */}
-        <span className="inline-block animate-drop text-highlight">
+        <span className="inline-block animate-drop whitespace-nowrap text-highlight">
           {formatKm(after.inseamCm)} cm
         </span>
       </p>
+      {runner ? (
+        <div aria-hidden="true" className="flex items-end gap-3">
+          <RunnerAvatar runner={runner} level={from} size={64} decorative className="opacity-60" />
+          <span className="pb-10 text-2xl text-muted">→</span>
+          <RunnerAvatar runner={runner} level={to} size={96} decorative />
+        </div>
+      ) : null}
       <p>Snip. Your shorts just got shorter.</p>
       <Button variant="cta" onClick={onDone}>
         Nice

@@ -1,5 +1,4 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { shortsStyle, SHORTS_STYLE_IDS, type ShortsStyleId } from '../config/cosmetics'
 import { toLook, type Look } from '../config/look'
 import { COACH_DASHBOARD } from '../config/coachDashboard'
 import { addDays, mondayOf, todayIso } from '../domain/dates'
@@ -16,7 +15,6 @@ export interface Trainee {
   nickname: string
   realName: string
   look: Look
-  shorts: ShortsStyleId
 }
 
 export interface TraineePlan {
@@ -62,13 +60,11 @@ const groupBy = (rows: Row[], key: string) => {
 }
 
 function toTrainee(account: Row, avatar: Row | undefined): Trainee {
-  const shorts = SHORTS_STYLE_IDS.find((id) => id === avatar?.shorts_style)
   return {
     id: String(account.id),
     nickname: String(account.nickname),
     realName: String(account.real_name),
     look: avatar ? lookFromRow(avatar) : toLook({}),
-    shorts: shorts ?? shortsStyle('charcoal').id,
   }
 }
 

@@ -151,7 +151,7 @@ describe('draftToAccount', () => {
       nickname: 'Runner',
       is_coach: true,
       adult: true,
-      avatar: { shorts_style: 'navy', class: 'trail-runner' },
+      avatar: { runner: INITIAL_DRAFT.look.runner },
       runner: { birth_year: 1985, sex: 'men', run_days: ['tue', 'thu', 'sat'] },
     })
     expect(JSON.stringify(account)).not.toMatch(/a@b\.test|abcdefghi1/)
@@ -164,7 +164,7 @@ describe('draftToAccount', () => {
   })
 })
 
-describe('one answer for category and body', () => {
+describe('the race category', () => {
   it('needs the race category in step 1, and nowhere else', () => {
     expect(INITIAL_DRAFT.sex).toBeNull()
     expect(validateStep('runner', { ...COMPLETE, sex: null }).sex).toBeDefined()

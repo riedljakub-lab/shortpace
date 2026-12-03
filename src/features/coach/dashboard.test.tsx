@@ -22,7 +22,6 @@ const runner = (nickname: string, over: Partial<RunnerData> = {}): RunnerData =>
     nickname,
     realName: `Real ${nickname}`,
     look: DEFAULT_LOOK,
-    shorts: 'navy',
   },
   profile: { ...SAMPLE_PROFILE, classChosenOn: '2026-06-01' },
   runs: [],

@@ -159,7 +159,7 @@ export function OnboardingPage() {
   }
 
   function finishInBrowser() {
-    saveWallet({ ...EMPTY_WALLET, equippedShorts: draft.shorts })
+    saveWallet(EMPTY_WALLET)
     if (draft.hasData) afterSave(addRuns(draftRuns(draft)), () => undefined)
     afterSave(saveProfile(draftToProfile(draft)), (saved) => {
       setSaveFailed(!saved) // the redirect above carries it to the plan

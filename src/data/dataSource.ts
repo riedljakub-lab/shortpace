@@ -1,4 +1,4 @@
-import type { ShortsStyleId } from '../config/cosmetics'
+import type { RunnerId } from '../config/runners'
 import type { DistanceClassId } from '../config/distances'
 import type { ChatDesk } from './chatDesk'
 import type { InviteDesk } from './inviteDesk'
@@ -28,8 +28,9 @@ export type ProfileSaved = 'saved' | 'nickname-taken' | 'has-trainees' | 'failed
 export interface Bank {
   /** Pays what was earned since last time, then reads the ledger. null = couldn't reach it. */
   settle(): Promise<Rewards | null>
-  buyShorts(id: ShortsStyleId): Promise<boolean>
-  wearShorts(id: ShortsStyleId): Promise<boolean>
+  /** Buys a runner and puts it on. */
+  buyRunner(id: RunnerId): Promise<boolean>
+  wearRunner(id: RunnerId): Promise<boolean>
   /** Reads the plan again: a coach may have changed it. null = couldn't reach it. */
   loadWeeks(): Promise<WeekPlan[] | null>
   switchDistance(to: DistanceClassId): Promise<boolean>

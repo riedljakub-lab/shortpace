@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SHORTS_STYLES } from '../config/cosmetics'
+import { RUNNERS } from '../config/runners'
 import { CLASS_SWITCH_COST, EARNINGS as E } from '../config/economy'
 import { CLASS_LOCK_DAYS } from '../config/profileRules'
 import { addDays } from '../domain/dates'
@@ -28,7 +28,7 @@ describe('the database pays what the config says', () => {
     )
   })
   it('prices and the lock', () => {
-    for (const s of SHORTS_STYLES) expect(sql).toContain(`('${s.id}', ${s.price})`)
+    for (const r of RUNNERS) expect(sql).toContain(`('${r.id}', ${r.price})`)
     expect(sql).toContain(`private.balance(me) < ${CLASS_SWITCH_COST} `)
     expect(sql).toContain(`'class-switch', -${CLASS_SWITCH_COST},`)
     expect(sql).toContain(`today - p.class_chosen_on < ${CLASS_LOCK_DAYS} `)
@@ -72,7 +72,9 @@ describe('stored weeks', () => {
 describe('ledger rows', () => {
   const rows = [
     { id: '1', kind: 'run', xp: 26, coins: 5, earned_on: '2026-11-12', item: null },
-    { id: '2', kind: 'shorts', xp: 0, coins: -40, earned_on: '2026-11-13', item: 'cobalt' },
+    { id: '2', kind: 'runner', xp: 0, coins: -150, earned_on: '2026-11-13', item: 'retro' },
+    { id: '4', kind: 'shorts', xp: 0, coins: -40, earned_on: '2026-11-13', item: 'cobalt' },
+    { id: '5', kind: 'payback', xp: 0, coins: 40, earned_on: '2026-12-14', item: 'shorts' },
     {
       id: '3',
       kind: 'class-switch',
@@ -84,13 +86,12 @@ describe('ledger rows', () => {
   ]
   it('splits earnings from spending', () => {
     expect(rowsToEvents(rows)).toMatchObject([{ xp: 26, coins: 5 }])
-    expect(rowsToWallet(rows, 'cobalt')).toEqual({
+    // Old shorts and their payback cancel out, so both stay out of the wallet.
+    expect(rowsToWallet(rows)).toEqual({
       purchases: [
-        { id: '2', date: '2026-11-13', cost: 40, kind: 'shorts', itemId: 'cobalt' },
+        { id: '2', date: '2026-11-13', cost: 150, kind: 'runner', itemId: 'retro' },
         { id: '3', date: '2026-11-14', cost: 100, kind: 'class-switch', from: '10k', to: 'half' },
       ],
-      equippedShorts: 'cobalt',
     })
-    expect(rowsToWallet([], 'gone').equippedShorts).toBe('charcoal')
   })
 })

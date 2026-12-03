@@ -1,6 +1,8 @@
-import type { MouseEvent } from 'react'
+import { useContext, type MouseEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/authContext'
+import { ProfileContext } from '../profile/profileContext'
+import { RunnerAvatar } from '../ui/RunnerAvatar'
 import { badge, unreadIn, useChat } from '../chat/chatContext'
 import { PendingInvite } from '../features/invite/PendingInvite'
 import { Logo } from '../ui/Logo'
@@ -38,6 +40,8 @@ const ROUND =
  */
 export function AppShell({ showNav = true }: { showNav?: boolean }) {
   const { status, account } = useAuth()
+  // Optional: the app bar also stands alone (before any data is loaded, and in tests).
+  const profile = useContext(ProfileContext)?.profile ?? null
   // The mode is in the address, so refresh and Back just work.
   const coachMode = useLocation().pathname.split('/')[1] === 'coach'
   const items = coachMode ? COACH_NAV_ITEMS : NAV_ITEMS
@@ -111,9 +115,20 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
             <NavLink
               to="/login"
               aria-label={`Account: ${account?.nickname ?? 'you'}`}
-              className={`${ROUND} font-display font-bold text-accent lg:hidden`}
+              className={`${ROUND} overflow-hidden font-display font-bold text-accent lg:hidden`}
             >
-              {(account?.nickname ?? 'A').slice(0, 1).toUpperCase()}
+              {/* Your runner's head; the first letter until you have a runner. */}
+              {profile ? (
+                <RunnerAvatar
+                  runner={profile.look.runner}
+                  level={1}
+                  crop="square"
+                  size={48}
+                  decorative
+                />
+              ) : (
+                (account?.nickname ?? 'A').slice(0, 1).toUpperCase()
+              )}
             </NavLink>
           ) : null}
           {status === 'in' ? (

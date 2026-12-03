@@ -1,6 +1,4 @@
 import { Link, Navigate } from 'react-router'
-import { shortsStyle } from '../../config/cosmetics'
-import { SPLIT_FROM_LEVEL } from '../../config/levels'
 import { ghostCategory } from '../../config/records'
 import {
   comparablePace,
@@ -21,7 +19,7 @@ import { formatDuration, formatKm, formatPace, paceFromTime } from '../../domain
 import { runTypeLabel } from '../../config/runTypes'
 import { useProfile } from '../../profile/profileContext'
 import { useRuns } from '../../runs/runsContext'
-import { Avatar } from '../../ui/Avatar'
+import { RunnerAvatar } from '../../ui/RunnerAvatar'
 import { Notice } from '../../ui/Notice'
 import { HeroCard, PageHead } from '../../ui/Card'
 import { useWallet } from '../../wallet/walletContext'
@@ -44,7 +42,7 @@ const plainPace = (r: Run) => Math.round(paceFromTime(r.durationSec, r.distanceK
 export default function DashboardPage() {
   const { profile } = useProfile()
   const { runs } = useRuns()
-  const { wallet, events } = useWallet()
+  const { events } = useWallet()
 
   if (!profile) return <Navigate to="/onboarding" replace />
 
@@ -52,7 +50,6 @@ export default function DashboardPage() {
   const colors = CHART_COLORS
   const goal = profile.goalPaceSecPerKm
   const progress = progression(profile, runs, today, events)
-  const shorts = shortsStyle(wallet.equippedShorts)
   const ghost = ghostGap(profile, runs, today)
   const paceOf = comparablePace(profile, runs, today)
   const gap = gapSummary(runs, goal, paceOf)
@@ -112,16 +109,7 @@ export default function DashboardPage() {
           aria-labelledby="level-title"
           className="flex items-center gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card"
         >
-          <Avatar
-            look={profile.look}
-            inseamCm={progress.rung.inseamCm}
-            cargoPocket={progress.level === 1 || progress.regress !== null}
-            split={progress.level >= SPLIT_FROM_LEVEL}
-            shortsColor={shorts.color}
-            shortsPattern={shorts.pattern}
-            decorative
-            className="h-28 w-auto shrink-0"
-          />
+          <RunnerAvatar runner={profile.look.runner} level={progress.level} size={64} decorative />
           <div className="flex min-w-0 flex-col gap-1">
             <h2 id="level-title" className="text-sm text-muted">
               Level {progress.level}

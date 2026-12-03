@@ -111,15 +111,15 @@ for (const p of PEOPLE) {
   ok(
     await db.from('avatar').insert({
       account_id: id,
-      body: p.sex === 'women' ? 'female' : 'male',
-      class: ['trail-runner', 'street', 'gym', 'marathon', 'old-shirt'][PEOPLE.indexOf(p) % 5],
-      skin: ['tan', 'fair', 'brown', 'light'][PEOPLE.indexOf(p) % 4],
-      hair: p.sex === 'women' ? 'ponytail' : 'short',
-      hair_color: ['brown', 'black', 'blond', 'auburn'][PEOPLE.indexOf(p) % 4],
-      shirt_color: ['teal', 'orange', 'violet', 'blue'][PEOPLE.indexOf(p) % 4],
-      shorts_style: ['navy', 'forest', 'black'][PEOPLE.indexOf(p) % 3],
-      shoe_type: 'street',
-      shoe_color: 'white',
+      // Free runners only: the database refuses unowned ones.
+      runner: [
+        'trail-runner',
+        'street',
+        p.sex === 'women' ? 'gym-girlie' : 'gym-bro',
+        'marathon',
+        'old-shirt',
+        'couch-to-5k',
+      ][PEOPLE.indexOf(p) % 6],
     }),
   )
   ok(

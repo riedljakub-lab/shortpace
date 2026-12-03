@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useData } from '../data/dataContext'
 import { afterSave } from '../data/dataSource'
+import type { RunnerId } from '../config/runners'
 import type { Profile } from '../domain/types'
 import { ProfileContext } from './profileContext'
 
@@ -30,6 +31,18 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     [source],
   )
 
+  /** Account: the server buys (or only puts on) the runner, then the profile follows. */
+  const changeRunner = useCallback(
+    async (runner: RunnerId, buy: boolean) => {
+      const bank = source.bank
+      const ask = buy ? bank?.buyRunner(runner) : bank?.wearRunner(runner)
+      const ok = await (ask?.catch(() => false) ?? false)
+      if (ok) setProfile((p) => p && { ...p, look: { runner } })
+      return ok
+    },
+    [source],
+  )
+
   const deleteProfile = useCallback(() => {
     if (source.kind === 'account') return
     source.deleteProfile()
@@ -37,8 +50,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   }, [source])
 
   const value = useMemo(
-    () => ({ profile, saveProfile, switchDistance, deleteProfile }),
-    [profile, saveProfile, switchDistance, deleteProfile],
+    () => ({ profile, saveProfile, switchDistance, changeRunner, deleteProfile }),
+    [profile, saveProfile, switchDistance, changeRunner, deleteProfile],
   )
   return <ProfileContext value={value}>{children}</ProfileContext>
 }

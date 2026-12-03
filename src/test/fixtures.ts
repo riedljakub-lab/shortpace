@@ -3,7 +3,7 @@ import type { Profile, Run } from '../domain/types'
 
 /** A complete, valid profile for tests. */
 export const SAMPLE_PROFILE: Profile = {
-  look: { ...DEFAULT_LOOK, runnerClass: 'trail-runner' },
+  look: { ...DEFAULT_LOOK, runner: 'trail-runner' },
   distanceClass: '10k',
   category: 'universal',
   classChosenOn: '2026-11-21',

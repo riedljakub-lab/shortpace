@@ -133,15 +133,7 @@ for (const p of PEOPLE) {
   ok(
     await db.from('avatar').insert({
       account_id: id,
-      body,
-      class: cls,
-      skin: 'brown',
-      hair: 'short',
-      hair_color: 'brown',
-      shirt_color: 'orange',
-      shorts_style: 'charcoal',
-      shoe_type: category === 'trail' ? 'hill' : 'street',
-      shoe_color: 'white',
+      runner: cls === 'gym' ? (body === 'female' ? 'gym-girlie' : 'gym-bro') : cls,
     }),
   )
   ok(

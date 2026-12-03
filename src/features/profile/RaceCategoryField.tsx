@@ -25,7 +25,7 @@ export function RaceCategoryField({
         className="max-w-sm grid-cols-2"
         compact
       />
-      <p className="text-sm text-muted">Sets your runner’s body and your age category.</p>
+      <p className="text-sm text-muted">Sets your age category, like M35 or W40.</p>
     </div>
   )
 }

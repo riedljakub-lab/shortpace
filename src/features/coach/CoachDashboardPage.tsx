@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router'
-import { shortsStyle } from '../../config/cosmetics'
 import type { CoachDesk, Trainee } from '../../data/coachDesk'
 import { useData } from '../../data/dataContext'
 import { useLoad } from '../../data/useLoad'
@@ -12,7 +11,7 @@ import {
 } from '../../domain/coachOverview'
 import { addDays, formatDateRange, formatShortDate, mondayOf, todayIso } from '../../domain/dates'
 import { formatKm } from '../../domain/pace'
-import { Avatar } from '../../ui/Avatar'
+import { RunnerAvatar } from '../../ui/RunnerAvatar'
 import { Badge } from '../../ui/Badge'
 import { EmptyState, Eyebrow, HeroBar, HeroCard, PageHead } from '../../ui/Card'
 import { ProgressRing } from '../../ui/charts'
@@ -147,14 +146,7 @@ function RunnerCard({ trainee, overview }: Card) {
       className="flex h-full flex-col gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card transition-colors hover:border-accent"
     >
       <span className="flex items-center gap-3">
-        <Avatar
-          look={trainee.look}
-          inseamCm={20}
-          shortsColor={shortsStyle(trainee.shorts).color}
-          shortsPattern={shortsStyle(trainee.shorts).pattern}
-          decorative
-          className="h-16 w-auto shrink-0 rounded-md bg-canvas p-1"
-        />
+        <RunnerAvatar runner={trainee.look.runner} level={1} crop="square" size={48} decorative />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-lg font-semibold">{trainee.nickname}</span>{' '}
           <span className="block truncate text-sm text-muted">{trainee.realName}</span>{' '}

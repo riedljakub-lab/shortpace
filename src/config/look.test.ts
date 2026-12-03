@@ -2,28 +2,46 @@ import { describe, expect, it } from 'vitest'
 import { ageCategory, birthYears } from '../domain/ageCategory'
 import { parseProfile } from '../storage/profileSchema'
 import { SAMPLE_PROFILE } from '../test/fixtures'
-import { DEFAULT_LOOK, describeLook, RUNNER_CLASSES, runnerClassName, toLook } from './look'
+import { DEFAULT_LOOK, lookFromOld, runnerName, toLook } from './look'
+import { RUNNERS } from './runners'
 import { RUNNER_TYPES } from './runnerTypes'
 
 describe('look', () => {
   it('replaces anything unknown, so stored text never reaches the drawing', () => {
-    expect(toLook({ skin: 'url(https://evil.test)', hair: 7, body: null })).toEqual(DEFAULT_LOOK)
-    expect(toLook({ skin: 'dark' }).skin).toBe('dark')
+    expect(toLook({ runner: 'url(https://evil.test)' })).toEqual(DEFAULT_LOOK)
+    expect(toLook({ runner: 'costume' })).toEqual({ runner: 'costume' })
   })
-  it('names the class by body', () => {
-    expect(runnerClassName({ ...DEFAULT_LOOK, body: 'male', runnerClass: 'gym' })).toBe('Gymbro')
-    expect(runnerClassName({ ...DEFAULT_LOOK, runnerClass: 'old-shirt' })).toBe('Old shirt girlie')
+  it('turns every old class into its runner', () => {
+    const old = (runnerClass: string, body = 'male') => toLook({ runnerClass, body }).runner
+    expect(old('trail-runner')).toBe('trail-runner')
+    expect(old('street')).toBe('street')
+    expect(old('marathon')).toBe('marathon')
+    expect(old('old-shirt')).toBe('old-shirt')
+    expect(old('gym', 'male')).toBe('gym-bro')
+    expect(old('gym', 'female')).toBe('gym-girlie')
+    expect(old('king')).toBe(DEFAULT_LOOK.runner)
   })
-  it('is described in words', () => {
-    expect(describeLook({ ...DEFAULT_LOOK, hair: 'bald', facialHair: 'beard' })).toContain(
-      'bald head, beard, tan skin',
+  it('names the runner', () => {
+    expect(runnerName({ runner: 'early-bird' })).toBe('5 a.m. runner')
+  })
+  it('every runner points at a real runner type, and old classes stay free', () => {
+    const ids: string[] = RUNNER_TYPES.map((t) => t.id)
+    for (const r of RUNNERS) expect(ids).toContain(r.runsLike)
+    const free = RUNNERS.filter((r) => r.price === 0).map((r) => r.id)
+    expect(free).toEqual(
+      expect.arrayContaining([
+        'trail-runner',
+        'street',
+        'gym-bro',
+        'gym-girlie',
+        'marathon',
+        'old-shirt',
+      ]),
     )
   })
-  it('every class points at a real runner type', () => {
-    const ids: string[] = RUNNER_TYPES.map((t) => t.id)
-    for (const c of RUNNER_CLASSES) expect(ids).toContain(c.type)
-  })
   it('opens profiles saved before V4', () => {
+    expect(lookFromOld('look-5', 'gym-girlie')).toEqual({ runner: 'gym-girlie' })
+    expect(lookFromOld('look-9', 'gym-girlie')).toBeNull()
     const old = {
       ...SAMPLE_PROFILE,
       look: undefined,
@@ -32,7 +50,7 @@ describe('look', () => {
       hasInjury: true,
     }
     const p = parseProfile(old)
-    expect(p?.look).toMatchObject({ skin: 'dark', hair: 'bun', runnerClass: 'gym' })
+    expect(p?.look).toEqual({ runner: 'gym-girlie' })
     expect(p).not.toHaveProperty('hasInjury')
     expect(parseProfile({ ...SAMPLE_PROFILE, category: undefined })?.category).toBe('universal')
     expect(p?.goalPaceSecPerKm).toBe(SAMPLE_PROFILE.goalPaceSecPerKm)

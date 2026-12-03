@@ -250,7 +250,10 @@ export function PlanPage() {
         </Notice>
       ) : null}
 
-      <LevelUpGate level={progression(profile, runs, today, events).level} />
+      <LevelUpGate
+        level={progression(profile, runs, today, events).level}
+        runner={profile.look.runner}
+      />
 
       <RestDayAlert />
 

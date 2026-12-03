@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../../auth/authContext'
-import { shortsStyle } from '../../config/cosmetics'
+import { runnerOf } from '../../config/runners'
 import { distanceClass } from '../../config/distances'
 import { CATEGORIES } from '../../config/terrain'
 import { useData } from '../../data/dataContext'
@@ -13,13 +13,11 @@ import { formatPace } from '../../domain/pace'
 import type { Profile } from '../../domain/types'
 import { useProfile } from '../../profile/profileContext'
 import { useRuns } from '../../runs/runsContext'
-import { Avatar } from '../../ui/Avatar'
+import { RunnerAvatar } from '../../ui/RunnerAvatar'
 import { Button } from '../../ui/Button'
 import { CheckboxChips, RadioCards, TextField } from '../../ui/form'
 import { Notice } from '../../ui/Notice'
-import { useWallet } from '../../wallet/walletContext'
 import { BirthYearField } from '../onboarding/BirthYearField'
-import { LookFields } from './LookFields'
 import {
   applyDraft,
   draftFrom,
@@ -41,7 +39,6 @@ function ProfileForm({ profile }: { profile: Profile }) {
   const { source, reload } = useData()
   const { account, retry } = useAuth()
   const { runs } = useRuns()
-  const { wallet } = useWallet()
   const navigate = useNavigate()
   const location = useLocation()
   const inAccount = source.kind === 'account'
@@ -165,9 +162,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
         ) : null}
         <RaceCategoryField
           value={draft.sex}
-          onChange={(sex) =>
-            update({ sex, look: { ...draft.look, body: sex === 'women' ? 'female' : 'male' } })
-          }
+          onChange={(sex) => update({ sex })}
           error={errors.sex}
         />
         <BirthYearField
@@ -240,27 +235,21 @@ function ProfileForm({ profile }: { profile: Profile }) {
 
       <section
         aria-labelledby="look-heading"
-        className="flex flex-col gap-8 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-6 [&_input]:scroll-mt-60"
+        className="flex items-center gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-6"
       >
-        <h2 id="look-heading" className="text-xl font-bold tracking-tight">
-          Your runner
-        </h2>
-        <div className="sticky top-0 z-10 -mx-4 flex justify-center border-b border-line bg-canvas py-2">
-          <Avatar
-            look={draft.look}
-            shortsColor={shortsStyle(wallet.equippedShorts).color}
-            shortsPattern={shortsStyle(wallet.equippedShorts).pattern}
-            className="h-40 w-auto sm:h-52"
-          />
+        <RunnerAvatar runner={draft.look.runner} level={1} crop="square" size={72} decorative />
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 id="look-heading" className="text-xl font-bold tracking-tight">
+            Your runner: {runnerOf(draft.look.runner).name}
+          </h2>
+          <p className="text-sm text-muted">
+            Pick another one, or unlock more with coins, in the{' '}
+            <Link to="/shop" className="font-semibold text-accent underline">
+              Shop
+            </Link>
+            .
+          </p>
         </div>
-        <LookFields look={draft.look} onChange={(look) => update({ look })} />
-        <p className="text-sm text-muted">
-          Shorts live in the{' '}
-          <Link to="/shop" className="font-semibold text-accent underline">
-            shop
-          </Link>
-          .
-        </p>
       </section>
 
       <div className="flex flex-col gap-4 border-t border-line pt-6">

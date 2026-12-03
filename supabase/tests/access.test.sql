@@ -12,7 +12,7 @@ insert into account (id,nickname,real_name,is_coach) values
  ('00000000-0000-0000-0000-0000000000c2','t_ex','Test Ex',true),
  ('00000000-0000-0000-0000-0000000000a1','t_trainee','Test Trainee',false),
  ('00000000-0000-0000-0000-0000000000a2','t_stranger','Test Stranger',true);
-insert into avatar values ('00000000-0000-0000-0000-0000000000a1','male','street','a','b','c','none','d','charcoal','street','f');
+insert into avatar (account_id,runner) values ('00000000-0000-0000-0000-0000000000a1','street');
 insert into runner_profile (account_id,sex,birth_year,distance_class,category,has_data,run_days,long_run_day,goal_pace_s)
  values ('00000000-0000-0000-0000-0000000000a1','men',extract(year from current_date)::int-37,'10k','trail',true,'{tue,sat}','sat',300);
 insert into run (id,account_id,date,distance_km,duration_s,type,effort,source) values
@@ -79,7 +79,8 @@ select throws_ok($$update runner_profile set class_chosen_on='2020-01-01'$$,'425
 select throws_ok($$update plan_session set kind='rest'$$,'42501',null,'runner cannot rewrite their own plan');
 select throws_ok($$delete from plan_session$$,'42501',null,'runner cannot delete their own plan');
 select throws_ok($$insert into plan_week(account_id,week_start) values('00000000-0000-0000-0000-0000000000a1','2026-11-16')$$,'42501',null,'runner cannot insert a week directly');
-select throws_ok($$update avatar set shorts_style='checkered'$$,'23514',null,'cannot wear shorts you do not own');
+select throws_ok($$update avatar set runner='costume'$$,'23514',null,'cannot wear a runner you do not own');
+select throws_ok($$update avatar set runner='nope'$$,'23514',null,'nor a runner that does not exist');
 select throws_ok($$update runner_profile set birth_year=extract(year from current_date)::int-17$$,'23514',null,'18+ only');
 
 -- active coach

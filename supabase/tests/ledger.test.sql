@@ -10,7 +10,7 @@ insert into auth.users (id, email) values
 insert into account (id,nickname,real_name,is_coach) values
  ('00000000-0000-0000-0000-0000000000a1','l_one','Test One',false),('00000000-0000-0000-0000-0000000000a2','l_two','Test Two',false),
  ('00000000-0000-0000-0000-0000000000c1','l_coach','Test Coach',true);
-insert into avatar select id,'male','street','a','b','c','none','d','charcoal','street','f' from account where nickname like 'l\_%';
+insert into avatar (account_id,runner) select id,'street' from account where nickname like 'l\_%';
 -- Started on a Monday three weeks ago.
 insert into runner_profile (account_id,sex,birth_year,distance_class,category,has_data,run_days,long_run_day,goal_pace_s,class_chosen_on)
  select id,'men',1990,'10k','trail',true,'{tue,sat}','sat',300,date_trunc('week',current_date)::date-21 from account where nickname in ('l_one','l_two');
@@ -30,7 +30,7 @@ create function pg_temp.settle() returns text language plpgsql as $$ begin perfo
 
 set local role anon;
 select throws_ok($$select settle_rewards(current_date)$$,'42501',null,'logged out cannot settle');
-select throws_ok($$select buy_shorts('cobalt',current_date)$$,'42501',null,'logged out cannot buy');
+select throws_ok($$select buy_runner('sprinter',current_date)$$,'42501',null,'logged out cannot buy');
 select throws_ok($$select switch_distance('5k',current_date)$$,'42501',null,'logged out cannot switch');
 select throws_ok($$select save_plan_weeks('[]',current_date)$$,'42501',null,'logged out cannot save a plan');
 
@@ -79,16 +79,36 @@ select settle_rewards(current_date+300);
 select is(pg_temp.total(),'224 xp 90 coins','a faked date earns nothing');
 
 -- Shop
-select throws_ok($$select buy_shorts('checkered',current_date)$$,'23514',null,'100 coins is more than 90');
-select throws_ok($$select buy_shorts('charcoal',current_date)$$,'22023',null,'free shorts are not for sale');
-select throws_ok($$select buy_shorts('nope',current_date)$$,'22023',null,'unknown shorts');
-select lives_ok($$select buy_shorts('cobalt',current_date)$$,'buying works');
-select is((select shorts_style from avatar where account_id=auth.uid()),'cobalt','and puts them on');
+select throws_ok($$select buy_runner('sprinter',current_date)$$,'23514',null,'150 coins is more than 90');
+select throws_ok($$select buy_runner('marathon',current_date)$$,'22023',null,'free runners are not for sale');
+select throws_ok($$select buy_runner('nope',current_date)$$,'22023',null,'unknown runner');
+select throws_ok($$select buy_shorts('cobalt',current_date)$$,'42883',null,'shorts are not sold any more');
+reset role;
+insert into ledger_entry(account_id,kind,coins,source_key) values('00000000-0000-0000-0000-0000000000a1','gift',110,'test-shop');
+-- The same prices as src/config/runners.ts (ledger.test.ts checks the migration text against it).
+select results_eq(
+  $$select price, string_agg(id, ',' order by id) from private.shop_item group by price order by price$$,
+  $$values
+    (0,'couch-to-5k,gym-bro,gym-girlie,marathon,old-shirt,street,trail-runner'),
+    (150,'barefoot,data-nerd,dog-runner,early-bird,retro,run-club,sprinter,triathlete,winter'),
+    (300,'costume,influencer,medal-collector,super-shoe,ultra')$$,
+  'runner prices: 7 free, 9 at 150, 5 at 300');
+set local role authenticated;
+select lives_ok($$select buy_runner('sprinter',current_date)$$,'buying works');
+select is((select runner from avatar where account_id=auth.uid()),'sprinter','and puts it on');
 select is(pg_temp.total(),'224 xp 50 coins','for exactly the price, and no XP is spent');
-select throws_ok($$select buy_shorts('cobalt',current_date)$$,'23505',null,'never charged twice');
-select lives_ok($$update avatar set shorts_style='charcoal' where account_id=auth.uid()$$,'wearing free shorts');
-select lives_ok($$update avatar set shorts_style='cobalt' where account_id=auth.uid()$$,'wearing bought shorts');
-select throws_ok($$update avatar set shorts_style='volt' where account_id=auth.uid()$$,'23514',null,'not wearing others');
+select throws_ok($$select buy_runner('sprinter',current_date)$$,'23505',null,'never charged twice');
+select lives_ok($$update avatar set runner='street' where account_id=auth.uid()$$,'wearing a free runner');
+select lives_ok($$update avatar set runner='sprinter' where account_id=auth.uid()$$,'wearing a bought runner');
+select throws_ok($$update avatar set runner='costume' where account_id=auth.uid()$$,'23514',null,'not wearing others');
+select throws_ok($$select private.pay_back_shorts()$$,'42501',null,'nobody can trigger the payback');
+-- Shorts bought before pixel runners: the coins come back, once.
+reset role;
+insert into ledger_entry(account_id,kind,coins,source_key,item) values('00000000-0000-0000-0000-0000000000a1','shorts',-40,'shorts:cobalt','cobalt');
+select private.pay_back_shorts(); select private.pay_back_shorts();
+set local role authenticated;
+select is(pg_temp.total(),'224 xp 50 coins','shorts are paid back in full');
+select is((select count(*)::int from ledger_entry where kind='payback'),1,'and only once');
 select throws_ok($$select 1 from private.shop_item$$,'42501',null,'prices are not editable or readable');
 select throws_ok($$select private.balance('00000000-0000-0000-0000-0000000000a2')$$,'42501',null,'nobody reads another balance');
 

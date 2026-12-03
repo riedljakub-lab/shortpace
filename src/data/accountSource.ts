@@ -71,16 +71,13 @@ export async function loadAccount(db: SupabaseClient, userId: string): Promise<D
   }
   const settleNow = async (): Promise<Rewards> => {
     await call('settle_rewards', { p_today: todayIso() })
-    const [rows, now] = await Promise.all([
-      all('ledger_entry', 'earned_on'),
-      one('avatar', 'account_id'),
-    ])
-    return { events: rowsToEvents(rows), wallet: rowsToWallet(rows, now?.shorts_style) }
+    const rows = await all('ledger_entry', 'earned_on')
+    return { events: rowsToEvents(rows), wallet: rowsToWallet(rows) }
   }
 
   // Save weeks that don't exist yet, then pay rewards (they depend on the saved weeks).
   let weeks: DataSource['weeks'] = []
-  let rewards: Rewards = { events: [], wallet: rowsToWallet([], null) }
+  let rewards: Rewards = { events: [], wallet: rowsToWallet([]) }
   if (profile) {
     const stored = await all('plan_week', 'week_start')
     const missing = missingWeeks(
@@ -109,14 +106,14 @@ export async function loadAccount(db: SupabaseClient, userId: string): Promise<D
     wallet: rewards.wallet,
     bank: {
       settle: () => settleNow().catch(() => null),
-      buyShorts: async (id) => {
-        const { error } = await db.rpc('buy_shorts', { p_item: id, p_today: todayIso() })
+      buyRunner: async (id) => {
+        const { error } = await db.rpc('buy_runner', { p_item: id, p_today: todayIso() })
         return !error
       },
-      wearShorts: async (id) => {
+      wearRunner: async (id) => {
         const { data, error } = await db
           .from('avatar')
-          .update({ shorts_style: id })
+          .update({ runner: id })
           .eq('account_id', userId)
           .select('account_id')
         return !error && data.length === 1

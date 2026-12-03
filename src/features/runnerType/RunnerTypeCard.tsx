@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { runnerClassName, runnerClassOf, type Look } from '../../config/look'
+import { runnerName, type Look } from '../../config/look'
+import { runnerOf } from '../../config/runners'
 import { REVEAL_AFTER_RUNS, RUNNER_TYPES, TYPE_RULES } from '../../config/runnerTypes'
 import { classifyRunner } from '../../domain/runnerType'
 import type { Run } from '../../domain/types'
@@ -29,7 +30,7 @@ export function RunnerTypeCard({ runs, look }: { runs: readonly Run[]; look: Loo
     if (revealed) resultRef.current?.focus()
   }, [revealed])
 
-  const picked = runnerClassName(look)
+  const picked = runnerName(look)
 
   return (
     <section
@@ -72,7 +73,7 @@ export function RunnerTypeCard({ runs, look }: { runs: readonly Run[]; look: Loo
         <>
           <p ref={resultRef} tabIndex={-1} className="text-lg outline-none">
             You picked <strong>{picked}</strong>.{' '}
-            {RUNNER_TYPES.find((t) => t.id === runnerClassOf(look).type)?.name === result.name
+            {RUNNER_TYPES.find((t) => t.id === runnerOf(look.runner).runsLike)?.name === result.name
               ? 'Your data agrees: '
               : 'Your data says: '}
             <strong className="text-2xl">{result.name}</strong>

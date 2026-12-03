@@ -1,6 +1,5 @@
 // Onboarding answers while the user is still filling them in, plus validation per step.
 // Text inputs stay as strings here; they become numbers only in draftToProfile().
-import type { ShortsStyleId } from '../../config/cosmetics'
 import type { DistanceClassId } from '../../config/distances'
 import { DEFAULT_LOOK, type Look } from '../../config/look'
 import { PROFILE_LIMITS } from '../../config/profileRules'
@@ -25,7 +24,6 @@ export type BaselineKind = Baseline['kind']
 export interface OnboardingDraft {
   nickname: string
   look: Look
-  shorts: ShortsStyleId
   distanceClass: DistanceClassId | null
   realName: string
   isCoach: boolean
@@ -56,11 +54,10 @@ export type DraftErrors = Partial<Record<keyof OnboardingDraft, string>>
 export const INITIAL_DRAFT: OnboardingDraft = {
   nickname: '',
   look: DEFAULT_LOOK,
-  shorts: 'navy',
   distanceClass: null,
   realName: '',
   isCoach: false,
-  sex: null, // asked in step 1; also sets the avatar's body
+  sex: null, // asked in step 1: sets the race category
   birthYear: null,
   category: null,
   hasData: null,
@@ -249,18 +246,7 @@ export function draftToAccount(d: OnboardingDraft, now: Date = new Date()) {
     real_name: d.realName.trim(),
     is_coach: d.isCoach,
     adult: d.adult,
-    avatar: {
-      body: d.look.body,
-      class: d.look.runnerClass,
-      skin: d.look.skin,
-      hair: d.look.hair,
-      hair_color: d.look.hairColor,
-      facial_hair: d.look.facialHair,
-      shirt_color: d.look.shirtColor,
-      shorts_style: d.shorts,
-      shoe_type: d.look.shoeType,
-      shoe_color: d.look.shoeColor,
-    },
+    avatar: { runner: d.look.runner },
     runner: {
       sex: p.sex,
       birth_year: d.birthYear,

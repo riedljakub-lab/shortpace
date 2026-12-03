@@ -1,8 +1,7 @@
 import { Link } from 'react-router'
-import { shortsStyle } from '../../config/cosmetics'
 import { useData } from '../../data/dataContext'
 import type { CoachDesk } from '../../data/coachDesk'
-import { Avatar } from '../../ui/Avatar'
+import { RunnerAvatar } from '../../ui/RunnerAvatar'
 import { EmptyState, PageHead } from '../../ui/Card'
 import { PeopleIcon } from '../../ui/icons'
 import { CoachError, CoachLoading } from './CoachLoad'
@@ -35,14 +34,7 @@ export function TraineesPage({ title = 'Trainees' }: { title?: string }) {
                 to={`/coach/plan/${t.id}`}
                 className="flex items-center gap-4 rounded-xl border border-hairline bg-surface p-4 shadow-card transition-colors hover:border-accent"
               >
-                <Avatar
-                  look={t.look}
-                  inseamCm={20}
-                  shortsColor={shortsStyle(t.shorts).color}
-                  shortsPattern={shortsStyle(t.shorts).pattern}
-                  decorative
-                  className="h-20 w-auto shrink-0 rounded-md bg-canvas p-1"
-                />
+                <RunnerAvatar runner={t.look.runner} level={1} crop="square" size={48} decorative />
                 <span className="min-w-0">
                   <span className="block truncate text-lg font-semibold">{t.nickname}</span>{' '}
                   <span className="block truncate text-muted">{t.realName}</span>

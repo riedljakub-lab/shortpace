@@ -46,8 +46,8 @@ function show(result: () => Promise<ProfileSaved>, profile: Profile = SAMPLE_PRO
     events: [],
     bank: {
       settle: async () => null,
-      buyShorts: async () => true,
-      wearShorts: async () => true,
+      buyRunner: async () => true,
+      wearRunner: async () => true,
       switchDistance: async () => true,
       loadWeeks: async () => null,
       updateProfile,
@@ -95,14 +95,17 @@ describe('editing the profile in an account', () => {
     expect(screen.getByRole('button', { name: /^Birth year 1992/ })).toBeInTheDocument()
     type('Nickname', ' Newname ')
     fireEvent.click(screen.getByRole('radio', { name: 'Men' }))
-    fireEvent.click(screen.getByRole('radio', { name: 'Bald' }))
+    expect(screen.getByRole('heading', { name: /^Your runner: / })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Shop' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/shop$/),
+    )
     await save()
     expect(s.updateProfile).toHaveBeenCalledWith(
       expect.objectContaining({
         nickname: 'Newname',
         real_name: 'Test Person',
         is_coach: true,
-        avatar: expect.objectContaining({ hair: 'bald' }),
         runner: expect.objectContaining({ sex: 'men', birth_year: 1992 }),
       }),
     )
@@ -177,10 +180,7 @@ describe('editing the profile in an account', () => {
 describe('profile draft', () => {
   const draft = draftFrom(SAMPLE_PROFILE, ACCOUNT)
   it('changing nothing changes nothing', () => {
-    expect(applyDraft(SAMPLE_PROFILE, draft)).toEqual({
-      ...SAMPLE_PROFILE,
-      look: { ...SAMPLE_PROFILE.look, body: 'female' },
-    })
+    expect(applyDraft(SAMPLE_PROFILE, draft)).toEqual(SAMPLE_PROFILE)
     expect(validateProfile(draft, true)).toEqual({})
   })
   it('keeps a long-run day unless the run days change', () => {
@@ -194,9 +194,9 @@ describe('profile draft', () => {
     expect(validateProfile(guest, false)).not.toHaveProperty('nickname')
     expect(validateProfile(guest, true)).toHaveProperty('nickname')
   })
-  it('the body follows the race category, even if the look says otherwise', () => {
+  it('the race category never changes the runner', () => {
     const men = applyDraft(SAMPLE_PROFILE, { ...draft, sex: 'men' })
-    expect(men?.look.body).toBe('male')
+    expect(men?.look).toEqual(SAMPLE_PROFILE.look)
   })
   it('needs a real name in an account', () => {
     expect(validateProfile({ ...draft, realName: ' x ' }, true)).toHaveProperty('realName')
@@ -215,9 +215,9 @@ describe('profile draft', () => {
     expect(status({ ...unknown, goalPaceSecPerKm: 200 })).toBe('over-ambitious')
     expect(status(unknown, [])).toBe('unchecked')
   })
-  it('never touches shorts, distance or start date', () => {
+  it('never touches the runner, distance or start date', () => {
     const sent = JSON.stringify(draftToUpdate(SAMPLE_PROFILE, draft, [], '2026-11-30'))
-    expect(sent).not.toMatch(/shorts|distance|class_chosen/)
+    expect(sent).not.toMatch(/avatar|runner"?:"|distance|class_chosen/)
   })
 })
 

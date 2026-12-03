@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useData } from '../../data/dataContext'
+import type { RunnerId } from '../../config/runners'
 import { LevelUpMoment } from './LevelUpMoment'
 
 /**
@@ -7,7 +8,7 @@ import { LevelUpMoment } from './LevelUpMoment'
  * First visit: remembers the current level quietly (nothing to celebrate yet).
  * Level went down (regress): remembers quietly too, so coming back up is celebrated again.
  */
-export function LevelUpGate({ level }: { level: number }) {
+export function LevelUpGate({ level, runner }: { level: number; runner?: RunnerId }) {
   const { source } = useData()
   const [lastSeen, setLastSeen] = useState(() => source.lastSeenLevel())
 
@@ -21,6 +22,7 @@ export function LevelUpGate({ level }: { level: number }) {
     <LevelUpMoment
       from={lastSeen}
       to={level}
+      runner={runner}
       onDone={() => {
         source.setLastSeenLevel(level)
         setLastSeen(level)

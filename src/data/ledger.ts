@@ -1,6 +1,6 @@
 // Turns stored rows (ledger entries, plan sessions) into what the screens already understand.
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { SHORTS_STYLE_IDS, DEFAULT_SHORTS, type ShortsStyleId } from '../config/cosmetics'
+import { isRunnerId } from '../config/runners'
 import type { DistanceClassId } from '../config/distances'
 import { PLAN_RULES } from '../config/planRules'
 import { addDays, mondayOf, WEEKDAY_IDS } from '../domain/dates'
@@ -34,16 +34,17 @@ export function rowsToEvents(rows: readonly Row[]): EarningEvent[] {
     .sort((a, b) => a.date.localeCompare(b.date))
 }
 
-export function rowsToWallet(rows: readonly Row[], wearing: unknown): Wallet {
+/** Purchases only. Shorts bought earlier and their payback cancel out, so both are left out. */
+export function rowsToWallet(rows: readonly Row[]): Wallet {
   const purchases = rows.flatMap((r): Purchase[] => {
     const base = { id: String(r.id), date: String(r.earned_on), cost: -Number(r.coins) }
-    if (r.kind === 'shorts') return [{ ...base, kind: 'shorts', itemId: r.item as ShortsStyleId }]
+    if (r.kind === 'runner' && isRunnerId(r.item))
+      return [{ ...base, kind: 'runner', itemId: r.item }]
     if (r.kind !== 'class-switch') return []
     const [from, to] = String(r.item).split('>') as [DistanceClassId, DistanceClassId]
     return [{ ...base, kind: 'class-switch', from, to }]
   })
-  const known = SHORTS_STYLE_IDS.find((id) => id === wearing)
-  return { purchases, equippedShorts: known ?? DEFAULT_SHORTS }
+  return { purchases }
 }
 
 /** Weeks from the start until this week that were never saved (you were away, or it's a new week). */
