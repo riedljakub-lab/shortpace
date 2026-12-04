@@ -50,7 +50,7 @@ export function Logo({ sub }: { sub?: string }) {
   return (
     <span className="flex items-center gap-2.5 text-ink">
       <LogoTile />
-      <span className="min-w-0">
+      <span className="min-w-0 max-[359px]:sr-only">
         <span className="block font-display text-xl leading-6 font-extrabold tracking-tight">
           ShortPace
         </span>

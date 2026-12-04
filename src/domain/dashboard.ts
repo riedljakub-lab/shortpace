@@ -12,7 +12,7 @@ import { paceFromTime } from './pace'
 import type { Profile, Run } from './types'
 
 const pace = (r: Run) => paceFromTime(r.durationSec, r.distanceKm)
-type PaceOf = (run: Run) => number
+export type PaceOf = (run: Run) => number
 
 /**
  * The pace to hold against the goal: climbing counts as extra distance. Where the goal check took

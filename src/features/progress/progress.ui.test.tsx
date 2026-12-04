@@ -31,6 +31,35 @@ const setToday = (iso: string) => {
   vi.setSystemTime(new Date(y, m - 1, d, 12))
 }
 
+describe('Pace vs goal on Home', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    vi.useFakeTimers({ toFake: ['Date'] })
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('asks for 3 runs before showing an average', () => {
+    setToday('2026-09-10')
+    openHome(series('2026-09-09', 2, 360))
+    expect(screen.getByText('Log 3 runs to see your progress')).toBeInTheDocument()
+  })
+
+  it('shows the average of the last 5 runs, how far along you are, and the trend in words', () => {
+    setToday('2026-11-12')
+    openHome([
+      ...series('2026-10-01', 5, 360),
+      ...series('2026-10-21', 5, 340),
+      ...series('2026-11-10', 5, 330),
+    ])
+    expect(screen.getByText('5:30')).toBeInTheDocument()
+    expect(screen.getByText(/goal 5:15/)).toBeInTheDocument()
+    expect(screen.getByText('67% of the way from your start, 15 s/km to go')).toBeInTheDocument()
+    expect(screen.getByText(/10 s\/km closer/)).toHaveTextContent(
+      '10 s/km closer than your 5 runs before',
+    )
+  })
+})
+
 describe('Shorts progression on Home', () => {
   beforeEach(() => {
     localStorage.clear()

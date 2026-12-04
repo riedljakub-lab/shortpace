@@ -1,5 +1,5 @@
 // Which badges you have earned and how far you are from the rest. Rules: config/badges.ts.
-import { BADGES, type BadgeRule } from '../config/badges'
+import { BADGES, type BadgeId, type BadgeRule } from '../config/badges'
 import { PAYING_RUNS } from '../config/economy'
 import type { EarningEvent } from './economy'
 import { checkSpike } from './guard'
@@ -75,7 +75,7 @@ function measure(rule: BadgeRule, s: BadgeStats): { have: number; need: number; 
 }
 
 export interface BadgeView {
-  id: string
+  id: BadgeId
   name: string
   about: string
   earned: boolean

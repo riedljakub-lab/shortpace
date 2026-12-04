@@ -6,6 +6,7 @@ import { todayIso, weekdayLabel, WEEKDAYS } from '../domain/dates'
 import { formatPace } from '../domain/pace'
 import { longestRecentKm } from '../domain/history'
 import { progression } from '../domain/levels'
+import { goalProgress } from '../domain/goalProgress'
 import { usePlanWeeks } from '../plan/usePlanWeeks'
 import { weekPlanFor } from '../data/ledger'
 import { sessionTarget } from '../features/plan/sessionText'
@@ -76,7 +77,9 @@ export function HomePage() {
       <ProgressCard
         progress={progress}
         coinBalance={coinBalance(progress.coins, wallet)}
-        art={<RunnerAvatar runner={profile.look.runner} level={progress.level} size={128} />}
+        goal={goalProgress(profile, runs, today)}
+        goalPaceSec={profile.goalPaceSecPerKm}
+        art={<RunnerAvatar runner={profile.look.runner} level={progress.level} size={96} />}
       />
 
       {todaysSession ? (

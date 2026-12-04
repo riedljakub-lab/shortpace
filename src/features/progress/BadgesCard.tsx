@@ -1,19 +1,21 @@
+import type { BadgeId } from '../../config/badges'
 import type { BadgeView } from '../../domain/badges'
+import { BADGE_PIXELS, pixelBadge } from '../../ui/pixelBadges'
 
-function Medal({ earned }: { earned: boolean }) {
+function PixelBadge({ id, earned }: { id: BadgeId; earned: boolean }) {
   return (
     <svg
-      viewBox="0 0 24 24"
-      className={`size-8 shrink-0 ${earned ? 'text-highlight' : 'text-control'}`}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinejoin="round"
+      viewBox={`0 0 ${BADGE_PIXELS} ${BADGE_PIXELS}`}
+      width={BADGE_PIXELS * 3}
+      height={BADGE_PIXELS * 3}
+      shapeRendering="crispEdges"
+      className="shrink-0"
       aria-hidden="true"
       focusable="false"
     >
-      <path d="M8 2h8l-2 6h-4Z" />
-      <circle cx="12" cy="15" r="6" fill={earned ? 'currentColor' : 'none'} />
+      {pixelBadge(id, earned).map((p) => (
+        <rect key={`${p.x},${p.y}`} x={p.x} y={p.y} width={p.w} height={1} fill={p.fill} />
+      ))}
     </svg>
   )
 }
@@ -25,7 +27,7 @@ export function BadgesCard({ badges }: { badges: BadgeView[] }) {
   return (
     <section
       aria-labelledby="badges-heading"
-      className="flex flex-col gap-4 rounded-xl border border-hairline bg-surface shadow-card p-5"
+      className="flex flex-col gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card"
     >
       <div>
         <h2 id="badges-heading" className="text-xl font-bold">
@@ -36,22 +38,28 @@ export function BadgesCard({ badges }: { badges: BadgeView[] }) {
         </h2>
         <p className="text-sm text-muted">Yours to keep. They earn no XP or coins.</p>
       </div>
-      <ul className="grid gap-2 sm:grid-cols-2">
+      <ul className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3 sm:grid-cols-4">
         {sorted.map((b) => (
           <li
             key={b.id}
-            className={`flex min-w-0 items-start gap-3 rounded-lg p-3 ${b.earned ? 'bg-accent-soft' : 'border border-dashed border-line'}`}
+            className={`flex min-w-0 flex-col items-center gap-1.5 rounded-lg p-2 pt-3 text-center ${b.earned ? 'bg-accent-soft' : 'border border-dashed border-line'}`}
           >
-            <Medal earned={b.earned} />
-            <span className="min-w-0">
-              <span className={`block font-semibold ${b.earned ? '' : 'text-muted'}`}>
-                {b.name}
-                <span className="sr-only">{b.earned ? ', earned' : ', not yet'}</span>
-              </span>
-              <span className="block text-sm text-muted">
-                {b.about}
-                {b.earned ? '' : ` ${b.progress}.`}
-              </span>
+            <PixelBadge id={b.id} earned={b.earned} />
+            <span
+              className={`text-sm leading-tight font-semibold break-words ${b.earned ? '' : 'text-muted'}`}
+            >
+              {b.name}
+              <span className="sr-only">{b.earned ? ', earned' : ', not yet'}</span>
+            </span>
+            <span className="text-xs leading-snug text-muted">
+              {b.earned ? (
+                b.about
+              ) : (
+                <>
+                  <span className="sr-only">{b.about} </span>
+                  {b.progress}
+                </>
+              )}
             </span>
           </li>
         ))}
