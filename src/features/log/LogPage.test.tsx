@@ -4,13 +4,13 @@ import App from '../../App'
 import { PROFILE_KEY, PROFILE_VERSION, RUNS_KEY } from '../../storage/storage'
 import { SAMPLE_PROFILE, sampleRun } from '../../test/fixtures'
 
-function openLog(runs = [] as ReturnType<typeof sampleRun>[]) {
+function openLog(runs = [] as ReturnType<typeof sampleRun>[], hash = '#/log') {
   localStorage.setItem(
     PROFILE_KEY,
     JSON.stringify({ version: PROFILE_VERSION, profile: SAMPLE_PROFILE }),
   )
   localStorage.setItem(RUNS_KEY, JSON.stringify({ version: 1, runs }))
-  window.location.hash = '#/log'
+  window.location.hash = hash
   render(<App />)
 }
 
@@ -21,6 +21,37 @@ const savedRuns = () => JSON.parse(localStorage.getItem(RUNS_KEY) ?? '{}').runs
 describe('Log a run', () => {
   beforeEach(() => localStorage.clear())
   afterEach(() => vi.restoreAllMocks())
+
+  it('"Did it" on the plan arrives with date, km and type filled in; you add time and effort', () => {
+    openLog([], '#/log?date=2026-11-20&km=8.5&type=long')
+    expect(screen.getByLabelText('Date')).toHaveValue('2026-11-20')
+    expect(screen.getByLabelText('Distance (km)')).toHaveValue('8.5')
+    expect(screen.getByRole('radio', { name: /^Long/ })).toBeChecked()
+    expect(screen.getByLabelText(/^Time/)).toHaveFocus()
+  })
+
+  it('a timed session (no km) starts in Distance', () => {
+    openLog([], '#/log?date=2026-11-20&type=easy')
+    expect(screen.getByLabelText('Distance (km)')).toHaveFocus()
+  })
+
+  it('saves what you finish, and every prefilled value is yours to change', () => {
+    openLog([], '#/log?date=2026-11-20&km=8&type=easy')
+    type('Date', '2026-11-20')
+    type('Distance (km)', '8.5')
+    fireEvent.click(screen.getByRole('radio', { name: /^Long/ }))
+    type(/^Time/, '50:00')
+    fireEvent.click(screen.getByRole('radio', { name: 'Effort 6 of 10' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
+    expect(savedRuns()).toEqual([
+      expect.objectContaining({
+        date: '2026-11-20',
+        distanceKm: 8.5,
+        durationSec: 3000,
+        type: 'long',
+      }),
+    ])
+  })
 
   it('saves a run, shows the pace and lists it', () => {
     openLog()

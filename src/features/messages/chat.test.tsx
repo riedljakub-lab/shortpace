@@ -391,6 +391,20 @@ describe('writing', () => {
     expect(screen.getByLabelText('Your message')).toHaveValue('')
     expect(d.chats).toHaveBeenCalledTimes(1)
   })
+  it('"Adjust" on the plan starts the message; you finish it, nothing is sent by itself', async () => {
+    const d = makeDesk([chat()], [])
+    const draft = 'About Wed 2 Dec, Easy run 8 km: '
+    await open(d.desk, `/messages/x?${new URLSearchParams({ draft })}`)
+    const box = screen.getByLabelText('Your message')
+    expect(box).toHaveValue(draft)
+    expect(box).toHaveFocus()
+    expect(d.send).not.toHaveBeenCalled()
+  })
+  it('a planted draft is cut to 300 characters', async () => {
+    const d = makeDesk([chat()], [])
+    await open(d.desk, `/messages/x?${new URLSearchParams({ draft: 'x'.repeat(5000) })}`)
+    expect((screen.getByLabelText('Your message') as HTMLTextAreaElement).value).toHaveLength(300)
+  })
   it.each([
     ['too-many', /Wait a while/],
     ['closed', /chat is closed/],

@@ -5,6 +5,7 @@ import {
   liveIntensity,
   livePace,
   parseSplits,
+  prefilledRunDraft,
   validateRunDraft,
   type RunDraft,
 } from './runDraft'
@@ -147,5 +148,34 @@ describe('beats', () => {
     expect(live('')).toBeNull()
     expect(live('143', '100')).toBeNull()
     expect(live('999')).toBeNull()
+  })
+})
+
+describe('prefilled from the plan ("Did it")', () => {
+  const today = '2026-12-03'
+  const from = (query: string) => prefilledRunDraft(new URLSearchParams(query), today)
+
+  it('takes date, distance and type, never the time', () => {
+    expect(from('date=2026-12-01&km=8.5&type=long')).toMatchObject({
+      date: '2026-12-01',
+      distanceKm: '8.5',
+      type: 'long',
+      duration: '',
+    })
+  })
+  it('a future, impossible or missing date becomes today', () => {
+    expect(from('date=2026-12-04').date).toBe(today)
+    expect(from('date=2026-02-30').date).toBe(today)
+    expect(from('date=yesterday').date).toBe(today)
+    expect(from('').date).toBe(today)
+  })
+  it('an impossible distance stays empty, an unknown type stays Easy', () => {
+    expect(from('km=0').distanceKm).toBe('')
+    expect(from('km=-5').distanceKm).toBe('')
+    expect(from('km=301').distanceKm).toBe('')
+    expect(from('km=300').distanceKm).toBe('300')
+    expect(from('km=lots').distanceKm).toBe('')
+    expect(from('type=sprint').type).toBe('easy')
+    expect(from('').type).toBe('easy')
   })
 })

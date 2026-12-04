@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Navigate } from 'react-router'
+import { Link, Navigate } from 'react-router'
 import { PLAN_IS_DRAFT } from '../../config/planRules'
 import {
   addDays,
@@ -27,7 +27,10 @@ import { useWallet } from '../../wallet/walletContext'
 import { LevelUpGate } from '../progress/LevelUpGate'
 import { Button } from '../../ui/Button'
 import { GuardNotice, RestDayAlert } from '../guard/GuardNotice'
-import { MAX_WEEKS_AHEAD, sessionTarget } from './sessionText'
+import { adjustText, dayAction, logLinkFor, MAX_WEEKS_AHEAD, sessionTarget } from './sessionText'
+import { useChat } from '../../chat/chatContext'
+import { buttonClass } from '../../ui/buttonClass'
+import { CheckIcon, LogIcon, MessageIcon } from '../../ui/icons'
 import { useAchievements } from '../../progress/useAchievements'
 import { streakText, weekText } from '../progress/streakText'
 
@@ -45,10 +48,15 @@ function DayCard({
   day,
   isToday,
   warning,
+  action,
+  coachChat,
 }: {
   day: DayPlan
   isToday: boolean
   warning: GuardMessage | null
+  action: 'done' | 'todo' | null
+  /** Your chat with your coach, if you have one: "Adjust" writes there. */
+  coachChat: string | null
 }) {
   const { session } = day
   const target = sessionTarget(session)
@@ -95,12 +103,45 @@ function DayCard({
               Today
             </Badge>
           ) : null}
+          {action === 'done' ? (
+            <Badge tone="success" icon={<CheckIcon width={14} height={14} strokeWidth={2.5} />}>
+              Done
+            </Badge>
+          ) : null}
         </p>
-        {day.editedByCoach ? <p className="text-sm font-semibold">Edited by your coach</p> : null}
+        {day.editedByCoach ? (
+          <p>
+            <Badge tone="accent" dot>
+              From your coach
+            </Badge>
+          </p>
+        ) : null}
         <p className="text-sm wrap-anywhere whitespace-pre-line text-muted">{session.detail}</p>
         {warning ? (
           <div className="mt-2">
             <GuardNotice message={warning} />
+          </div>
+        ) : null}
+        {action === 'todo' ? (
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Link
+              to={logLinkFor(day)}
+              aria-label={`Did it: log ${session.title}, ${formatShortDate(day.date)}`}
+              className={buttonClass('primary', 'sm')}
+            >
+              <LogIcon width={16} height={16} />
+              Did it
+            </Link>
+            {coachChat ? (
+              <Link
+                to={`${coachChat}?${new URLSearchParams({ draft: adjustText(day) }).toString()}`}
+                aria-label={`Adjust: message your coach about ${session.title}, ${formatShortDate(day.date)}`}
+                className={buttonClass('secondary', 'sm')}
+              >
+                <MessageIcon width={16} height={16} />
+                Adjust
+              </Link>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -200,6 +241,8 @@ export function PlanPage() {
   const { events } = useWallet()
   const [weeksAhead, setWeeksAhead] = useState(0)
   const achievements = useAchievements(weeks)
+  const { chats } = useChat()
+  const coachChatId = chats?.find((c) => !c.iAmCoach && c.active)?.id
 
   if (!profile) return <Navigate to="/onboarding" replace />
 
@@ -299,6 +342,8 @@ export function PlanPage() {
               day={day}
               isToday={day.date === today}
               warning={warningFor(day)}
+              action={dayAction(day, today, runs)}
+              coachChat={coachChatId ? `/messages/${coachChatId}` : null}
             />
           ))}
         </ol>

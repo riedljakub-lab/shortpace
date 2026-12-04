@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest'
+import type { DayPlan, PlannedSession } from '../../domain/plan'
+import { adjustText, dayAction, logLinkFor } from './sessionText'
+
+const session = (over: Partial<PlannedSession> = {}): PlannedSession => ({
+  kind: 'easy',
+  title: 'Easy run',
+  detail: '',
+  hard: false,
+  targetKm: 8,
+  ...over,
+})
+const day = (date: string, over: Partial<PlannedSession> = {}, extra: Partial<DayPlan> = {}) =>
+  ({ day: 'wed', date, session: session(over), ...extra }) as DayPlan
+
+describe('what a plan day asks of you', () => {
+  const today = '2026-12-03'
+  it('a planned run today or earlier without a run is to do; with a run it is done', () => {
+    expect(dayAction(day('2026-12-03'), today, [])).toBe('todo')
+    expect(dayAction(day('2026-12-01'), today, [])).toBe('todo')
+    expect(dayAction(day('2026-12-01'), today, [{ date: '2026-12-01' }])).toBe('done')
+  })
+  it('asks nothing of future days, rest, strength or removed sessions', () => {
+    expect(dayAction(day('2026-12-04'), today, [])).toBeNull()
+    expect(dayAction(day(today, { kind: 'rest' }), today, [])).toBeNull()
+    expect(dayAction(day(today, { kind: 'strength' }), today, [])).toBeNull()
+    expect(dayAction(day(today, {}, { free: true }), today, [])).toBeNull()
+  })
+  it('long and quality sessions are runs too', () => {
+    expect(dayAction(day(today, { kind: 'long' }), today, [])).toBe('todo')
+    expect(dayAction(day(today, { kind: 'quality' }), today, [])).toBe('todo')
+  })
+})
+
+describe('"Did it" and "Adjust"', () => {
+  it('"Did it" opens Log with date, km and the run type', () => {
+    expect(logLinkFor(day('2026-12-03'))).toBe('/log?date=2026-12-03&type=easy&km=8')
+    expect(logLinkFor(day('2026-12-03', { kind: 'quality', targetKm: 6.5 }))).toBe(
+      '/log?date=2026-12-03&type=fast&km=6.5',
+    )
+    expect(
+      logLinkFor(day('2026-12-03', { kind: 'long', targetKm: undefined, targetMin: 90 })),
+    ).toBe('/log?date=2026-12-03&type=long')
+  })
+  it('"Adjust" starts a message about that session, for you to finish', () => {
+    expect(adjustText(day('2026-12-03'))).toBe('About Thu 3 Dec, Easy run 8 km: ')
+    expect(adjustText(day('2026-12-03', { title: 'Hills', targetKm: 6, targetMin: 45 }))).toBe(
+      'About Thu 3 Dec, Hills 6 km · 45 min: ',
+    )
+  })
+})

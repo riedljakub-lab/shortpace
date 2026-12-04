@@ -174,7 +174,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
         <div className="flex flex-col gap-3">
           <TextField
             id="goalPace"
-            label="Goal pace (min/km)"
+            label="Goal pace (min:sec per km)"
             hint={`For the ${distanceClass(profile.distanceClass).label}, like 5:30.`}
             autoComplete="off"
             value={draft.goalPace}

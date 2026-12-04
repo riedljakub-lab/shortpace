@@ -7,7 +7,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { useChat } from '../../chat/chatContext'
 import { CHAT_PAGE, type Chat, type ChatDesk, type Message } from '../../data/chatDesk'
 import { Button } from '../../ui/Button'
@@ -64,7 +64,19 @@ function Thread({ chat, desk, back }: { chat: Chat; desk: ChatDesk; back: React.
   const [messages, setMessages] = useState<Message[] | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [hasMore, setHasMore] = useState(false)
-  const [text, setText] = useState('')
+  // "Adjust" on the plan opens the chat with the start of a message about that run.
+  const [params] = useSearchParams()
+  const draft = params.get('draft')?.slice(0, 300) ?? ''
+  const [text, setText] = useState(draft)
+  const hasDraft = draft !== ''
+  useEffect(() => {
+    if (!hasDraft) return
+    const box = document.getElementById('chat-text')
+    if (box instanceof HTMLTextAreaElement) {
+      box.focus()
+      box.setSelectionRange(box.value.length, box.value.length)
+    }
+  }, [hasDraft])
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const recorder = useRecorder()

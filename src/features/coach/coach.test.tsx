@@ -492,10 +492,48 @@ describe('the runner’s side', () => {
   )
   it('marks coach edits, and does not warn about them', () => {
     open('/', null, { weeks: [edited] })
-    expect(screen.getAllByText('Edited by your coach')).toHaveLength(1)
+    expect(screen.getAllByText('From your coach')).toHaveLength(1)
     const day = screen.getByText('Coach idea').closest('li') as HTMLElement
     expect(day).toHaveTextContent('40 km')
     expect(day).not.toHaveTextContent(/jump|longer than/i)
+  })
+  it('each planned run up to today asks: did it, or adjust it with your coach', () => {
+    const chats: Chat[] = [
+      {
+        id: '9',
+        iAmCoach: false,
+        active: true,
+        otherId: 'c',
+        otherName: 'Cora',
+        lastBody: null,
+        lastVoice: false,
+        lastMine: false,
+        lastAt: null,
+        unread: 0,
+      },
+    ]
+    render(
+      <ChatContext
+        value={{ chats, failed: false, version: 0, refresh: async () => undefined, desk: null }}
+      >
+        {tree('/', null, { weeks: [edited] })}
+      </ChatContext>,
+    )
+    const days = within(screen.getByRole('list', { name: /sessions/ })).getAllByRole('listitem')
+    const didIt = days.map((d) => within(d).queryByRole('link', { name: /^Did it/ }))
+    // Mon to Wed (today) are to do; Thursday on is not yet.
+    expect(didIt.map(Boolean)).toEqual([true, true, true, false, false, false, false])
+    expect(didIt[2]).toHaveAttribute('href', '/log?date=2026-12-02&type=easy')
+    const adjust = within(days[2] as HTMLElement).getByRole('link', { name: /^Adjust/ })
+    expect(adjust).toHaveAttribute(
+      'href',
+      `/messages/9?${new URLSearchParams({ draft: 'About Wed 2 Dec, Day 2 30 min: ' })}`,
+    )
+  })
+  it('without a coach there is only "Did it"', () => {
+    open('/', null, { weeks: [edited] })
+    expect(screen.getAllByRole('link', { name: /^Did it/ })).toHaveLength(3)
+    expect(screen.queryByRole('link', { name: /^Adjust/ })).not.toBeInTheDocument()
   })
   it('still warns about the same distance nobody edited', () => {
     const plain = week(

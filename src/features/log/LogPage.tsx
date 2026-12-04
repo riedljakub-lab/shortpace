@@ -1,6 +1,6 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { RUN_TYPES } from '../../config/runTypes'
 import { formatShortDate, isIsoDate, todayIso } from '../../domain/dates'
 import { checkSpike, restDayAdvice, spikeMessage, type GuardMessage } from '../../domain/guard'
@@ -19,6 +19,7 @@ import { PageHead } from '../../ui/Card'
 import {
   draftToRun,
   emptyRunDraft,
+  prefilledRunDraft,
   liveIntensity,
   livePace,
   newRunId,
@@ -53,7 +54,15 @@ export function LogPage() {
   // Kept after a failed save, so trying again can't log the same run twice.
   const pendingId = useRef<string | null>(null)
   const today = todayIso()
-  const [draft, setDraft] = useState<RunDraft>(() => emptyRunDraft(today))
+  // "Did it" on the plan opens this form with the date and distance filled in.
+  const [params] = useSearchParams()
+  const [draft, setDraft] = useState<RunDraft>(() => prefilledRunDraft(params, today))
+  // From the plan: start in the first field that's still empty (distance for a timed session).
+  const startIn = params.has('date') ? (draft.distanceKm ? 'run-duration' : 'run-distance') : null
+  const [firstField] = useState(startIn)
+  useEffect(() => {
+    if (firstField) document.getElementById(firstField)?.focus()
+  }, [firstField])
   const [errors, setErrors] = useState<RunDraftErrors>({})
   const [showMore, setShowMore] = useState(false)
   const [status, setStatus] = useState<{
@@ -221,8 +230,7 @@ export function LogPage() {
             />
             <TextField
               id="run-duration"
-              label="Time"
-              hint="mm:ss or h:mm:ss"
+              label="Time (mm:ss or h:mm:ss)"
               placeholder="47:00"
               autoComplete="off"
               value={draft.duration}
@@ -318,8 +326,8 @@ export function LogPage() {
               </p>
               <TextField
                 id="run-splits"
-                label="Km splits"
-                hint="Pace for each km, separated by commas, like 5:31, 5:28, 5:40. Shows where in the run you speed up or fade."
+                label="Km splits (min:sec per km)"
+                hint="Separated by commas, like 5:31, 5:28, 5:40. Shows where in the run you speed up or fade."
                 autoComplete="off"
                 value={draft.splits}
                 onChange={(e) => update({ splits: e.target.value })}

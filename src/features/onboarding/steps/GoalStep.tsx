@@ -27,8 +27,8 @@ export function GoalStep({ draft, update, errors }: StepProps) {
       </div>
       <TextField
         id="goalPace"
-        label="Goal pace (min/km)"
-        hint={`The speed you want to hold for the ${target}. Format minutes:seconds, like 5:30.`}
+        label="Goal pace (min:sec per km)"
+        hint={`The speed you want to hold for the ${target}, like 5:30.`}
         placeholder="5:30"
         autoComplete="off"
         value={draft.goalPace}

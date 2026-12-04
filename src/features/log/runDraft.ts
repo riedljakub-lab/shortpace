@@ -1,7 +1,7 @@
 // The "Log a run" form while it's being filled in, plus its validation.
 import { LOG_LIMITS as L } from '../../config/logRules'
-import type { RunType } from '../../config/runTypes'
-import { isIsoDate } from '../../domain/dates'
+import { RUN_TYPE_IDS, type RunType } from '../../config/runTypes'
+import { isCalendarDate, isIsoDate } from '../../domain/dates'
 import { formatPace, paceFromTime, parseDuration, parseKm, parsePace } from '../../domain/pace'
 import { intensityOf, personalMaxHr } from '../../domain/intensity'
 import type { Run } from '../../domain/types'
@@ -37,6 +37,22 @@ export function emptyRunDraft(today: string): RunDraft {
     notes: '',
     splits: '',
   }
+}
+
+/**
+ * The form, started from a planned run ("Did it" on the plan): `?date=2026-12-03&km=8&type=easy`.
+ * Anything odd is ignored rather than trusted: a bad or future date becomes today, an impossible
+ * distance stays empty, an unknown type stays Easy. Time is never prefilled: only you know it.
+ */
+export function prefilledRunDraft(params: URLSearchParams, today: string): RunDraft {
+  const draft = emptyRunDraft(today)
+  const date = params.get('date') ?? ''
+  if (isCalendarDate(date) && date <= today) draft.date = date
+  const km = parseKm(params.get('km') ?? '')
+  if (km && km <= L.maxDistanceKm) draft.distanceKm = String(km)
+  const type = params.get('type')
+  if (RUN_TYPE_IDS.some((t) => t === type)) draft.type = type as RunType
+  return draft
 }
 
 /** "5:31, 5:28; 5:40" → [331, 328, 340]. Commas, semicolons or spaces. null if any part is invalid. */
