@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { ChatContext, type ChatContextValue } from '../../chat/chatContext'
@@ -19,7 +19,10 @@ const anna: TraineePlan = {
   weeks: [],
 }
 
-async function open(plan: (id: string) => Promise<TraineePlan | null>) {
+async function open(
+  plan: (id: string) => Promise<TraineePlan | null>,
+  path = '/coach/runner/Anna',
+) {
   const desk = { plan: vi.fn(plan) } as unknown as CoachDesk
   const source = { coach: desk } as unknown as DataSource
   const chat = {
@@ -28,7 +31,7 @@ async function open(plan: (id: string) => Promise<TraineePlan | null>) {
   render(
     <DataContext value={{ source, reload: () => undefined }}>
       <ChatContext value={chat}>
-        <MemoryRouter initialEntries={['/coach/runner/Anna']}>
+        <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route path="coach/runner/:traineeId" element={<CoachRunnerPage />} />
           </Routes>
@@ -61,6 +64,15 @@ describe('a coach opening one runner', () => {
     expect(screen.queryByText(/^Level/)).not.toBeInTheDocument()
     expect(screen.queryByText(/XP|coins|inseam/i)).not.toBeInTheDocument()
     expect(screen.getByText('Goal')).toBeInTheDocument()
+  })
+
+  it('follows the same time range as the runner’s own dashboard', async () => {
+    await open(async () => anna, '/coach/runner/Anna?range=all')
+    const group = screen.getByRole('group', { name: 'Time range' })
+    expect(within(group).getByRole('radio', { name: 'All time' })).toBeChecked()
+    expect(screen.getByText('Runs', { selector: 'dt' }).nextSibling).toHaveTextContent('6')
+    fireEvent.click(within(group).getByRole('radio', { name: '1 year' }))
+    expect(within(group).getByRole('radio', { name: '1 year' })).toBeChecked()
   })
 
   it('says so when this is not (or no longer) your trainee', async () => {

@@ -1,18 +1,29 @@
 import type { ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { ghostCategory } from '../../config/records'
 import {
+  bucketPacePoints,
   comparablePace,
   gapByKm,
   gapByType,
   gapSummary,
   ghostGap,
-  longestVsLimit,
+  kmByPeriod,
+  longestByPeriod,
   pacePoints,
+  rangeChange,
   REGRESS_REASON_TEXT,
   regressReasons,
-  weeklyKm,
 } from '../../domain/dashboard'
+import {
+  bucketFor,
+  parseRange,
+  RANGES,
+  rangeStart,
+  runsInRange,
+  type RangeId,
+} from '../../domain/range'
+import { Segmented } from '../../ui/Segmented'
 import { formatShortDate } from '../../domain/dates'
 import { regressMessage, type Progression } from '../../domain/levels'
 import type { Profile, Run } from '../../domain/types'
@@ -20,7 +31,7 @@ import { formatDuration, formatKm, formatPace, paceFromTime } from '../../domain
 import { runTypeLabel } from '../../config/runTypes'
 import { RunnerAvatar } from '../../ui/RunnerAvatar'
 import { Notice } from '../../ui/Notice'
-import { HeroCard, PageHead } from '../../ui/Card'
+import { EmptyState, HeroCard, PageHead } from '../../ui/Card'
 import { ChartCard, Legend, LegendItem } from './ChartCard'
 import {
   GapTrendChart,
@@ -64,17 +75,44 @@ export function DashboardView({
 }) {
   const colors = CHART_COLORS
   const goal = profile.goalPaceSecPerKm
-  const ghost = ghostGap(profile, runs, today)
+  // The range lives in the address (?range=1y), so refresh, Back and shared links keep it.
+  const [params, setParams] = useSearchParams()
+  const range = parseRange(params.get('range'))
+  const setRange = (id: RangeId) =>
+    setParams(
+      (p) => {
+        p.set('range', id)
+        return p
+      },
+      { replace: true },
+    )
+  const start = rangeStart(range, today, runs)
+  const bucket = bucketFor(start, today)
+  const unit = bucket === 'month' ? 'month' : 'week'
+  const inRange = runsInRange(runs, start, today)
+  const firstRun = runs.reduce<string | null>(
+    (a, r) => (a === null || r.date < a ? r.date : a),
+    null,
+  )
+
+  const ghost = ghostGap(profile, runs, today, start)
+  // Climbing is judged on all your runs, so a short range doesn't change how a run counts.
   const paceOf = comparablePace(profile, runs, today)
-  const gap = gapSummary(runs, goal, paceOf)
-  const points = pacePoints(runs, goal, 30, paceOf)
-  const byType = gapByType(runs, goal, paceOf)
+  const gap = gapSummary(inRange, goal, paceOf)
+  const change = rangeChange(inRange, goal, paceOf)
+  const points = bucketPacePoints(
+    pacePoints(runs, goal, Infinity, paceOf).filter((p) => p.date >= start && p.date <= today),
+    bucket,
+  )
+  const byType = gapByType(inRange, goal, paceOf)
   const isAdjusted = (r: Run) => Math.round(paceOf(r)) !== plainPace(r)
-  const trendNote = points.some((p) => p.effortPaceSec !== p.paceSec) ? ADJUSTED : ''
-  const typeNote = runs.some(isAdjusted) ? ADJUSTED : ''
-  const byKm = gapByKm(runs, goal)
-  const weeks = weeklyKm(runs, today)
-  const longest = longestVsLimit(profile, runs, today)
+  const trendNote = inRange.some(isAdjusted) ? ADJUSTED : ''
+  const typeNote = trendNote
+  const byKm = gapByKm(inRange, goal)
+  const weeks = kmByPeriod(runs, start, today, unit)
+  const longest = longestByPeriod(profile, runs, start, today, unit)
+  const kmInRange = inRange.reduce((sum, r) => sum + r.distanceKm, 0)
+  const per = bucket === 'week' ? 'week' : bucket === 'month' ? 'month' : null
   const metRequirements = progress?.next?.requirements.filter((r) => r.met).length ?? 0
   const totalRequirements = progress?.next?.requirements.length ?? 1
 
@@ -88,11 +126,28 @@ export function DashboardView({
           progress
             ? { label: 'Level', value: progress.level }
             : { label: 'Goal', value: formatPace(goal), unit: '/km' },
-          { label: 'Runs', value: runs.length },
-          { label: 'This week', value: formatKm(weeks.at(-1)?.km ?? 0), unit: 'km' },
+          { label: 'Runs', value: inRange.length },
+          { label: 'Distance', value: formatKm(Math.round(kmInRange * 10) / 10), unit: 'km' },
         ]}
       />
       {children}
+
+      <div className="flex flex-col gap-1.5">
+        <Segmented
+          label="Time range"
+          name="range"
+          options={RANGES}
+          value={range}
+          onChange={setRange}
+        />
+        {firstRun !== null && firstRun > start ? (
+          <p className="text-sm text-muted">
+            {range === 'all' ? 'Since your first run' : 'Your runs start'}{' '}
+            {formatShortDate(firstRun)}
+            {firstRun.slice(0, 4) === today.slice(0, 4) ? '' : ` ${firstRun.slice(0, 4)}`}.
+          </p>
+        ) : null}
+      </div>
 
       <HeroCard
         label={`Gap to goal pace (${formatPace(goal)} /km)`}
@@ -102,21 +157,29 @@ export function DashboardView({
         meta={
           gap ? (
             <span>
-              Average of the last 5 runs{typeNote ? ', adjusted for climbing' : ''}.{' '}
-              {gap.changeSec === null ? (
-                'The trend appears after 10 runs.'
+              Average of the last {Math.min(5, inRange.length)}{' '}
+              {inRange.length === 1 ? 'run' : 'runs'}
+              {typeNote ? ', adjusted for climbing' : ''}.{' '}
+              {change === null ? (
+                'Log another run to see how it moves.'
               ) : (
                 <strong className="font-semibold text-on-hero">
-                  {gap.changeSec < 0
-                    ? `${Math.abs(gap.changeSec)} s/km closer than the 5 runs before.`
-                    : gap.changeSec > 0
-                      ? `${gap.changeSec} s/km further than the 5 runs before.`
-                      : 'Same as the 5 runs before.'}
+                  {change.changeSec < 0
+                    ? `${Math.abs(change.changeSec)} s/km closer than at the start of this range.`
+                    : change.changeSec > 0
+                      ? `${change.changeSec} s/km further than at the start of this range.`
+                      : 'Same as at the start of this range.'}
                 </strong>
               )}
             </span>
           ) : (
-            <span>{progress ? 'Log a run to see your gap to goal pace.' : 'No runs yet.'}</span>
+            <span>
+              {runs.length > 0
+                ? 'No runs in this range.'
+                : progress
+                  ? 'Log a run to see your gap to goal pace.'
+                  : 'No runs yet.'}
+            </span>
           )
         }
       />
@@ -219,7 +282,23 @@ export function DashboardView({
         </section>
       ) : null}
 
-      {runs.length < 2 ? (
+      {runs.length > 0 && inRange.length === 0 ? (
+        <EmptyState
+          title="No runs in this range"
+          action={
+            progress ? (
+              <Link
+                to="/log"
+                className="font-semibold text-accent underline-offset-4 hover:underline"
+              >
+                Log a run
+              </Link>
+            ) : undefined
+          }
+        >
+          Pick a longer range to see older runs.
+        </EmptyState>
+      ) : inRange.length < 2 ? (
         <Notice>
           Log at least 2 runs to see your charts. Every run you add makes them more useful.
         </Notice>
@@ -228,12 +307,18 @@ export function DashboardView({
           <ChartCard
             id="pace"
             title="Pace vs goal"
-            description={`Each dot is a run. Up is faster.${trendNote}`}
+            description={`${per ? `Each dot is the average of a ${per}’s runs.` : 'Each dot is a run.'} Up is faster.${trendNote}`}
             table={{
-              columns: ['Date', 'Type', 'Pace', ...(trendNote ? ['Adjusted'] : []), 'vs goal'],
+              columns: [
+                per === 'week' ? 'Week of' : per === 'month' ? 'Month' : 'Date',
+                per ? 'Runs' : 'Type',
+                'Pace',
+                ...(trendNote ? ['Adjusted'] : []),
+                'vs goal',
+              ],
               rows: points.map((p) => [
-                formatShortDate(p.date),
-                runTypeLabel(p.type),
+                per ? p.label : formatShortDate(p.date),
+                per ? p.runs : runTypeLabel(p.type),
                 `${formatPace(p.paceSec)} /km`,
                 ...(trendNote ? [`${formatPace(p.effortPaceSec)} /km`] : []),
                 signedSec(p.gapSec),
@@ -248,9 +333,13 @@ export function DashboardView({
             title="Gap to goal, trend"
             description={`Average of 5 runs at a time, so easy and hard days balance out. Up is closer to goal.${trendNote}`}
             table={{
-              columns: ['Date', 'This run', '5-run average'],
+              columns: [
+                per === 'week' ? 'Week of' : per === 'month' ? 'Month' : 'Date',
+                per ? `This ${per}` : 'This run',
+                '5-run average',
+              ],
               rows: points.map((p) => [
-                formatShortDate(p.date),
+                per ? p.label : formatShortDate(p.date),
                 signedSec(p.gapSec),
                 signedSec(p.rollingGapSec),
               ]),
@@ -295,10 +384,10 @@ export function DashboardView({
 
           <ChartCard
             id="weekly"
-            title="Weekly km"
-            description="Last 12 weeks, Monday to Sunday."
+            title={unit === 'week' ? 'Weekly km' : 'Monthly km'}
+            description={unit === 'week' ? 'Monday to Sunday.' : 'Calendar months.'}
             table={{
-              columns: ['Week of', 'Km'],
+              columns: [unit === 'week' ? 'Week of' : 'Month', 'Km'],
               rows: weeks.map((w) => [w.label, formatKm(w.km)]),
             }}
           >
@@ -308,7 +397,7 @@ export function DashboardView({
           <ChartCard
             id="longest"
             title="Longest run vs the spike limit"
-            description="Runs more than 10% longer than your longest of the previous 30 days are a common injury cause."
+            description={`${unit === 'month' ? 'Longest run each month, against the limit at its start. ' : ''}Runs more than 10% longer than your longest of the previous 30 days are a common injury cause.`}
             legend={
               <Legend>
                 <LegendItem color={colors.series1} kind="block">
@@ -323,7 +412,7 @@ export function DashboardView({
               </Legend>
             }
             table={{
-              columns: ['Week of', 'Longest', 'Limit', 'Big jump'],
+              columns: [unit === 'week' ? 'Week of' : 'Month', 'Longest', 'Limit', 'Big jump'],
               rows: longest.map((w) => [
                 w.label,
                 w.longestKm === null ? '–' : `${formatKm(w.longestKm)} km`,

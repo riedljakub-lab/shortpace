@@ -9,6 +9,7 @@ import { checkSpike } from './guard'
 import { longestRecentKm } from './history'
 import { baselineEstimate, bestEstimate } from './levels'
 import { paceFromTime } from './pace'
+import { bucketStart, periodEnd, periodStarts, type Bucket } from './range'
 import type { Profile, Run } from './types'
 
 const pace = (r: Run) => paceFromTime(r.durationSec, r.distanceKm)
@@ -40,6 +41,9 @@ const avg = (values: number[]) =>
   values.length ? values.reduce((s, v) => s + v, 0) / values.length : null
 /** Short date without the weekday: "20 Nov". */
 const dayMonth = (iso: string) => formatShortDate(iso).split(' ').slice(1).join(' ')
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** "Nov 2026". */
+const monthYear = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1] ?? ''} ${iso.slice(0, 4)}`
 
 export interface PacePoint {
   runId: string
@@ -54,6 +58,10 @@ export interface PacePoint {
   gapSec: number
   /** Average gap of this run and the 4 before it (smooths out easy vs hard days). */
   rollingGapSec: number
+  /** Runs behind this point: 1 for a run, more for a week or month. */
+  runs: number
+  /** Set when the point is a week's or month's average. */
+  period?: 'week' | 'month'
 }
 
 /** One point per run, oldest first, the most recent `limit` runs. */
@@ -77,9 +85,66 @@ export function pacePoints(
         effortPaceSec: Math.round(paceOf(r)),
         gapSec: Math.round(gaps[i] ?? 0),
         rollingGapSec: Math.round(avg(window) ?? 0),
+        runs: 1,
       }
     })
     .slice(-limit)
+}
+
+/**
+ * Long ranges: one point per week or month, the average of its runs. The type shown is the one
+ * run most often that period.
+ */
+export function bucketPacePoints(points: readonly PacePoint[], bucket: Bucket): PacePoint[] {
+  if (bucket === 'run') return [...points]
+  const groups = new Map<string, PacePoint[]>()
+  for (const p of points) {
+    const key = bucketStart(p.date, bucket)
+    groups.set(key, [...(groups.get(key) ?? []), p])
+  }
+  const mean = (list: PacePoint[], f: (p: PacePoint) => number) => Math.round(avg(list.map(f)) ?? 0)
+  return [...groups].map(([start, list]) => {
+    const counts = new Map<RunType, number>()
+    for (const p of list) counts.set(p.type, (counts.get(p.type) ?? 0) + 1)
+    const type = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'easy'
+    return {
+      runId: start,
+      date: start,
+      label: bucket === 'week' ? dayMonth(start) : monthYear(start),
+      type,
+      paceSec: mean(list, (p) => p.paceSec),
+      effortPaceSec: mean(list, (p) => p.effortPaceSec),
+      gapSec: mean(list, (p) => p.gapSec),
+      rollingGapSec: mean(list, (p) => p.rollingGapSec),
+      runs: list.length,
+      period: bucket,
+    }
+  })
+}
+
+export interface RangeChange {
+  /** Average gap of your first runs in the range. */
+  startSec: number
+  /** Average gap of your last runs in the range. */
+  endSec: number
+  /** Negative = you got closer to goal over the range. */
+  changeSec: number
+  /** Runs in each average: 5, or half the runs when there are fewer than 10. */
+  runsEach: number
+}
+
+/** How the gap moved over the range: the first runs in it against the last ones. */
+export function rangeChange(
+  runs: readonly Run[],
+  goalSecPerKm: number,
+  paceOf: PaceOf = pace,
+): RangeChange | null {
+  const gaps = oldestFirst(runs).map((r) => paceOf(r) - goalSecPerKm)
+  const each = Math.min(5, Math.floor(gaps.length / 2))
+  if (each < 1) return null
+  const startSec = Math.round(avg(gaps.slice(0, each)) ?? 0)
+  const endSec = Math.round(avg(gaps.slice(-each)) ?? 0)
+  return { startSec, endSec, changeSec: endSec - startSec, runsEach: each }
 }
 
 export interface GapSummary {
@@ -152,27 +217,46 @@ export function gapByKm(runs: readonly Run[], goalSecPerKm: number): KmGap[] {
 }
 
 export interface WeekKm {
+  /** First day of the week, or of the month when `month` is set. */
   weekStart: string
   label: string
   km: number
+  month?: true
+}
+
+/** First day of the last `weeks` weeks (Mon–Sun) up to today. */
+const weeksBack = (today: string, weeks: number) => addDays(mondayOf(today), -7 * (weeks - 1))
+
+/** Total km per week (Mon–Sun) or calendar month from `start` to today, including empty ones. */
+export function kmByPeriod(
+  runs: readonly Run[],
+  start: string,
+  today: string,
+  unit: 'week' | 'month',
+): WeekKm[] {
+  return periodStarts(start, today, unit).map((weekStart) => {
+    const end = periodEnd(weekStart, unit)
+    const km = runs
+      .filter((r) => r.date >= weekStart && r.date <= end && r.date <= today)
+      .reduce((sum, r) => sum + r.distanceKm, 0)
+    return {
+      weekStart,
+      label: unit === 'week' ? dayMonth(weekStart) : monthYear(weekStart),
+      km: Math.round(km * 10) / 10,
+      ...(unit === 'month' ? { month: true as const } : {}),
+    }
+  })
 }
 
 /** Total km per week (Mon–Sun) for the last `weeks` weeks, including empty weeks. */
 export function weeklyKm(runs: readonly Run[], today: string, weeks = 12): WeekKm[] {
-  const thisMonday = mondayOf(today)
-  return Array.from({ length: weeks }, (_, i) => {
-    const weekStart = addDays(thisMonday, -7 * (weeks - 1 - i))
-    const weekEnd = addDays(weekStart, 6)
-    const km = runs
-      .filter((r) => r.date >= weekStart && r.date <= weekEnd)
-      .reduce((sum, r) => sum + r.distanceKm, 0)
-    return { weekStart, label: dayMonth(weekStart), km: Math.round(km * 10) / 10 }
-  })
+  return kmByPeriod(runs, weeksBack(today, weeks), today, 'week')
 }
 
 export interface WeekLongest {
   weekStart: string
   label: string
+  month?: true
   /** Longest run that week, or null if you didn't run. */
   longestKm: number | null
   /** Spike limit at the start of the week (+10% on the previous 30 days). Null = fresh start. */
@@ -187,8 +271,20 @@ export function longestVsLimit(
   today: string,
   weeks = 12,
 ): WeekLongest[] {
-  return weeklyKm(runs, today, weeks).map(({ weekStart, label }) => {
-    const inWeek = runs.filter((r) => r.date >= weekStart && r.date <= addDays(weekStart, 6))
+  return longestByPeriod(profile, runs, weeksBack(today, weeks), today, 'week')
+}
+
+/** Longest run per week or month from `start`, against the spike limit at its start. */
+export function longestByPeriod(
+  profile: Profile | null,
+  runs: readonly Run[],
+  start: string,
+  today: string,
+  unit: 'week' | 'month',
+): WeekLongest[] {
+  return kmByPeriod(runs, start, today, unit).map(({ weekStart, label, month }) => {
+    const end = periodEnd(weekStart, unit)
+    const inWeek = runs.filter((r) => r.date >= weekStart && r.date <= end && r.date <= today)
     const recent = longestRecentKm({ profile, runs, onDate: weekStart })
     const bigJump = inWeek.some(
       (r) =>
@@ -201,6 +297,7 @@ export function longestVsLimit(
       longestKm: inWeek.length ? Math.max(...inWeek.map((r) => r.distanceKm)) : null,
       limitKm: recent > 0 ? Math.round(recent * 1.1 * 10) / 10 : null,
       bigJump,
+      ...(month ? { month } : {}),
     }
   })
 }
@@ -218,9 +315,15 @@ export interface GhostGap {
  * The Record Ghost: when the national-record pace crosses the finish line, how far
  * along would you be at your current estimated pace? (Reference only, never a name.)
  */
-export function ghostGap(profile: Profile, runs: readonly Run[], today: string): GhostGap | null {
+export function ghostGap(
+  profile: Profile,
+  runs: readonly Run[],
+  today: string,
+  /** Estimate from runs since this day: the last 90 days unless a range says otherwise. */
+  from: string = addDays(today, -89),
+): GhostGap | null {
   const cls = distanceClass(profile.distanceClass)
-  const recent = runs.filter((r) => r.date >= addDays(today, -89) && r.date <= today)
+  const recent = runs.filter((r) => r.date >= from && r.date <= today)
   const kmOf = effortKm(runs)
   const yourSec = bestEstimate(recent, cls.km, kmOf) ?? baselineEstimate(profile, runs, kmOf)
   if (!yourSec) return null

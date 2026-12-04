@@ -11,10 +11,10 @@ import { SAMPLE_PROFILE, sampleRun } from '../../test/fixtures'
 // Goal 5:15/km (315 s), women's 10K, started 7 Sep.
 const profile: Profile = { ...SAMPLE_PROFILE, classChosenOn: '2026-09-07' }
 
-function openDashboard(runs: Run[]) {
+function openDashboard(runs: Run[], hash = '#/dashboard') {
   localStorage.setItem(PROFILE_KEY, JSON.stringify({ version: PROFILE_VERSION, profile }))
   localStorage.setItem(RUNS_KEY, JSON.stringify({ version: 1, runs }))
-  window.location.hash = '#/dashboard'
+  window.location.hash = hash
   render(<App />)
 }
 
@@ -98,7 +98,8 @@ describe('Dashboard', () => {
     fireEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-pressed', 'true')
     const table = within(card).getByRole('table', { name: 'Weekly km' })
-    expect(within(table).getAllByRole('row')).toHaveLength(13) // header + 12 weeks
+    // 3M by default: 2 Aug to 1 Nov falls in 14 Monday-to-Sunday weeks, plus the header.
+    expect(within(table).getAllByRole('row')).toHaveLength(15)
     expect(table).toHaveTextContent('26 Oct')
 
     fireEvent.click(toggle)
@@ -121,5 +122,69 @@ describe('Dashboard', () => {
     const regress = await screen.findByRole('region', { name: 'Why your shorts grew back' })
     expect(regress).toHaveTextContent('about 20 s/km slower')
     expect(regress).toHaveTextContent('That usually means tired, not slower.')
+  })
+
+  describe('time range', () => {
+    const stat = (label: string) => screen.getByText(label, { selector: 'dt' }).nextSibling
+    // A year ago at 6:00, the last month at 5:30.
+    const history = () => [...series('2025-12-01', 10, 360), ...series('2026-11-01', 10, 330)]
+
+    it('starts on 3M, and every number follows the range you pick', async () => {
+      openDashboard(history())
+      const group = await screen.findByRole('group', { name: 'Time range' })
+      expect(within(group).getByRole('radio', { name: '3 months' })).toBeChecked()
+      expect(stat('Runs')).toHaveTextContent('10')
+      expect(stat('Distance')).toHaveTextContent('80')
+
+      fireEvent.click(within(group).getByRole('radio', { name: '2 years' }))
+      expect(window.location.hash).toContain('range=2y')
+      expect(stat('Runs')).toHaveTextContent('20')
+      expect(stat('Distance')).toHaveTextContent('160')
+      expect(screen.getByRole('region', { name: /Gap to goal pace/ })).toHaveTextContent(
+        '30 s/km closer than at the start of this range.',
+      )
+      // Two years: one bar per week.
+      expect(screen.getByRole('region', { name: 'Weekly km' })).toBeInTheDocument()
+    })
+
+    it('keeps the range from the address', async () => {
+      openDashboard(history(), '#/?range=1m')
+      const group = await screen.findByRole('group', { name: 'Time range' })
+      expect(within(group).getByRole('radio', { name: '1 month' })).toBeChecked()
+      expect(stat('Runs')).toHaveTextContent('10')
+    })
+
+    it('says when your runs start later than the range', async () => {
+      openDashboard(series('2026-11-01', 4, 330), '#/?range=1y')
+      await screen.findByRole('group', { name: 'Time range' })
+      expect(screen.getByText('Your runs start Mon 26 Oct.')).toBeInTheDocument()
+    })
+
+    it('shows an empty range plainly, with a way to log', async () => {
+      openDashboard(series('2025-06-01', 4, 330), '#/?range=1m')
+      expect(
+        await screen.findByRole('heading', { name: 'No runs in this range' }),
+      ).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Log a run' })).toHaveAttribute('href', '#/log')
+      expect(screen.queryByRole('region', { name: 'Pace vs goal' })).not.toBeInTheDocument()
+    })
+
+    it('adds the year when your runs start in an earlier one', async () => {
+      openDashboard(series('2025-03-14', 1, 330), '#/?range=5y')
+      await screen.findByRole('group', { name: 'Time range' })
+      expect(screen.getByText('Your runs start Fri 14 Mar 2025.')).toBeInTheDocument()
+    })
+
+    it('groups years of runs by month', async () => {
+      openDashboard(
+        [...series('2022-03-01', 6, 360), ...series('2026-11-01', 6, 330)],
+        '#/?range=all',
+      )
+      const card = await screen.findByRole('region', { name: 'Monthly km' })
+      fireEvent.click(within(card).getByRole('button', { name: /as a table/ }))
+      const rows = within(card).getAllByRole('row')
+      expect(rows[1]).toHaveTextContent('Feb 2022')
+      expect(rows.at(-1)).toHaveTextContent('Nov 2026')
+    })
   })
 })
