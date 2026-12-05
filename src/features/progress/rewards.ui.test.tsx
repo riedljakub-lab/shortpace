@@ -4,6 +4,17 @@ import App from '../../App'
 import type { Profile, Run } from '../../domain/types'
 import { BADGES_KEY, PROFILE_KEY, PROFILE_VERSION, RUNS_KEY } from '../../storage/storage'
 import { SAMPLE_PROFILE, sampleRun } from '../../test/fixtures'
+import { FAMILY_LINES } from '../../config/familyVoice'
+
+// Any family's after-run line, to prove none shows when it shouldn't.
+const ANY_AFTER_RUN = new RegExp(
+  Object.values(FAMILY_LINES)
+    .flatMap((f) => f.afterRun)
+    .map((l) => l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('|'),
+)
+const lineIn = (p: HTMLElement, lines: readonly string[]) =>
+  lines.filter((l) => p.textContent?.includes(l))
 
 // SAMPLE_PROFILE: started Sat 21 Nov 2026, runs Tue/Thu/Sat. Today is Wed 25 Nov.
 function open(hash: string, runs: Run[] = [], profile: Profile = SAMPLE_PROFILE) {
@@ -48,6 +59,15 @@ describe('Reward after logging', () => {
     expect(p).toHaveTextContent(/Next level, .+: \d+ of \d+ done/)
     expect(p.closest('[aria-live]')).not.toBeNull()
     expect(JSON.parse(localStorage.getItem(BADGES_KEY) ?? '[]')).toEqual(['first-run', 'run-5k'])
+    // The sample runner is a trail runner: one line in the trail voice.
+    expect(lineIn(p, FAMILY_LINES.trail.afterRun)).toHaveLength(1)
+  })
+
+  it('speaks in the voice of your runner’s family', () => {
+    open('#/log', [], { ...SAMPLE_PROFILE, look: { runner: 'dog-runner' } })
+    logRun('5', '30:00')
+    expect(lineIn(shown(), FAMILY_LINES.fun.afterRun)).toHaveLength(1)
+    expect(lineIn(shown(), FAMILY_LINES.trail.afterRun)).toHaveLength(0)
   })
 
   it('explains why a short run earns nothing, without celebrating', () => {
@@ -57,6 +77,7 @@ describe('Reward after logging', () => {
     expect(p).not.toHaveTextContent(/XP ·/)
     expect(p).toHaveTextContent('Only runs of at least 1 km since you started earn XP and coins')
     expect(p).not.toHaveTextContent('New badge') // badges count runs of 1 km or more too
+    expect(p).not.toHaveTextContent(ANY_AFTER_RUN)
   })
 
   it('lets a big-jump warning speak first, with no animation', () => {
@@ -70,6 +91,7 @@ describe('Reward after logging', () => {
     expect(p).not.toHaveTextContent('New badge: 10 km') // a big jump unlocks no distance badge
     const warning = screen.getByText(/Big jump\./)
     expect(warning.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(p).not.toHaveTextContent(ANY_AFTER_RUN) // no joke next to a warning
   })
 
   it('stays calm when the run makes you tired', () => {
@@ -79,6 +101,7 @@ describe('Reward after logging', () => {
     logRun('5', '30:00', 9)
     const amount = within(shown()).getByText(/XP · \+\d+ coins/)
     expect(amount).not.toHaveClass('motion-safe:animate-drop')
+    expect(shown()).not.toHaveTextContent(ANY_AFTER_RUN)
   })
 
   it('goes away as soon as you type the next run', () => {

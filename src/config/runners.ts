@@ -1,6 +1,7 @@
 // The 21 pixel runners from the ShortPace design system. Ids are stored: never rename one.
-// Prices are PLACEHOLDER (coins, no real money). `runsLike` is the runner type the reveal card compares with.
+// Prices and families are PLACEHOLDER (coins, no real money). `runsLike` is the runner type the reveal card compares with.
 import type { PixelLook } from '../ui/pixelRunner'
+import type { FamilyId } from './familyVoice'
 
 export const RUNNERS = [
   {
@@ -8,6 +9,7 @@ export const RUNNERS = [
     name: 'Marathoner',
     tagline: 'Race bib on since breakfast.',
     price: 0,
+    family: 'road',
     runsLike: 'diesel',
     look: {
       bg: 'race',
@@ -27,6 +29,7 @@ export const RUNNERS = [
     name: 'Trail runner',
     tagline: 'Cap, vest, mud. Lost on purpose.',
     price: 0,
+    family: 'trail',
     runsLike: 'trail-goat',
     look: {
       bg: 'trail',
@@ -47,6 +50,7 @@ export const RUNNERS = [
     name: 'Ultra runner',
     tagline: '100 km is the warm-up.',
     price: 300,
+    family: 'trail',
     runsLike: 'trail-goat',
     look: {
       bg: 'trail',
@@ -69,6 +73,7 @@ export const RUNNERS = [
     name: 'Track sprinter',
     tagline: 'Lives in lane one.',
     price: 150,
+    family: 'gym',
     runsLike: 'sprinter',
     look: {
       bg: 'track',
@@ -88,6 +93,7 @@ export const RUNNERS = [
     name: 'Gym bro',
     tagline: 'Leg day, technically.',
     price: 0,
+    family: 'gym',
     runsLike: 'sprinter',
     look: {
       bg: 'gym',
@@ -107,6 +113,7 @@ export const RUNNERS = [
     name: 'Gym girlie',
     tagline: 'Lifts first, runs second.',
     price: 0,
+    family: 'gym',
     runsLike: 'sprinter',
     look: {
       bg: 'gym',
@@ -126,6 +133,7 @@ export const RUNNERS = [
     name: 'Street runner',
     tagline: 'Headphones on, no plan B.',
     price: 0,
+    family: 'road',
     runsLike: 'weekend-warrior',
     look: {
       bg: 'city',
@@ -145,6 +153,7 @@ export const RUNNERS = [
     name: 'Old shirt runner',
     tagline: 'That shirt has seen things.',
     price: 0,
+    family: 'fun',
     runsLike: 'comeback-kid',
     look: {
       bg: 'park',
@@ -164,6 +173,7 @@ export const RUNNERS = [
     name: 'Data nerd',
     tagline: 'Not on the watch, didn’t happen.',
     price: 150,
+    family: 'road',
     runsLike: 'data-goblin',
     look: {
       bg: 'park',
@@ -185,6 +195,7 @@ export const RUNNERS = [
     name: 'Run club hipster',
     tagline: 'Here for the coffee after.',
     price: 150,
+    family: 'fun',
     runsLike: 'weekend-warrior',
     look: {
       bg: 'city',
@@ -206,6 +217,7 @@ export const RUNNERS = [
     name: 'Couch to 5K',
     tagline: 'Week 3. Still here.',
     price: 0,
+    family: 'fun',
     runsLike: 'comeback-kid',
     look: {
       bg: 'home',
@@ -224,6 +236,7 @@ export const RUNNERS = [
     name: '5 a.m. runner',
     tagline: 'Done before your alarm.',
     price: 150,
+    family: 'road',
     runsLike: 'diesel',
     look: {
       bg: 'dawn',
@@ -245,6 +258,7 @@ export const RUNNERS = [
     name: 'Barefoot purist',
     tagline: 'Shoes are a scam, ask him.',
     price: 150,
+    family: 'trail',
     runsLike: 'trail-goat',
     look: {
       bg: 'beach',
@@ -263,6 +277,7 @@ export const RUNNERS = [
     name: 'Retro 80s',
     tagline: 'Short shorts before it was cool.',
     price: 150,
+    family: 'gym',
     runsLike: 'sprinter',
     look: {
       bg: 'track',
@@ -287,6 +302,7 @@ export const RUNNERS = [
     name: 'Super-shoe racer',
     tagline: 'Carbon plate, carbon personality.',
     price: 300,
+    family: 'road',
     runsLike: 'sprinter',
     look: {
       bg: 'race',
@@ -308,6 +324,7 @@ export const RUNNERS = [
     name: 'Influencer',
     tagline: 'Pace: whatever looks good on camera.',
     price: 300,
+    family: 'fun',
     runsLike: 'weekend-warrior',
     look: {
       bg: 'dawn',
@@ -327,6 +344,7 @@ export const RUNNERS = [
     name: 'Costume runner',
     tagline: 'Running it as a superhero.',
     price: 300,
+    family: 'fun',
     runsLike: 'weekend-warrior',
     look: {
       bg: 'race',
@@ -346,6 +364,7 @@ export const RUNNERS = [
     name: 'Dog runner',
     tagline: 'The dog sets the pace.',
     price: 150,
+    family: 'fun',
     runsLike: 'weekend-warrior',
     look: {
       bg: 'park',
@@ -364,6 +383,7 @@ export const RUNNERS = [
     name: 'Triathlete',
     tagline: 'Three sports, zero free weekends.',
     price: 150,
+    family: 'road',
     runsLike: 'diesel',
     look: {
       bg: 'beach',
@@ -386,6 +406,7 @@ export const RUNNERS = [
     name: 'Winter warrior',
     tagline: 'Minus ten is just a number.',
     price: 150,
+    family: 'trail',
     runsLike: 'diesel',
     look: {
       bg: 'snow',
@@ -408,6 +429,7 @@ export const RUNNERS = [
     name: 'Medal collector',
     tagline: 'Wears every medal, every run.',
     price: 300,
+    family: 'road',
     runsLike: 'diesel',
     look: {
       bg: 'race',
@@ -426,6 +448,7 @@ export const RUNNERS = [
   name: string
   tagline: string
   price: number
+  family: FamilyId
   runsLike: string
   look: PixelLook
 }[]

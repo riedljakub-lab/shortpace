@@ -3,21 +3,26 @@ import { gains } from '../../progress/useAchievements'
 import { PAYING_RUNS } from '../../config/economy'
 import { streakText, weekText } from './streakText'
 import { Badge } from '../../ui/Badge'
+import type { RunnerId } from '../../config/runners'
+import { familyLine } from '../../domain/familyVoice'
 
 /**
  * What a run (or an import) earned. `calm`: a warning came with it, so the warning speaks
- * first and nothing is celebrated.
+ * first and nothing is celebrated. `voice`: your runner and the run, for one line in your
+ * runner family's voice; never with a warning or on an import.
  */
 export function RewardPanel({
   before,
   after,
   calm,
   compact = false,
+  voice,
 }: {
   before: Achievements
   after: Achievements
   calm: boolean
   compact?: boolean
+  voice?: { runner: RunnerId; runId: string }
 }) {
   const got = gains(before, after)
   const paid = got.xp > 0 || got.coins > 0
@@ -42,6 +47,9 @@ export function RewardPanel({
           started earn XP and coins, the first {PAYING_RUNS.perDay} of each day.
         </p>
       )}
+      {paid && voice && !calm && !compact ? (
+        <p className="font-semibold">{familyLine(voice.runner, 'afterRun', voice.runId)}</p>
+      ) : null}
       {got.levelUp ? <p className="font-semibold">Level up: {got.levelUp.name}</p> : null}
       {got.badges.length ? (
         <ul aria-label="New badges" className="flex flex-wrap gap-2">

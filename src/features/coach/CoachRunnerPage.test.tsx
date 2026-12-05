@@ -8,6 +8,7 @@ import type { DataSource } from '../../data/dataSource'
 import { addDays } from '../../domain/dates'
 import { SAMPLE_PROFILE, sampleRun } from '../../test/fixtures'
 import CoachRunnerPage from './CoachRunnerPage'
+import { FAMILY_LINES } from '../../config/familyVoice'
 
 const runs = Array.from({ length: 6 }, (_, i) =>
   sampleRun({ id: `r${i}`, date: addDays('2026-11-20', i * 2), distanceKm: 8, durationSec: 2700 }),
@@ -73,6 +74,16 @@ describe('a coach opening one runner', () => {
     expect(screen.getByText('Runs', { selector: 'dt' }).nextSibling).toHaveTextContent('6')
     fireEvent.click(within(group).getByRole('radio', { name: '1 year' }))
     expect(within(group).getByRole('radio', { name: '1 year' })).toBeChecked()
+  })
+
+  it('keeps the empty range neutral: family lines are for the runner only', async () => {
+    const old = runs.map((r) => ({ ...r, date: r.date.replace('2026', '2024') }))
+    await open(async () => ({ ...anna, runs: old }), '/coach/runner/Anna?range=1m')
+    expect(screen.getByRole('heading', { name: 'No runs in this range' })).toBeInTheDocument()
+    expect(screen.getByText('Pick a longer range to see older runs.')).toBeInTheDocument()
+    const all = Object.values(FAMILY_LINES).flatMap((f) => f.emptyRange)
+    for (const line of all)
+      expect(screen.queryByText(line, { exact: false })).not.toBeInTheDocument()
   })
 
   it('says so when this is not (or no longer) your trainee', async () => {

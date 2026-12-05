@@ -73,7 +73,11 @@ export function LogPage() {
   const formRef = useRef<HTMLFormElement>(null)
   const weeks = usePlanWeeks()
   const now = useAchievements(weeks)
-  const [reward, setReward] = useState<{ before: Achievements; calm: boolean } | null>(null)
+  const [reward, setReward] = useState<{
+    before: Achievements
+    calm: boolean
+    runId: string
+  } | null>(null)
   // An account pays on the server: wait until the new rewards have arrived.
   const paidNow =
     reward && now && (source.kind === 'browser' || now.events !== reward.before.events)
@@ -150,7 +154,7 @@ export function LogPage() {
         return
       }
       pendingId.current = null
-      if (before) setReward({ before, calm })
+      if (before) setReward({ before, calm, runId: run.id })
       setStatus(
         saved
           ? { tone: 'info', text: `Saved: ${summary}.`, guard }
@@ -361,7 +365,12 @@ export function LogPage() {
             <RestDayAlert />
             <div aria-live="polite">
               {reward && now && paidNow ? (
-                <RewardPanel before={reward.before} after={now} calm={reward.calm} />
+                <RewardPanel
+                  before={reward.before}
+                  after={now}
+                  calm={reward.calm}
+                  voice={profile ? { runner: profile.look.runner, runId: reward.runId } : undefined}
+                />
               ) : null}
             </div>
           </div>

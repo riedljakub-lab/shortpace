@@ -32,6 +32,7 @@ import { runTypeLabel } from '../../config/runTypes'
 import { RunnerAvatar } from '../../ui/RunnerAvatar'
 import { Notice } from '../../ui/Notice'
 import { EmptyState, HeroCard, PageHead } from '../../ui/Card'
+import { familyLine } from '../../domain/familyVoice'
 import { ChartCard, Legend, LegendItem } from './ChartCard'
 import {
   GapTrendChart,
@@ -296,7 +297,9 @@ export function DashboardView({
             ) : undefined
           }
         >
-          Pick a longer range to see older runs.
+          {progress
+            ? `${familyLine(profile.look.runner, 'emptyRange', today)} Pick a longer range to see older runs.`
+            : 'Pick a longer range to see older runs.'}
         </EmptyState>
       ) : inRange.length < 2 ? (
         <Notice>

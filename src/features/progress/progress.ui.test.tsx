@@ -5,6 +5,8 @@ import { addDays } from '../../domain/dates'
 import type { Profile, Run } from '../../domain/types'
 import { LAST_SEEN_LEVEL_KEY, PROFILE_KEY, PROFILE_VERSION, RUNS_KEY } from '../../storage/storage'
 import { SAMPLE_PROFILE, sampleRun } from '../../test/fixtures'
+import { FAMILY_LINES } from '../../config/familyVoice'
+import { familyLine } from '../../domain/familyVoice'
 
 const profile: Profile = {
   ...SAMPLE_PROFILE,
@@ -91,6 +93,9 @@ describe('Shorts progression on Home', () => {
     expect(heading).toHaveFocus()
     expect(screen.getByText('30 cm')).toHaveClass('line-through')
     expect(screen.getByText('25 cm')).toBeInTheDocument()
+    // Trail runner: the trail family's line for level 2.
+    expect(screen.getByText(familyLine('trail-runner', 'levelUp', 2))).toBeInTheDocument()
+    expect(FAMILY_LINES.trail.levelUp).toContain(familyLine('trail-runner', 'levelUp', 2))
     expect(
       screen.getByRole('heading', { name: 'Level 2 · Basketball baggies' }),
     ).toBeInTheDocument()

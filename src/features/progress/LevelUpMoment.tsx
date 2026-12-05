@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import { rungFor } from '../../domain/levels'
 import { formatKm } from '../../domain/pace'
 import { Button } from '../../ui/Button'
+import { familyLine } from '../../domain/familyVoice'
 
 function Scissors() {
   return (
@@ -81,7 +82,7 @@ export function LevelUpMoment({
           <RunnerAvatar runner={runner} level={to} size={96} decorative />
         </div>
       ) : null}
-      <p>Snip. Your shorts just got shorter.</p>
+      <p>{runner ? familyLine(runner, 'levelUp', to) : 'Snip. Your shorts just got shorter.'}</p>
       <Button variant="cta" onClick={onDone}>
         Nice
       </Button>

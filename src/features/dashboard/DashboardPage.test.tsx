@@ -7,6 +7,7 @@ import { addDays } from '../../domain/dates'
 import type { Profile, Run } from '../../domain/types'
 import { PROFILE_KEY, PROFILE_VERSION, RUNS_KEY } from '../../storage/storage'
 import { SAMPLE_PROFILE, sampleRun } from '../../test/fixtures'
+import { FAMILY_LINES } from '../../config/familyVoice'
 
 // Goal 5:15/km (315 s), women's 10K, started 7 Sep.
 const profile: Profile = { ...SAMPLE_PROFILE, classChosenOn: '2026-09-07' }
@@ -167,6 +168,9 @@ describe('Dashboard', () => {
       ).toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'Log a run' })).toHaveAttribute('href', '#/log')
       expect(screen.queryByRole('region', { name: 'Pace vs goal' })).not.toBeInTheDocument()
+      // The sample runner is a trail runner: the empty range speaks in the trail voice.
+      const text = screen.getByText(/Pick a longer range to see older runs\./).textContent ?? ''
+      expect(FAMILY_LINES.trail.emptyRange.filter((l) => text.startsWith(l))).toHaveLength(1)
     })
 
     it('adds the year when your runs start in an earlier one', async () => {
