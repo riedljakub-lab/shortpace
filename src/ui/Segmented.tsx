@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react'
+
 /**
  * A row of mutually exclusive choices, like a stock app's 1M / 3M / 1Y. Native radio buttons
  * underneath, so arrow keys move between options and screen readers announce "1 of 8".
@@ -8,6 +10,7 @@ export function Segmented<T extends string>({
   options,
   value,
   onChange,
+  wrapAt,
 }: {
   /** What is being chosen, read out for the group. */
   label: string
@@ -16,13 +19,26 @@ export function Segmented<T extends string>({
   options: readonly { id: T; label: string; name?: string }[]
   value: T
   onChange: (id: T) => void
+  /** On phones under 400 px, this many per row, so each button stays at least 44 px wide. */
+  wrapAt?: number
 }) {
+  const columns = (n: number) => `repeat(${n}, minmax(0, 1fr))`
   return (
     <fieldset className="min-w-0">
       <legend className="sr-only">{label}</legend>
       <div
-        className="grid rounded-full border border-hairline bg-paper p-1 shadow-card sm:inline-grid"
-        style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+        data-wrap-at={wrapAt}
+        className={`grid border border-hairline bg-paper p-1 shadow-card sm:inline-grid ${
+          wrapAt
+            ? 'rounded-2xl [grid-template-columns:var(--narrow)] min-[400px]:rounded-full min-[400px]:[grid-template-columns:var(--wide)]'
+            : 'rounded-full [grid-template-columns:var(--wide)]'
+        }`}
+        style={
+          {
+            '--wide': columns(options.length),
+            '--narrow': columns(wrapAt ?? options.length),
+          } as CSSProperties
+        }
       >
         {options.map((o) => {
           const checked = o.id === value

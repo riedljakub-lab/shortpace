@@ -140,6 +140,7 @@ export function DashboardView({
           options={RANGES}
           value={range}
           onChange={setRange}
+          wrapAt={4}
         />
         {firstRun !== null && firstRun > start ? (
           <p className="text-sm text-muted">

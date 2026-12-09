@@ -155,6 +155,27 @@ describe('Dashboard', () => {
       expect(stat('Runs')).toHaveTextContent('10')
     })
 
+    it('keeps the range when an old #/dashboard bookmark is opened', async () => {
+      openDashboard(history(), '#/dashboard?range=1y')
+      const group = await screen.findByRole('group', { name: 'Time range' })
+      expect(within(group).getByRole('radio', { name: '1 year' })).toBeChecked()
+      expect(window.location.hash).toBe('#/?range=1y')
+    })
+
+    it('puts the 8 ranges in 2 rows of 4 on narrow phones', async () => {
+      openDashboard(history(), '#/?range=1m')
+      const group = await screen.findByRole('group', { name: 'Time range' })
+      const row = group.querySelector('[data-wrap-at]')
+      expect(row).toHaveAttribute('data-wrap-at', '4')
+      expect(row).toHaveClass('[grid-template-columns:var(--narrow)]')
+      expect((row as HTMLElement).style.getPropertyValue('--narrow')).toBe(
+        'repeat(4, minmax(0, 1fr))',
+      )
+      expect((row as HTMLElement).style.getPropertyValue('--wide')).toBe(
+        'repeat(8, minmax(0, 1fr))',
+      )
+    })
+
     it('says when your runs start later than the range', async () => {
       openDashboard(series('2026-11-01', 4, 330), '#/?range=1y')
       await screen.findByRole('group', { name: 'Time range' })
