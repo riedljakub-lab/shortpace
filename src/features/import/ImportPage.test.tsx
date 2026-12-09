@@ -38,21 +38,24 @@ describe('Garmin import screen', () => {
     expect(screen.getByRole('heading', { name: 'Export your activities' })).toBeInTheDocument()
 
     chooseFile(messy)
-    expect(await screen.findByRole('heading', { name: '1. Check the columns' })).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'Date' })).toHaveValue('Date')
-    expect(screen.getByRole('combobox', { name: 'Time' })).toHaveValue('Time')
-    expect(screen.getByRole('combobox', { name: 'Activity type (optional)' })).toHaveValue(
-      'Activity Type',
-    )
-
-    expect(screen.getByText(/ready to import/)).toHaveTextContent(
-      '6 runs ready to import, 7 rows will be skipped.',
-    )
-    const skipped = screen.getByRole('list', { name: 'Skipped rows' })
+    expect(await screen.findByRole('heading', { name: '6 runs found' })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument() // columns are hidden
+    const skipped = screen.getByRole('list', { name: 'Skipped rows', hidden: true })
+    expect(screen.getByText('7 rows skipped')).toBeInTheDocument()
     expect(skipped).toHaveTextContent('Not a run (rows 4, 6)')
     expect(skipped).toHaveTextContent('Already in your log (row 12)')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Import 6 runs' }))
+    fireEvent.click(screen.getByRole('button', { name: 'No, fix it' }))
+    expect(screen.getByRole('heading', { name: 'Fix the columns' })).toHaveFocus()
+    expect(screen.getByRole('combobox', { name: 'Date' })).toHaveValue('Date')
+    expect(screen.getByRole('combobox', { name: 'Max heart rate (optional)' })).toHaveValue(
+      'Max HR',
+    )
+    expect(screen.getByRole('list', { name: 'Examples for Average heart rate' })).toHaveTextContent(
+      '148',
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, import 6 runs' }))
     expect(screen.getByRole('heading', { name: 'Imported 6 runs' })).toBeInTheDocument()
     expect(savedRuns()).toHaveLength(7)
     expect(savedRuns().filter((r) => r.source === 'garmin')).toHaveLength(6)
@@ -61,19 +64,43 @@ describe('Garmin import screen', () => {
   it('needs date, distance and time mapped before it can import', async () => {
     openImport()
     chooseFile(messy)
-    const date = await screen.findByRole('combobox', { name: 'Date' })
+    fireEvent.click(await screen.findByRole('button', { name: 'No, fix it' }))
+    const date = screen.getByRole('combobox', { name: 'Date' })
     fireEvent.change(date, { target: { value: '' } })
-    expect(screen.getByText(/Pick the columns for Date to see the preview/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Nothing to import' })).toBeDisabled()
+    expect(screen.getByText(/which column has: Date\./)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Yes/ })).not.toBeInTheDocument()
   })
 
   it('converts miles when asked', async () => {
     openImport()
     chooseFile('Date,Distance,Time\n2026-11-20,3.11,00:25:00\n')
-    await screen.findByRole('heading', { name: '2. Preview' })
-    fireEvent.click(screen.getByRole('radio', { name: 'Miles' }))
-    const table = screen.getByRole('table', { name: /Runs to import/ })
+    fireEvent.click(await screen.findByRole('button', { name: 'No, fix it' }))
+    fireEvent.click(screen.getByRole('radio', { name: /^Miles/ }))
+    const table = screen.getByRole('table', { name: /Runs found/ })
     expect(within(table).getByText('5.01 km')).toBeInTheDocument()
+  })
+
+  it('opens the columns by itself only when it needs help', async () => {
+    openImport()
+    chooseFile('When,Km,Took,Puls\n2026-11-20,8,00:45:00,150\n')
+    expect(await screen.findByText(/which column has: Date, Distance, Time/)).toBeInTheDocument()
+    for (const [field, column] of [
+      ['Date', 'When'],
+      ['Distance', 'Km'],
+      ['Time', 'Took'],
+    ] as const) {
+      fireEvent.change(screen.getByRole('combobox', { name: field }), { target: { value: column } })
+    }
+    expect(screen.getByRole('heading', { name: '1 run found' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Date' })).toBeInTheDocument() // stays open
+    fireEvent.change(screen.getByRole('combobox', { name: /^Average heart/ }), {
+      target: { value: 'Puls' },
+    })
+    expect(screen.getByText('150 / – bpm')).toBeInTheDocument()
+    expect(screen.getByText('4 Threshold')).toBeInTheDocument() // 150 of 184 at age 34
+    expect(screen.getByRole('cell', { name: 'Fast' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, import 1 run' }))
+    expect(savedRuns()[0]).toMatchObject({ type: 'fast', avgHeartRate: 150 })
   })
 
   it('says so when the file has nothing readable', async () => {

@@ -1,70 +1,90 @@
 import { useEffect, useRef, useState, type ComponentType, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { Navigate, useNavigate } from 'react-router'
+import { useAuth } from '../../auth/authContext'
+import { EMPTY_WALLET } from '../../domain/wallet'
+import { useWallet } from '../../wallet/walletContext'
+import { LogoTile, Slogan } from '../../ui/Logo'
+import { Notice } from '../../ui/Notice'
+import { afterSave } from '../../data/dataSource'
+import { useRuns } from '../../runs/runsContext'
 import { useProfile } from '../../profile/profileContext'
 import { Button } from '../../ui/Button'
 import {
+  draftToAccount,
+  draftRuns,
   draftToProfile,
   INITIAL_DRAFT,
-  STEP_IDS,
+  stepsFor,
   validateStep,
   type DraftErrors,
   type OnboardingDraft,
   type StepId,
 } from './draft'
 import type { StepProps } from './stepProps'
-import { AboutStep } from './steps/AboutStep'
-import { AvatarStep } from './steps/AvatarStep'
 import { CheckStep } from './steps/CheckStep'
-import { ClassStep } from './steps/ClassStep'
+import { DataStep } from './steps/DataStep'
 import { FitnessStep } from './steps/FitnessStep'
 import { GoalStep } from './steps/GoalStep'
-import { PersonaStep } from './steps/PersonaStep'
+import { LoginStep } from './steps/LoginStep'
+import { RunnerStep } from './steps/RunnerStep'
 import { ScheduleStep } from './steps/ScheduleStep'
 
 const STEPS: Record<
   StepId,
-  { title: string; intro?: string; Component: ComponentType<StepProps> }
+  {
+    title: string
+    intro?: string
+    Component: ComponentType<StepProps & { loginExists: boolean; online: boolean }>
+  }
 > = {
-  avatar: {
-    title: 'Pick your runner',
-    intro: 'Only the shorts will ever change. They get shorter as your pace gets faster.',
-    Component: AvatarStep,
+  runner: {
+    title: 'Your runner',
+    intro: 'The length of the shorts is earned: they get shorter as your pace gets faster.',
+    Component: RunnerStep,
   },
-  class: {
-    title: 'Choose your distance',
-    intro: 'This is your class: the race you’re training for.',
-    Component: ClassStep,
-  },
-  persona: {
-    title: 'What kind of runner are you?',
-    intro: 'Just for fun, and it flavors your plan. Any persona is for anyone.',
-    Component: PersonaStep,
-  },
-  about: { title: 'A bit about you', Component: AboutStep },
-  schedule: { title: 'When can you run?', Component: ScheduleStep },
+  goal: { title: 'Your goal', Component: GoalStep },
+  data: { title: 'Your running', Component: DataStep },
+  schedule: { title: 'Age and schedule', Component: ScheduleStep },
   fitness: {
     title: 'Where are you starting from?',
     intro: 'Honest answers keep your plan safe.',
     Component: FitnessStep,
   },
-  goal: { title: 'Set your goal pace', Component: GoalStep },
   check: {
     title: 'Reality check',
     intro: 'How your goal compares with your current fitness. Nothing here blocks you.',
     Component: CheckStep,
   },
+  login: {
+    title: 'Create your login',
+    intro: 'Last step. After this, your runner is yours on any device.',
+    Component: LoginStep,
+  },
 }
 
 export function OnboardingPage() {
   const { profile, saveProfile } = useProfile()
+  const { addRuns } = useRuns()
+  const { saveWallet } = useWallet()
+  const { status, createAccount, leaveOnboarding, nicknameFree } = useAuth()
+  // Without a backend (tests, the public demo) answers stay in this browser and there's no login.
+  const online = status === 'out' || status === 'in'
+  const [busy, setBusy] = useState(false)
+  const working = useRef(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [saveFailed, setSaveFailed] = useState(false)
+  const [loginExists, setLoginExists] = useState(status === 'in')
   const navigate = useNavigate()
   const [draft, setDraft] = useState<OnboardingDraft>(INITIAL_DRAFT)
+  const steps = stepsFor(draft, online)
   const [stepIndex, setStepIndex] = useState(0)
   const [errors, setErrors] = useState<DraftErrors>({})
   const formRef = useRef<HTMLFormElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const isFirstRender = useRef(true)
+
+  useEffect(() => leaveOnboarding, [leaveOnboarding])
 
   // On every step change, move focus to the new title so screen readers announce it.
   useEffect(() => {
@@ -76,11 +96,12 @@ export function OnboardingPage() {
   }, [stepIndex])
 
   // Already onboarded (e.g. typed the URL): no second chance to change class during the lock.
-  if (profile) return <Navigate to="/" replace />
+  // Logged out with a backend, old data in this browser doesn't stop you making an account.
+  if (profile && status !== 'out') return <Navigate to="/" replace state={{ saveFailed }} />
 
-  const stepId = STEP_IDS[stepIndex] ?? 'avatar'
+  const stepId = steps[stepIndex] ?? 'runner'
   const { title, intro, Component } = STEPS[stepId]
-  const isLast = stepIndex === STEP_IDS.length - 1
+  const isLast = stepIndex === steps.length - 1
 
   function update(patch: Partial<OnboardingDraft>) {
     setDraft((d) => ({ ...d, ...patch }))
@@ -88,46 +109,95 @@ export function OnboardingPage() {
     setErrors((e) => Object.fromEntries(Object.entries(e).filter(([key]) => !(key in patch))))
   }
 
-  function handleSubmit(event: FormEvent) {
+  function showErrors(found: DraftErrors) {
+    flushSync(() => setErrors(found)) // render the errors now, so we can focus them
+    const firstInvalid = formRef.current?.querySelector(
+      '[data-invalid] input, [data-invalid] select, [data-invalid] [data-focus-first]',
+    )
+    if (firstInvalid instanceof HTMLElement) firstInvalid.focus()
+  }
+
+  async function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    const stepErrors = validateStep(stepId, draft)
-    if (Object.keys(stepErrors).length > 0) {
-      flushSync(() => setErrors(stepErrors)) // render the errors now, so we can focus them
-      const firstInvalid = formRef.current?.querySelector(
-        '[data-invalid] input, [data-invalid] select',
-      )
-      if (firstInvalid instanceof HTMLElement) firstInvalid.focus()
-      return
+    if (working.current) return // a ref: a fast double press comes before the re-render
+    const found = validateStep(stepId, draft, online)
+    if (loginExists) {
+      delete found.email
+      delete found.password
     }
+    if (Object.keys(found).length > 0) return showErrors(found)
     setErrors({})
-    if (!isLast) {
-      setStepIndex((i) => i + 1)
+    setProblem(null)
+    if (!online) {
+      if (isLast) finishInBrowser()
+      else setStepIndex((i) => i + 1)
       return
     }
-    const saved = saveProfile(draftToProfile(draft))
-    navigate('/', { replace: true, state: { saveFailed: !saved } })
+    working.current = true
+    setBusy(true)
+    try {
+      if (isLast) await finishOnline()
+      else if (stepId === 'runner' && !(await nicknameFree(draft.nickname.trim()))) {
+        setBusy(false)
+        showErrors({ nickname: 'That nickname is taken. Please choose another.' })
+      } else setStepIndex((i) => i + 1)
+    } catch {
+      setProblem('We couldn’t reach the server. Your answers are still here; please try again.')
+    } finally {
+      working.current = false
+      setBusy(false)
+    }
+  }
+
+  async function finishOnline() {
+    const login = loginExists ? null : { email: draft.email, password: draft.password }
+    const result = await createAccount(draftToAccount(draft), login)
+    setLoginExists(result.loginExists)
+    if (result.loginExists) update({ password: '' }) // never keep a password around
+    if (!result.error) {
+      void navigate('/', { replace: true })
+    } else if (result.nicknameTaken) {
+      setStepIndex(0)
+      setErrors({ nickname: result.error })
+    } else setProblem(result.error)
+  }
+
+  function finishInBrowser() {
+    saveWallet(EMPTY_WALLET)
+    if (draft.hasData) afterSave(addRuns(draftRuns(draft)), () => undefined)
+    afterSave(saveProfile(draftToProfile(draft)), (saved) => {
+      setSaveFailed(!saved) // the redirect above carries it to the plan
+    })
   }
 
   function handleBack() {
     setErrors({})
+    setProblem(null)
     setStepIndex((i) => Math.max(0, i - 1))
   }
 
   return (
     <form
       ref={formRef}
-      onSubmit={handleSubmit}
+      onSubmit={(e) => void handleSubmit(e)}
+      inert={busy}
       noValidate
-      className="mx-auto flex max-w-2xl flex-col gap-6"
+      className="mx-auto flex max-w-2xl flex-col gap-6 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-8"
     >
+      {stepIndex === 0 ? (
+        <div className="flex items-center gap-4">
+          <LogoTile size="lg" />
+          <Slogan />
+        </div>
+      ) : null}
       <div>
-        <p className="text-sm font-medium text-muted">
-          Step {stepIndex + 1} of {STEP_IDS.length}
+        <p className="text-xs font-semibold tracking-[0.08em] text-muted uppercase">
+          Step {stepIndex + 1} of {steps.length}
         </p>
         <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-full bg-line">
           <div
             className="h-full rounded-full bg-accent transition-[width] duration-300"
-            style={{ width: `${((stepIndex + 1) / STEP_IDS.length) * 100}%` }}
+            style={{ width: `${((stepIndex + 1) / steps.length) * 100}%` }}
           />
         </div>
       </div>
@@ -136,16 +206,24 @@ export function OnboardingPage() {
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className="text-2xl font-bold tracking-tight outline-none sm:text-3xl"
+          className="font-display text-3xl font-bold tracking-tight outline-none sm:text-4xl"
         >
           {title}
         </h1>
         {intro ? <p className="mt-2 text-muted">{intro}</p> : null}
       </header>
 
-      <Component draft={draft} update={update} errors={errors} />
+      <Component
+        draft={draft}
+        update={update}
+        errors={errors}
+        loginExists={loginExists}
+        online={online}
+      />
 
-      <div className="flex items-center justify-between gap-3 border-t border-line pt-6">
+      <div role="alert">{problem ? <Notice tone="warning">{problem}</Notice> : null}</div>
+
+      <div className="flex items-center justify-between gap-3 border-t border-hairline pt-6">
         {stepIndex > 0 ? (
           <Button variant="secondary" onClick={handleBack}>
             Back
@@ -153,7 +231,9 @@ export function OnboardingPage() {
         ) : (
           <span />
         )}
-        <Button type="submit">{isLast ? 'Finish' : 'Next'}</Button>
+        <Button type="submit" variant="cta" disabled={busy}>
+          {busy ? 'One moment…' : isLast ? (online ? 'Create account' : 'Finish') : 'Next'}
+        </Button>
       </div>
     </form>
   )

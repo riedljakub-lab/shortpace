@@ -48,14 +48,43 @@ const PAIRS: [string, string, number][] = [
   // Form controls (input borders, choice cards) need 3:1 against what's around them.
   ['control', 'canvas', 3],
   ['control', 'surface', 3],
+  // Vermilion highlight: logo, focus ring, graphics only (3:1), never normal text.
+  ['highlight', 'canvas', 3],
+  ['highlight', 'surface', 3],
+  ['highlight', 'accent-soft', 3], // big red inseam number at level-up (large text)
+  ['highlight', 'hero', 3], // red logo tile, today dot and line on the hero card
+  ['highlight', 'paper', 3],
+  // Raised parts: stat strip, nav track, chips, inputs.
+  ['ink', 'paper', 4.5],
+  ['muted', 'paper', 4.5],
+  ['muted', 'accent-soft', 4.5],
+  ['control', 'paper', 3],
+  // The hero card and the phone tab bar.
+  ['on-hero', 'hero', 4.5],
+  ['on-hero-muted', 'hero', 4.5],
+  ['on-hero', 'hero-raised', 4.5],
+  ['on-hero-muted', 'hero-raised', 4.5],
+  // Status text on its soft fill.
+  ['danger', 'highlight-soft', 4.5],
+  ['danger', 'danger-soft', 4.5],
+  ['success', 'success-soft', 4.5],
+  ['success', 'surface', 4.5],
+  ['warning', 'surface', 4.5],
+  // Charts: the darkest series must stand out from the card, the lightest from the grid.
+  ['chart-hard', 'surface', 3],
+  ['chart-long', 'surface', 3],
+  ['heat-4', 'heat-0', 3],
+  // The red main button: Bone text on it, and the button itself visible on Bone.
+  ['on-cta', 'cta', 4.5],
+  ['on-cta', 'cta-hover', 4.5],
+  ['cta', 'canvas', 3],
+  ['cta', 'surface', 3],
+  ['danger', 'surface', 4.5], // red "Big jump" text
 ]
 
-const THEMES = {
-  light: tokens(/:root\s*\{([^}]*)\}/),
-  dark: tokens(/:root\[data-theme='dark'\]\s*\{([^}]*)\}/),
-}
+const colors = tokens(/:root\s*\{([^}]*)\}/)
 
-describe.each(Object.entries(THEMES))('%s theme contrast (WCAG AA)', (_name, colors) => {
+describe('color contrast (WCAG AA)', () => {
   it('defines every token used in the checks', () => {
     for (const [fg, bg] of PAIRS) {
       expect(colors[fg], `--sp-${fg}`).toBeDefined()

@@ -47,7 +47,7 @@ describe('Overtraining guard in the app', () => {
   })
 
   it('recommends a rest day after two tough easy runs, with no way to dismiss or buy it away', () => {
-    open('#/', [
+    open('#/home', [
       sampleRun({ id: 'a', date: '2026-11-19', type: 'easy', effort: 8, distanceKm: 5 }),
       sampleRun({ id: 'b', date: '2026-11-20', type: 'easy', effort: 9, distanceKm: 5 }),
     ])
@@ -69,7 +69,7 @@ describe('Overtraining guard in the app', () => {
   })
 
   it('says nothing when easy runs feel easy', () => {
-    open('#/', [
+    open('#/home', [
       sampleRun({ id: 'a', date: '2026-11-19', type: 'easy', effort: 4 }),
       sampleRun({ id: 'b', date: '2026-11-20', type: 'easy', effort: 5 }),
     ])

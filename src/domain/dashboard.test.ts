@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { SAMPLE_PROFILE, sampleRun } from '../test/fixtures'
 import {
+  bucketPacePoints,
   gapByKm,
   gapByType,
   gapSummary,
   ghostGap,
+  kmByPeriod,
+  longestByPeriod,
   longestVsLimit,
   pacePoints,
+  rangeChange,
   regressReasons,
   weeklyKm,
 } from './dashboard'
@@ -150,5 +154,74 @@ describe('honest regress reasons', () => {
       ...[12, 10, 8, 5, 3, 1].map((d, i) => easy(`r${i}`, addDays(today, -d), 4, 8)),
     ]
     expect(regressReasons(runs, today)).toContain('more-km')
+  })
+})
+
+describe('time ranges on the dashboard', () => {
+  it('groups long ranges into one point per week, the average of its runs', () => {
+    const runs = [
+      at('a', '2026-11-02', 320), // Mon
+      at('b', '2026-11-04', 340, { type: 'long' }),
+      at('c', '2026-11-06', 330), // same week
+      at('d', '2026-11-10', 300), // next week
+    ]
+    const weeks = bucketPacePoints(pacePoints(runs, GOAL, Infinity), 'week')
+    expect(weeks.map((w) => [w.date, w.label, w.paceSec, w.gapSec, w.runs, w.type])).toEqual([
+      ['2026-11-02', '2 Nov', 330, 30, 3, 'easy'],
+      ['2026-11-09', '9 Nov', 300, 0, 1, 'easy'],
+    ])
+    const months = bucketPacePoints(pacePoints(runs, GOAL, Infinity), 'month')
+    expect(months.map((m) => [m.label, m.runs])).toEqual([['Nov 2026', 4]])
+    expect(bucketPacePoints(pacePoints(runs, GOAL, Infinity), 'run')).toHaveLength(4)
+  })
+
+  it('compares the first and last 5 runs of the range, or halves with fewer than 10', () => {
+    const ten = Array.from({ length: 10 }, (_, i) =>
+      at(`r${i}`, addDays('2026-10-01', i), i < 5 ? 340 : 320),
+    )
+    expect(rangeChange(ten, GOAL)).toEqual({
+      startSec: 40,
+      endSec: 20,
+      changeSec: -20,
+      runsEach: 5,
+    })
+    expect(rangeChange(ten.slice(0, 7), GOAL)).toMatchObject({ runsEach: 3, changeSec: -13 })
+    expect(rangeChange([at('x', '2026-10-01', 320), at('y', '2026-10-02', 330)], GOAL)).toEqual({
+      startSec: 20,
+      endSec: 30,
+      changeSec: 10,
+      runsEach: 1,
+    })
+    expect(rangeChange([at('x', '2026-10-01', 320)], GOAL)).toBeNull()
+  })
+
+  it('adds up km per calendar month, empty months included', () => {
+    const runs = [
+      at('a', '2026-09-30', 300),
+      at('b', '2026-11-01', 300),
+      at('c', '2026-11-30', 300),
+    ]
+    expect(kmByPeriod(runs, '2026-09-15', '2026-11-30', 'month')).toEqual([
+      { weekStart: '2026-09-01', label: 'Sep 2026', km: 5, month: true },
+      { weekStart: '2026-10-01', label: 'Oct 2026', km: 0, month: true },
+      { weekStart: '2026-11-01', label: 'Nov 2026', km: 10, month: true },
+    ])
+  })
+
+  it('finds the longest run per month', () => {
+    const runs = [
+      at('a', '2026-10-03', 300),
+      sampleRun({ id: 'b', date: '2026-10-20', distanceKm: 9 }),
+    ]
+    const [oct] = longestByPeriod(null, runs, '2026-10-01', '2026-10-31', 'month')
+    expect(oct).toMatchObject({ label: 'Oct 2026', longestKm: 9 })
+  })
+
+  it('estimates the Record Ghost from the range when given one', () => {
+    const old = sampleRun({ id: 'old', date: '2026-01-10', distanceKm: 10, durationSec: 2400 })
+    const recent = sampleRun({ id: 'new', date: '2026-11-20', distanceKm: 10, durationSec: 3300 })
+    const last90 = ghostGap(SAMPLE_PROFILE, [old, recent], '2026-11-21')
+    const year = ghostGap(SAMPLE_PROFILE, [old, recent], '2026-11-21', '2025-11-22')
+    expect(year?.yourSec).toBeLessThan(last90?.yourSec ?? 0)
   })
 })

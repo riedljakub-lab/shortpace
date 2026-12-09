@@ -57,7 +57,7 @@ export function PaceChart({
   goal: number
   colors: ChartColors
 }) {
-  const paces = [...data.map((d) => d.paceSec), goal]
+  const paces = [...data.map((d) => d.effortPaceSec), goal]
   // Round axis to whole 30-second steps (60 s when the range is wide): 5:30, 6:00, 6:30...
   const lo = Math.floor((Math.min(...paces) - 10) / 30) * 30
   const hi = Math.ceil((Math.max(...paces) + 10) / 30) * 30
@@ -95,14 +95,24 @@ export function PaceChart({
             if (!active || !p) return null
             return (
               <TooltipBox
-                title={`${formatShortDate(p.date)} · ${runTypeLabel(p.type)}`}
-                lines={[`${formatPace(p.paceSec)} /km`, `${signedSec(p.gapSec)} vs goal`]}
+                title={
+                  p.period
+                    ? `${p.period === 'week' ? 'Week of ' : ''}${p.label} · ${p.runs} ${p.runs === 1 ? 'run' : 'runs'}`
+                    : `${formatShortDate(p.date)} · ${runTypeLabel(p.type)}`
+                }
+                lines={[
+                  `${formatPace(p.paceSec)} /km`,
+                  ...(p.effortPaceSec === p.paceSec
+                    ? []
+                    : [`${formatPace(p.effortPaceSec)} /km adjusted for climbing`]),
+                  `${signedSec(p.gapSec)} vs goal`,
+                ]}
               />
             )
           }}
         />
         <Line
-          dataKey="paceSec"
+          dataKey="effortPaceSec"
           stroke={colors.series1}
           strokeWidth={2}
           strokeLinejoin="round"
@@ -145,10 +155,14 @@ export function GapTrendChart({ data, colors }: { data: PacePoint[]; colors: Cha
             if (!active || !p) return null
             return (
               <TooltipBox
-                title={formatShortDate(p.date)}
+                title={
+                  p.period
+                    ? `${p.period === 'week' ? 'Week of ' : ''}${p.label}`
+                    : formatShortDate(p.date)
+                }
                 lines={[
                   `5-run average: ${signedSec(p.rollingGapSec)}`,
-                  `This run: ${signedSec(p.gapSec)}`,
+                  `${p.period ? `This ${p.period}` : 'This run'}: ${signedSec(p.gapSec)}`,
                 ]}
               />
             )
@@ -246,7 +260,12 @@ export function WeeklyKmChart({ data, colors }: { data: WeekKm[]; colors: ChartC
           content={({ active, payload }) => {
             const p = payload?.[0]?.payload as WeekKm | undefined
             if (!active || !p) return null
-            return <TooltipBox title={`Week of ${p.label}`} lines={[`${formatKm(p.km)} km`]} />
+            return (
+              <TooltipBox
+                title={p.month ? p.label : `Week of ${p.label}`}
+                lines={[`${formatKm(p.km)} km`]}
+              />
+            )
           }}
         />
         <Bar
@@ -275,7 +294,7 @@ export function LongestChart({ data, colors }: { data: WeekLongest[]; colors: Ch
             if (!active || !p) return null
             return (
               <TooltipBox
-                title={`Week of ${p.label}`}
+                title={p.month ? p.label : `Week of ${p.label}`}
                 lines={[
                   p.longestKm === null ? 'No runs' : `Longest: ${formatKm(p.longestKm)} km`,
                   p.limitKm === null ? 'Limit: fresh start' : `Limit: ${formatKm(p.limitKm)} km`,

@@ -32,11 +32,11 @@ export function ChartCard({
   return (
     <section
       aria-labelledby={titleId}
-      className="flex min-w-0 flex-col gap-3 rounded-xl border border-line p-4"
+      className="flex min-w-0 flex-col gap-3 rounded-xl border border-hairline bg-surface p-5 shadow-card"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id={titleId} className="font-bold tracking-tight">
+          <h2 id={titleId} className="text-xl font-bold">
             {title}
           </h2>
           {description ? <p className="text-sm text-muted">{description}</p> : null}
@@ -131,7 +131,7 @@ export function Legend({ children }: { children: ReactNode }) {
   return <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">{children}</ul>
 }
 
-/** Tooltip box in app tokens (readable in both themes). */
+/** Tooltip box in app tokens. */
 export function TooltipBox({ title, lines }: { title: string; lines: string[] }) {
   return (
     <div className="rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-ink shadow-md">

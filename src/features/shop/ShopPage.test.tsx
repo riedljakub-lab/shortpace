@@ -38,31 +38,32 @@ describe('Shop', () => {
     vi.restoreAllMocks()
   })
 
-  it('shows your balance and lets you buy and wear shorts', () => {
+  it('shows your balance and lets you unlock and pick runners', () => {
     const coins = earned()
-    expect(coins).toBeGreaterThan(140) // enough for every purchase in these tests
+    expect(coins).toBeGreaterThanOrEqual(150) // enough for every purchase in these tests
     openShop()
     expect(screen.getByText(`${coins} coins`)).toBeInTheDocument()
-    expect(within(card('Charcoal')).getByText('Wearing')).toBeInTheDocument()
+    expect(within(card('Trail runner')).getByText('Running as this')).toBeInTheDocument()
+    expect(within(card('Marathoner')).getByText('Free')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Buy Cobalt for 40 coins' }))
-    expect(status()).toHaveTextContent('Cobalt shorts bought. You’re wearing them.')
-    expect(screen.getByText(`${coins - 40} coins`)).toBeInTheDocument()
-    expect(within(card('Cobalt')).getByText('Wearing')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock the Retro 80s for 150 coins' }))
+    expect(status()).toHaveTextContent('Retro 80s unlocked. You’re running as them now.')
+    expect(screen.getByText(`${coins - 150} coins`)).toBeInTheDocument()
+    expect(within(card('Retro 80s')).getByText('Running as this')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Wear Charcoal' }))
-    expect(status()).toHaveTextContent('Now wearing Charcoal.')
-    const saved = JSON.parse(localStorage.getItem(WALLET_KEY) ?? '{}').wallet
-    expect(saved).toMatchObject({
-      equippedShorts: 'charcoal',
-      purchases: [{ itemId: 'cobalt', cost: 40 }],
-    })
+    fireEvent.click(screen.getByRole('button', { name: 'Run as the Trail runner' }))
+    expect(status()).toHaveTextContent('You’re running as the Trail runner now.')
+    expect(within(card('Retro 80s')).getByText('Yours')).toBeInTheDocument()
+    const wallet = JSON.parse(localStorage.getItem(WALLET_KEY) ?? '{}').wallet
+    expect(wallet).toEqual({ purchases: [expect.objectContaining({ itemId: 'retro', cost: 150 })] })
+    const saved = JSON.parse(localStorage.getItem(PROFILE_KEY) ?? '{}').profile
+    expect(saved.look).toEqual({ runner: 'trail-runner' })
   })
 
   it('explains what’s missing when you can’t afford something', () => {
     openShop(profile, [])
-    fireEvent.click(screen.getByRole('button', { name: 'Buy Checkered flag for 100 coins' }))
-    expect(status()).toHaveTextContent(/You need \d+ more coins\. Keep running!/)
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock the Costume runner for 300 coins' }))
+    expect(status()).toHaveTextContent(/You need \d+ more coins\. Keep running\./)
     expect(JSON.parse(localStorage.getItem(WALLET_KEY) ?? 'null')).toBeNull() // nothing bought
   })
 

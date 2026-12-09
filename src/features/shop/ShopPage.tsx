@@ -1,26 +1,26 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Navigate } from 'react-router'
-import { SHORTS_STYLES, type ShortsStyleId } from '../../config/cosmetics'
+import { RUNNERS, runnerOf, type RunnerId } from '../../config/runners'
 import { DISTANCE_CLASSES, distanceClass, type DistanceClassId } from '../../config/distances'
 import { CLASS_SWITCH_COST } from '../../config/economy'
-import { SPLIT_FROM_LEVEL } from '../../config/levels'
 import { SAFETY_LINE } from '../../config/safety'
 import { classLockStatus } from '../../domain/classLock'
 import { todayIso } from '../../domain/dates'
 import { progression } from '../../domain/levels'
 import { needsMarathonWarning } from '../../domain/novice'
 import {
-  buyShorts,
-  canBuyShorts,
+  buyRunner,
+  canBuyRunner,
   canSwitchClass,
   coinBalance,
-  equipShorts,
-  ownsShorts,
+  ownsRunner,
   recordClassSwitch,
 } from '../../domain/wallet'
+import { useData } from '../../data/dataContext'
+import { afterSave } from '../../data/dataSource'
 import { useProfile } from '../../profile/profileContext'
 import { useRuns } from '../../runs/runsContext'
-import { Avatar } from '../../ui/Avatar'
+import { RunnerAvatar } from '../../ui/RunnerAvatar'
 import { Button } from '../../ui/Button'
 import { SelectField } from '../../ui/form'
 import { Notice } from '../../ui/Notice'
@@ -28,16 +28,20 @@ import { useWallet } from '../../wallet/walletContext'
 import { newRunId as newId } from '../log/runDraft'
 
 export function ShopPage() {
-  const { profile, saveProfile } = useProfile()
+  const { profile, saveProfile, switchDistance, changeRunner } = useProfile()
+  const { source } = useData()
+  const bank = source.bank
   const { runs } = useRuns()
-  const { wallet, saveWallet } = useWallet()
+  const { wallet, saveWallet, events, refresh } = useWallet()
   const [message, setMessage] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null)
+  const asking = useRef(false)
+  const [busy, setBusy] = useState(false)
   const [target, setTarget] = useState<DistanceClassId | ''>('')
 
   if (!profile) return <Navigate to="/onboarding" replace />
 
   const today = todayIso()
-  const progress = progression(profile, runs, today)
+  const progress = progression(profile, runs, today, events)
   const balance = coinBalance(progress.coins, wallet)
   const lock = classLockStatus(profile.classChosenOn, today)
   // The lock message, whatever distance you'd pick (and however many coins you have).
@@ -45,28 +49,61 @@ export function ShopPage() {
   const marathonWarning =
     target === 'marathon' && needsMarathonWarning({ ...profile, distanceClass: 'marathon' })
 
-  function buy(id: ShortsStyleId) {
-    const check = canBuyShorts(wallet, id, balance)
+  /** Account: the server does it (or refuses), then we show what the ledger says. */
+  function ask(request: () => Promise<boolean>, done: string, failed: string) {
+    if (asking.current) return // a ref, because a fast double press comes before the re-render
+    asking.current = true
+    setBusy(true)
+    void request()
+      .catch(() => false)
+      .then(async (ok) => {
+        await refresh()
+        setMessage(ok ? { tone: 'info', text: done } : { tone: 'warning', text: failed })
+        asking.current = false
+        setBusy(false)
+      })
+  }
+
+  function buy(id: RunnerId) {
+    if (busy || !profile) return
+    const check = canBuyRunner(wallet, id, balance)
     if (!check.ok) {
       setMessage({ tone: 'warning', text: check.message })
       return
     }
-    saveWallet(buyShorts(wallet, id, today, newId()))
-    const style = SHORTS_STYLES.find((s) => s.id === id)
-    setMessage({
-      tone: 'info',
-      text: `${style?.name ?? 'New'} shorts bought. You’re wearing them.`,
-    })
+    const done = `${runnerOf(id).name} unlocked. You’re running as them now.`
+    if (bank) {
+      ask(
+        () => changeRunner(id, true),
+        done,
+        'The purchase didn’t go through. Check your coins and try again.',
+      )
+      return
+    }
+    // Pay, then put it on: a failed save leaves you with the runner, never with lost coins.
+    saveWallet(buyRunner(wallet, id, today, newId()))
+    saveProfile({ ...profile, look: { runner: id } })
+    setMessage({ tone: 'info', text: done })
   }
 
-  function wear(id: ShortsStyleId) {
-    saveWallet(equipShorts(wallet, id))
-    const style = SHORTS_STYLES.find((s) => s.id === id)
-    setMessage({ tone: 'info', text: `Now wearing ${style?.name ?? 'them'}.` })
+  function wear(id: RunnerId) {
+    if (busy || !profile) return
+    const done = `You’re running as the ${runnerOf(id).name} now.`
+    if (bank) {
+      ask(() => changeRunner(id, false), done, 'We couldn’t change your runner. Please try again.')
+      return
+    }
+    afterSave(saveProfile({ ...profile, look: { runner: id } }), (saved) =>
+      setMessage(
+        saved
+          ? { tone: 'info', text: done }
+          : { tone: 'warning', text: 'We couldn’t change your runner. Please try again.' },
+      ),
+    )
   }
 
   function switchClass() {
-    if (!target || !profile) return
+    if (!target || !profile || busy) return
     const check = canSwitchClass(profile, target, today, balance)
     if (!check.ok) {
       setMessage({ tone: 'warning', text: check.message })
@@ -75,19 +112,39 @@ export function ShopPage() {
     const from = distanceClass(profile.distanceClass).label
     const to = distanceClass(target).label
     const ok = window.confirm(
-      `Switch from the ${from} to the ${to} for ${CLASS_SWITCH_COST} coins? Your plan updates straight away.`,
+      `Switch from the ${from} to the ${to} for ${CLASS_SWITCH_COST} coins? ${bank ? 'This week’s plan stays; the new one starts on Monday.' : 'Your plan updates straight away.'}`,
     )
     if (!ok) return
-    saveWallet(recordClassSwitch(wallet, profile.distanceClass, target, today, newId()))
-    saveProfile({ ...profile, distanceClass: target })
-    setTarget('')
-    setMessage({ tone: 'info', text: `Switched to the ${to}. Your plan has been updated.` })
+    if (bank) {
+      ask(
+        () =>
+          switchDistance(target).then((done) => {
+            if (done) setTarget('')
+            return done
+          }),
+        `Switched to the ${to}. Your new plan starts on Monday.`,
+        'The switch didn’t go through. Check your coins and try again.',
+      )
+      return
+    }
+    setBusy(true)
+    afterSave(saveProfile({ ...profile, distanceClass: target }), (saved) => {
+      setBusy(false)
+      if (!saved) {
+        setMessage({ tone: 'warning', text: 'We couldn’t switch. No coins were spent.' })
+        return
+      }
+      // Pay only once the switch is really saved.
+      saveWallet(recordClassSwitch(wallet, profile.distanceClass, target, today, newId()))
+      setTarget('')
+      setMessage({ tone: 'info', text: `Switched to the ${to}. Your plan has been updated.` })
+    })
   }
 
   return (
     <div className="flex flex-col gap-10">
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Shop</h1>
+        <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Shop</h1>
         <p className="text-lg">
           You have <strong className="tabular-nums">{balance} coins</strong>.
         </p>
@@ -100,60 +157,59 @@ export function ShopPage() {
         {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
       </div>
 
-      <section aria-labelledby="shorts-heading" className="flex flex-col gap-4">
+      <section
+        aria-labelledby="runners-heading"
+        className="flex flex-col gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-6"
+      >
         <div>
-          <h2 id="shorts-heading" className="text-xl font-bold tracking-tight">
-            Shorts
+          <h2 id="runners-heading" className="text-xl font-bold tracking-tight">
+            Runners
           </h2>
-          <p className="text-muted">Color and pattern only. The length is earned on the road.</p>
+          <p className="text-muted">
+            Pick who you run as. The length of the shorts is earned on the road.
+          </p>
         </div>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {SHORTS_STYLES.map((style) => {
-            const owned = ownsShorts(wallet, style.id)
-            const wearing = wallet.equippedShorts === style.id
-            const short = !owned && balance < style.price
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {RUNNERS.map((r) => {
+            const owned = ownsRunner(wallet, r.id)
+            const wearing = profile.look.runner === r.id
+            const short = !owned && balance < r.price
             return (
               <li
-                key={style.id}
-                className={`flex flex-col items-center gap-2 rounded-xl border p-3 text-center ${
-                  wearing ? 'border-2 border-accent bg-accent-soft' : 'border-line'
+                key={r.id}
+                className={`flex flex-col items-center gap-2 rounded-lg border p-3 text-center ${
+                  wearing ? 'border-2 border-accent bg-accent-soft' : 'border-hairline bg-paper'
                 }`}
               >
-                <Avatar
-                  avatarId={profile.avatarId}
-                  inseamCm={progress.rung.inseamCm}
-                  cargoPocket={progress.level === 1 || progress.regress !== null}
-                  split={progress.level >= SPLIT_FROM_LEVEL}
-                  shortsColor={style.color}
-                  shortsPattern={style.pattern}
-                  decorative
-                  className="h-32 w-auto"
-                />
-                <p className="font-semibold">{style.name}</p>
-                <p className="text-sm text-muted">
-                  {style.price === 0 ? 'Free' : `${style.price} coins`}
+                <RunnerAvatar runner={r.id} level={progress.level} size={64} decorative />
+                <p className="font-semibold">{r.name}</p>
+                <p className="text-sm text-muted">{r.tagline}</p>
+                <p className="text-sm font-semibold tabular-nums">
+                  {r.price === 0 ? 'Free' : owned ? 'Yours' : `${r.price} coins`}
                 </p>
                 {wearing ? (
-                  <p className="text-sm font-semibold text-accent">Wearing</p>
+                  <p className="min-h-9 text-sm font-semibold text-accent">Running as this</p>
                 ) : owned ? (
                   <Button
                     variant="secondary"
-                    onClick={() => wear(style.id)}
-                    aria-label={`Wear ${style.name}`}
+                    size="sm"
+                    onClick={() => wear(r.id)}
+                    aria-label={`Run as the ${r.name}`}
                   >
-                    Wear
+                    Pick
                   </Button>
                 ) : (
                   <>
                     <Button
                       variant={short ? 'secondary' : 'primary'}
-                      onClick={() => buy(style.id)}
-                      aria-label={`Buy ${style.name} for ${style.price} coins`}
+                      size="sm"
+                      onClick={() => buy(r.id)}
+                      aria-label={`Unlock the ${r.name} for ${r.price} coins`}
                     >
-                      Buy
+                      Unlock
                     </Button>
                     {short ? (
-                      <p className="text-xs text-muted">Need {style.price - balance} more</p>
+                      <p className="text-xs text-muted">Need {r.price - balance} more</p>
                     ) : null}
                   </>
                 )}
@@ -163,7 +219,10 @@ export function ShopPage() {
         </ul>
       </section>
 
-      <section aria-labelledby="switch-heading" className="flex max-w-xl flex-col gap-4">
+      <section
+        aria-labelledby="switch-heading"
+        className="flex max-w-xl flex-col gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-6"
+      >
         <div>
           <h2 id="switch-heading" className="text-xl font-bold tracking-tight">
             Switch distance
@@ -201,7 +260,11 @@ export function ShopPage() {
             {target === 'marathon' ? <p className="text-sm font-medium">{SAFETY_LINE}</p> : null}
 
             <div>
-              <Button onClick={switchClass} disabled={!target} className="disabled:opacity-50">
+              <Button
+                onClick={switchClass}
+                disabled={busy || !target}
+                className="disabled:opacity-50"
+              >
                 Switch for {CLASS_SWITCH_COST} coins
               </Button>
             </div>

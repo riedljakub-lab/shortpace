@@ -74,8 +74,7 @@ export function FitnessStep({ draft, update, errors }: StepProps) {
             </SelectField>
             <TextField
               id="raceTime"
-              label="Finish time"
-              hint="mm:ss or h:mm:ss"
+              label="Finish time (mm:ss or h:mm:ss)"
               placeholder="27:40"
               autoComplete="off"
               value={draft.raceTime}
@@ -89,8 +88,7 @@ export function FitnessStep({ draft, update, errors }: StepProps) {
         {draft.baselineKind === 'easyPace' ? (
           <TextField
             id="easyPace"
-            label="Easy pace (min/km)"
-            hint="minutes:seconds per km"
+            label="Easy pace (min:sec per km)"
             placeholder="6:30"
             autoComplete="off"
             value={draft.easyPace}

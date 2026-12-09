@@ -1,13 +1,15 @@
 import { createContext, useContext } from 'react'
-import type { Run } from '../domain/types'
+import type { Saved } from '../data/dataSource'
+import type { Profile, Run } from '../domain/types'
 
 export interface RunsContextValue {
   /** Newest first. */
   runs: Run[]
-  /** Each returns false if the browser refused to save. */
-  addRun: (run: Run) => boolean
-  deleteRun: (id: string) => boolean
-  replaceRuns: (runs: Run[]) => boolean
+  /** Each gives false (now or later) if it could not be saved. */
+  addRuns: (runs: Run[]) => Saved
+  deleteRun: (id: string) => Saved
+  /** Backup import: replaces everything. */
+  replaceAll: (profile: Profile | null, runs: Run[]) => Saved
 }
 
 export const RunsContext = createContext<RunsContextValue | null>(null)

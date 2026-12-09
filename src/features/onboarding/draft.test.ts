@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  draftToAccount,
   draftToProfile,
   INITIAL_DRAFT,
   isComplete,
@@ -7,18 +8,23 @@ import {
   validateStep,
   type OnboardingDraft,
 } from './draft'
+import { DEFAULT_LOOK } from '../../config/look'
+import { sampleRun } from '../../test/fixtures'
 import { parseKm } from '../../domain/pace'
 
 const COMPLETE: OnboardingDraft = {
-  avatarId: 'look-2',
+  ...INITIAL_DRAFT,
+  nickname: ' Runner ',
+  realName: 'Test Runner',
   distanceClass: 'half',
-  persona: 'weekend-warrior',
-  sex: 'unspecified',
-  age: '41',
-  hasInjury: false,
+  category: 'universal',
+  hasData: false,
+  sex: 'men',
+  birthYear: 1985,
+  email: 'a@b.test',
+  password: 'abcdefghi1',
+  adult: true,
   runDays: ['sat', 'tue', 'thu'],
-  longRunDay: 'sat',
-  longRunDayPicked: true,
   longestRunKm: '12,5',
   canRun30Min: true,
   ranRegularly3Months: true,
@@ -45,19 +51,32 @@ describe('validateStep', () => {
     expect(isComplete(COMPLETE)).toBe(true)
   })
 
-  it('checks age limits', () => {
-    for (const age of ['13', '100', 'abc', '30.5', '']) {
-      expect(validateStep('about', { ...COMPLETE, age }).age, age).toBeDefined()
-    }
-    expect(validateStep('about', { ...COMPLETE, age: '14' }).age).toBeUndefined()
+  it('checks the birth year against the 18+ rule', () => {
+    const year = new Date().getFullYear()
+    const at = (birthYear: number | null) =>
+      validateStep('schedule', { ...COMPLETE, birthYear }).birthYear
+    expect(at(null)).toBeDefined()
+    expect(at(year - 17)).toBeDefined()
+    expect(at(year - 18)).toBeUndefined()
+    expect(at(year - 120)).toBeDefined()
   })
 
-  it('needs at least 2 run days and a long-run day among them', () => {
+  it('checks names, the login and the 18+ box', () => {
+    expect(validateStep('runner', { ...COMPLETE, nickname: ' x ' }).nickname).toBeDefined()
+    expect(validateStep('runner', { ...COMPLETE, nickname: 'x'.repeat(25) }).nickname).toBeDefined()
+    expect(validateStep('goal', { ...COMPLETE, realName: ' ' }).realName).toBeDefined()
+    // Without accounts the real name isn't asked, so it can't block anything.
+    expect(validateStep('goal', { ...COMPLETE, realName: '' }, false)).toEqual({})
+    const login = (over: object) => validateStep('login', { ...COMPLETE, ...over })
+    for (const password of ['short1', 'onlyletters', '1234567890']) {
+      expect(login({ password }).password, password).toBeDefined()
+    }
+    expect(login({ email: 'nope' }).email).toBeDefined()
+    expect(login({ adult: false }).adult).toBeDefined()
+  })
+
+  it('needs at least 2 run days', () => {
     expect(validateStep('schedule', { ...COMPLETE, runDays: ['sat'] }).runDays).toBeDefined()
-    expect(
-      validateStep('schedule', { ...COMPLETE, runDays: ['mon', 'wed'], longRunDay: 'sat' })
-        .longRunDay,
-    ).toBeDefined()
   })
 
   it('only asks for the baseline detail that was chosen', () => {
@@ -96,13 +115,12 @@ describe('draftToProfile', () => {
 
   it('converts text answers into a clean profile', () => {
     expect(draftToProfile(COMPLETE, now)).toEqual({
-      avatarId: 'look-2',
+      look: DEFAULT_LOOK,
       distanceClass: 'half',
+      category: 'universal',
       classChosenOn: '2026-11-21',
-      persona: 'weekend-warrior',
-      sex: 'unspecified',
+      sex: 'men',
       age: 41,
-      hasInjury: false,
       runDays: ['tue', 'thu', 'sat'],
       longRunDay: 'sat',
       longestRunKm30d: 12.5,
@@ -125,5 +143,57 @@ describe('draftToProfile', () => {
 
   it('refuses an incomplete draft', () => {
     expect(() => draftToProfile(INITIAL_DRAFT, now)).toThrow()
+  })
+
+  it('needs no real name: a profile never holds one, only an account does', () => {
+    expect(() => draftToProfile({ ...COMPLETE, realName: '' }, now)).not.toThrow()
+    expect(() => draftToAccount({ ...COMPLETE, realName: '' })).toThrow()
+  })
+})
+
+describe('draftToAccount', () => {
+  it('carries the answers but never the email or password', () => {
+    const account = draftToAccount({ ...COMPLETE, isCoach: true })
+    expect(account).toMatchObject({
+      nickname: 'Runner',
+      is_coach: true,
+      adult: true,
+      avatar: { runner: INITIAL_DRAFT.look.runner },
+      runner: { birth_year: 1985, sex: 'men', run_days: ['tue', 'thu', 'sat'] },
+    })
+    expect(JSON.stringify(account)).not.toMatch(/a@b\.test|abcdefghi1/)
+  })
+  it('notes whether the goal is realistic', () => {
+    const status = (over: object) => draftToAccount({ ...COMPLETE, ...over }).runner.goal_status
+    expect(status({ goalPace: '7:00' })).toBe('realistic')
+    expect(status({ goalPace: '3:00' })).toBe('over-ambitious')
+    expect(status({ baselineKind: 'unknown' })).toBe('unchecked')
+  })
+})
+
+describe('the race category', () => {
+  it('needs the race category in step 1, and nowhere else', () => {
+    expect(INITIAL_DRAFT.sex).toBeNull()
+    expect(validateStep('runner', { ...COMPLETE, sex: null }).sex).toBeDefined()
+    expect(validateStep('goal', { ...COMPLETE, sex: null })).toEqual({})
+  })
+  it('picks the long-run day itself', () => {
+    expect(draftToAccount({ ...COMPLETE, runDays: ['mon', 'sun'] }).runner.long_run_day).toBe('sun')
+  })
+  it('judges the file’s runs with the age as it is at the end', () => {
+    const d = { ...COMPLETE, hasData: true }
+    d.runs = [
+      sampleRun({
+        notes: 'Run',
+        distanceKm: 5,
+        elevationGainM: 0,
+        avgHeartRate: 140,
+        type: 'race',
+      }),
+    ]
+    const now = new Date(2026, 10, 30)
+    const type = (birthYear: number) => draftToAccount({ ...d, birthYear }, now).runs[0]?.type
+    expect(type(2000)).toBe('easy') // max 190: 74%
+    expect(type(1960)).toBe('fast') // max 162: 86%
   })
 })

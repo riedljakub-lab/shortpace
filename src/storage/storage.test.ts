@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { SAMPLE_PROFILE, sampleRun } from '../test/fixtures'
 import {
+  createBadgeRepository,
   createPreferencesRepository,
   createProfileRepository,
   createRunRepository,
   PROFILE_KEY,
   RUNS_KEY,
-  THEME_KEY,
   type KeyValueStore,
 } from './storage'
 
@@ -31,31 +31,6 @@ const brokenStore: KeyValueStore = {
   },
 }
 
-describe('preferences repository: theme', () => {
-  it('defaults to "system" when nothing is saved', () => {
-    expect(createPreferencesRepository(memoryStore()).getThemePreference()).toBe('system')
-  })
-
-  it('remembers the saved choice', () => {
-    const repo = createPreferencesRepository(memoryStore())
-    repo.setThemePreference('dark')
-    expect(repo.getThemePreference()).toBe('dark')
-  })
-
-  it('ignores garbage values and falls back to "system"', () => {
-    const repo = createPreferencesRepository(memoryStore({ [THEME_KEY]: 'neon' }))
-    expect(repo.getThemePreference()).toBe('system')
-  })
-
-  it('never crashes when storage is missing or broken', () => {
-    for (const store of [null, brokenStore]) {
-      const repo = createPreferencesRepository(store)
-      expect(() => repo.setThemePreference('light')).not.toThrow()
-      expect(repo.getThemePreference()).toBe('system')
-    }
-  })
-})
-
 describe('preferences repository: last seen level', () => {
   it('remembers the last celebrated level and ignores garbage', () => {
     const store = memoryStore()
@@ -63,6 +38,10 @@ describe('preferences repository: last seen level', () => {
     expect(repo.getLastSeenLevel()).toBeNull()
     repo.setLastSeenLevel(3)
     expect(repo.getLastSeenLevel()).toBe(3)
+    repo.clearLastSeenLevel()
+    expect(repo.getLastSeenLevel()).toBeNull()
+    expect(() => createPreferencesRepository(brokenStore).clearLastSeenLevel()).not.toThrow()
+    repo.setLastSeenLevel(3)
     store.setItem('shortpace:lastSeenLevel', '42')
     expect(repo.getLastSeenLevel()).toBeNull()
     expect(createPreferencesRepository(brokenStore).getLastSeenLevel()).toBeNull()
@@ -100,7 +79,10 @@ describe('profile repository', () => {
       'not json{',
       JSON.stringify(SAMPLE_PROFILE), // missing the { version, profile } wrapper
       JSON.stringify({ version: 999, profile: SAMPLE_PROFILE }),
-      JSON.stringify({ version: 1, profile: { ...SAMPLE_PROFILE, persona: 'unicorn' } }),
+      JSON.stringify({
+        version: 1,
+        profile: { ...SAMPLE_PROFILE, look: undefined, avatarId: 'look-1', persona: 'unicorn' },
+      }),
       JSON.stringify({ version: 1, profile: { ...SAMPLE_PROFILE, runDays: ['funday'] } }),
       JSON.stringify({ version: 1, profile: { ...SAMPLE_PROFILE, age: '34' } }),
       JSON.stringify({ version: 1, profile: { ...SAMPLE_PROFILE, baseline: { kind: 'race' } } }),
@@ -171,5 +153,31 @@ describe('run repository', () => {
       expect(repo.saveRuns([sampleRun()])).toBe(false)
       expect(repo.listRuns()).toEqual([])
     }
+  })
+})
+
+describe('badge repository', () => {
+  it('keeps ids once, and only id-like ones come back', () => {
+    const store = memoryStore()
+    const repo = createBadgeRepository(store)
+    expect(repo.list()).toEqual([])
+    repo.keep(['a', 'b'])
+    repo.keep(['b', 'c'])
+    expect(repo.list()).toEqual(['a', 'b', 'c'])
+    repo.clear()
+    expect(repo.list()).toEqual([])
+    expect(store.getItem('shortpace:badges')).toBeNull()
+    expect(() => createBadgeRepository(brokenStore).clear()).not.toThrow()
+    store.setItem('shortpace:badges', JSON.stringify(['ok', 7, '<script>', 'x'.repeat(41)]))
+    expect(repo.list()).toEqual(['ok'])
+    store.setItem('shortpace:badges', '{')
+    expect(repo.list()).toEqual([])
+    store.setItem('shortpace:badges', '{"a":1}')
+    expect(repo.list()).toEqual([])
+  })
+  it('a broken browser storage is not an error', () => {
+    const repo = createBadgeRepository(brokenStore)
+    expect(repo.list()).toEqual([])
+    expect(() => repo.keep(['a'])).not.toThrow()
   })
 })

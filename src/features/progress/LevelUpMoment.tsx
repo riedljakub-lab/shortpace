@@ -1,13 +1,16 @@
+import type { RunnerId } from '../../config/runners'
+import { RunnerAvatar } from '../../ui/RunnerAvatar'
 import { useEffect, useRef } from 'react'
 import { rungFor } from '../../domain/levels'
 import { formatKm } from '../../domain/pace'
 import { Button } from '../../ui/Button'
+import { familyLine } from '../../domain/familyVoice'
 
 function Scissors() {
   return (
     <svg
       viewBox="0 0 48 32"
-      className="h-10 w-auto animate-snip text-accent"
+      className="h-10 w-auto animate-snip text-highlight"
       fill="none"
       stroke="currentColor"
       strokeWidth="2.5"
@@ -29,10 +32,13 @@ function Scissors() {
 export function LevelUpMoment({
   from,
   to,
+  runner,
   onDone,
 }: {
   from: number
   to: number
+  /** Your runner, drawn before and after. */
+  runner?: RunnerId
   onDone: () => void
 }) {
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -55,17 +61,31 @@ export function LevelUpMoment({
         ref={headingRef}
         id="levelup-heading"
         tabIndex={-1}
-        className="text-2xl font-bold tracking-tight outline-none"
+        className="font-display text-3xl font-bold tracking-tight outline-none"
       >
-        Level up! {after.name}
+        Level up: {after.name}
       </h2>
-      <p className="flex items-baseline gap-3 text-3xl font-bold tabular-nums">
-        <span className="text-muted line-through">{formatKm(before.inseamCm)} cm</span>
+      <p className="flex flex-wrap items-baseline justify-center gap-x-3 font-display text-3xl font-bold tabular-nums sm:text-4xl">
+        <span className="whitespace-nowrap text-muted line-through">
+          {formatKm(before.inseamCm)} cm
+        </span>
         <span aria-hidden="true">→</span>
-        <span className="inline-block animate-drop">{formatKm(after.inseamCm)} cm</span>
+        {/* Red highlight: big bold text, so Vermilion's 3:1 is enough here. */}
+        <span className="inline-block animate-drop whitespace-nowrap text-highlight">
+          {formatKm(after.inseamCm)} cm
+        </span>
       </p>
-      <p>Snip! Your shorts just got shorter.</p>
-      <Button onClick={onDone}>Nice!</Button>
+      {runner ? (
+        <div aria-hidden="true" className="flex items-end gap-3">
+          <RunnerAvatar runner={runner} level={from} size={64} decorative className="opacity-60" />
+          <span className="pb-10 text-2xl text-muted">→</span>
+          <RunnerAvatar runner={runner} level={to} size={96} decorative />
+        </div>
+      ) : null}
+      <p>{runner ? familyLine(runner, 'levelUp', to) : 'Snip. Your shorts just got shorter.'}</p>
+      <Button variant="cta" onClick={onDone}>
+        Nice
+      </Button>
     </section>
   )
 }

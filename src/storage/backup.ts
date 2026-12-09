@@ -2,7 +2,6 @@
 import { todayIso } from '../domain/dates'
 import type { Profile, Run } from '../domain/types'
 import type { Wallet } from '../domain/wallet'
-import { isThemePreference, type ThemePreference } from '../theme/theme'
 import { parseProfile } from './profileSchema'
 import { parseRuns, sortRunsNewestFirst } from './runSchema'
 import { parseWallet } from './walletSchema'
@@ -14,7 +13,6 @@ export const BACKUP_VERSION = 1
 export interface AppData {
   profile: Profile | null
   runs: Run[]
-  theme: ThemePreference
   /** Shop purchases. Older backups have none: they import with an empty wallet. */
   wallet: Wallet
 }
@@ -73,7 +71,6 @@ export function parseBackup(text: string): ImportResult {
     data: {
       profile,
       runs: sortRunsNewestFirst(runs),
-      theme: isThemePreference(b.theme) ? b.theme : 'system',
       wallet: parseWallet(b.wallet),
     },
     exportedAt: typeof b.exportedAt === 'string' ? b.exportedAt : '',

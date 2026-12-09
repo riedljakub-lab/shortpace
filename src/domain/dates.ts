@@ -26,6 +26,14 @@ export function isIsoDate(value: unknown): value is string {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
 }
 
+/** A YYYY-MM-DD date that exists in the calendar (no 30 February). */
+export function isCalendarDate(value: unknown): value is string {
+  if (!isIsoDate(value)) return false
+  const [y, m, d] = value.split('-').map(Number) as [number, number, number]
+  const date = new Date(Date.UTC(y, m - 1, d))
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d
+}
+
 /** Today's local date as YYYY-MM-DD. */
 export function todayIso(now: Date = new Date()): string {
   const y = now.getFullYear()
@@ -51,6 +59,19 @@ export function formatShortDate(iso: string): string {
     day: 'numeric',
     month: 'short',
   }).format(new Date(y, m - 1, d))
+}
+
+/** "30 Nov–6 Dec", or "1–7 Dec" when both days are in the same month. */
+export function formatDateRange(first: string, last: string): string {
+  const fmt = (iso: string) => {
+    const [y, m, d] = iso.split('-').map(Number) as [number, number, number]
+    return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(
+      new Date(y, m - 1, d),
+    )
+  }
+  const [a, b] = [fmt(first), fmt(last)]
+  const [aDay, aMonth] = a.split(' ')
+  return aMonth === b.split(' ')[1] ? `${aDay}–${b}` : `${a}–${b}`
 }
 
 function toUtc(iso: string): Date {

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import { PROFILE_KEY, PROFILE_VERSION, THEME_KEY } from './storage/storage'
+import { PROFILE_KEY, PROFILE_VERSION } from './storage/storage'
 import { SAMPLE_PROFILE } from './test/fixtures'
 import { SAFETY_LINE } from './config/safety'
 
@@ -14,7 +14,11 @@ function saveSampleProfile() {
 
 const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }))
 const heading = (name: string | RegExp) => screen.getByRole('heading', { level: 1, name })
-const pickIn = (group: string, option: string | RegExp) =>
+/** The Dashboard is the landing page; its chart library loads on its own, so wait for it. */
+const landing = () => screen.findByRole('heading', { level: 1, name: 'Dashboard' })
+/** Home opens from your runner's head in the app bar. */
+const goHome = () => fireEvent.click(screen.getByRole('link', { name: /^Your runner/ }))
+const pickIn = (group: string | RegExp, option: string | RegExp) =>
   fireEvent.click(
     within(screen.getByRole('group', { name: group })).getByRole('radio', { name: option }),
   )
@@ -35,29 +39,35 @@ function goToRealityCheck({
   baseline = 'easy',
   goal = '5:40',
 }: Answers = {}) {
-  fireEvent.click(screen.getByRole('radio', { name: /Look 2/ }))
+  fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'Tester' } })
+  pickIn('Race category', 'Men')
+  pickIn('Your runner', /^Trail runner/)
   next()
 
-  expect(heading('Choose your distance')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('radio', { name: distance }))
+  expect(heading('Your goal')).toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Race category' })).not.toBeInTheDocument() // asked once
+  expect(screen.getByText(/hold for your race, like 5:30/)).toBeInTheDocument()
+  pickIn('Your distance', distance)
+  expect(screen.getByText(/hold for the .+, like 5:30/)).toBeInTheDocument()
+  fireEvent.change(screen.getByRole('textbox', { name: /Goal pace/ }), { target: { value: goal } })
+  // No backend here, so no real name and no coach box: they belong to accounts.
+  expect(screen.queryByLabelText('Real name')).not.toBeInTheDocument()
+  expect(screen.queryByRole('checkbox', { name: /I am also a coach/ })).not.toBeInTheDocument()
   next()
 
-  expect(heading('What kind of runner are you?')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('radio', { name: /^Track Rat/ }))
-  next()
-
-  expect(heading('A bit about you')).toBeInTheDocument()
-  pickIn('Which category should we compare you with?', 'Prefer not to say')
-  fireEvent.change(screen.getByRole('textbox', { name: 'Age' }), { target: { value: '29' } })
-  pickIn('Any current injuries?', 'No')
-  next()
-
-  expect(heading('When can you run?')).toBeInTheDocument()
+  expect(heading('Age and schedule')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /^Birth year/ }))
+  fireEvent.click(screen.getByRole('button', { name: String(new Date().getFullYear() - 37) }))
+  expect(screen.getByRole('status')).toHaveTextContent('Your age category: M35')
   for (const day of ['Tuesday', 'Thursday', 'Saturday']) {
     fireEvent.click(screen.getByRole('checkbox', { name: day }))
   }
-  // Saturday is suggested as the long-run day automatically.
-  expect(screen.getByRole('combobox', { name: 'Long-run day' })).toHaveValue('sat')
+  expect(screen.queryByLabelText('Long-run day')).not.toBeInTheDocument()
+  next()
+
+  expect(heading('Your running')).toBeInTheDocument()
+  pickIn('What do you run?', /^Universal/)
+  pickIn('Do you have running data?', 'No')
   next()
 
   expect(heading('Where are you starting from?')).toBeInTheDocument()
@@ -79,10 +89,6 @@ function goToRealityCheck({
   }
   next()
 
-  expect(heading('Set your goal pace')).toBeInTheDocument()
-  fireEvent.change(screen.getByRole('textbox', { name: /Goal pace/ }), { target: { value: goal } })
-  next()
-
   expect(heading('Reality check')).toBeInTheDocument()
 }
 
@@ -94,23 +100,21 @@ describe('App', () => {
 
   it('sends a new visitor straight to the avatar screen', () => {
     render(<App />)
-    expect(heading('Pick your runner')).toBeInTheDocument()
-    expect(
-      within(screen.getByRole('group', { name: 'Pick your look' })).getAllByRole('radio'),
-    ).toHaveLength(6)
+    expect(heading('Your runner')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /^Marathoner/ })).toBeChecked()
+    expect(screen.getAllByRole('radio', { name: /^(?!Women|Men)/ })).toHaveLength(7) // the free runners
   })
 
-  it('switches to dark mode and remembers the choice', () => {
+  it('has no color theme switch (one brand palette, light only)', () => {
     render(<App />)
-    expect(screen.getByRole('radio', { name: 'System' })).toBeChecked()
-    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
-    expect(document.documentElement.dataset.theme).toBe('dark')
-    expect(localStorage.getItem(THEME_KEY)).toBe('dark')
+    expect(screen.queryByRole('group', { name: 'Color theme' })).not.toBeInTheDocument()
   })
 
-  it('shows the saved profile on Home and navigates between sections', () => {
+  it('shows the saved profile on Home and navigates between sections', async () => {
     saveSampleProfile()
     render(<App />)
+    expect(await landing()).toBeInTheDocument()
+    goHome()
     expect(heading('Training for the 10K')).toBeInTheDocument()
     const [planLink] = screen.getAllByRole('link', { name: 'Plan' })
     if (!planLink) throw new Error('Plan link not found')
@@ -125,14 +129,26 @@ describe('Onboarding', () => {
     window.location.hash = ''
   })
 
-  it('blocks Next until a choice is made, and explains why', () => {
+  it('blocks Next until the nickname is there, and explains why', () => {
     render(<App />)
     next()
-    expect(screen.getByText('Pick a look to continue.')).toBeInTheDocument()
-    expect(heading('Pick your runner')).toBeInTheDocument()
+    expect(screen.getByText('Enter a nickname of 2 to 24 characters.')).toBeInTheDocument()
+    expect(heading('Your runner')).toBeInTheDocument()
   })
 
-  it('walks all 8 steps and saves the profile', () => {
+  it('the race category is required, and never changes the runner', () => {
+    render(<App />)
+    fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'Tester' } })
+    for (const name of ['Women', 'Men'])
+      expect(screen.getByRole('radio', { name })).not.toBeChecked()
+    next()
+    expect(screen.getByText('Choose your race category.')).toBeInTheDocument()
+    pickIn('Your runner', /^Gym girlie/)
+    pickIn('Race category', 'Men')
+    expect(screen.getByRole('radio', { name: /^Gym girlie/ })).toBeChecked()
+  })
+
+  it('walks every step and saves the profile', async () => {
     render(<App />)
     goToRealityCheck()
 
@@ -141,16 +157,17 @@ describe('Onboarding', () => {
     expect(screen.queryByText(SAFETY_LINE)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
 
+    expect(await landing()).toBeInTheDocument()
+    goHome()
     expect(heading('Training for the Half marathon')).toBeInTheDocument()
     expect(screen.getByText('Locked for 30 more days')).toBeInTheDocument()
 
     const saved = JSON.parse(localStorage.getItem(PROFILE_KEY) ?? '{}')
     expect(saved.profile).toMatchObject({
-      avatarId: 'look-2',
+      look: { runner: 'trail-runner' },
       distanceClass: 'half',
-      persona: 'track-rat',
-      sex: 'unspecified',
-      age: 29,
+      sex: 'men',
+      age: 37,
       runDays: ['tue', 'thu', 'sat'],
       longRunDay: 'sat',
       baseline: { kind: 'easyPace', secPerKm: 380 },
@@ -158,17 +175,31 @@ describe('Onboarding', () => {
     })
   })
 
-  it('warns when the goal is faster than the prediction, but lets you keep it', () => {
+  it('tells you on the landing page when the browser refused to save', async () => {
+    render(<App />)
+    goToRealityCheck()
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full')
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
+    setItem.mockRestore()
+    expect(await landing()).toBeInTheDocument()
+    expect(screen.getByText(/didn’t let us save your profile/)).toBeInTheDocument()
+  })
+
+  it('warns when the goal is faster than the prediction, but lets you keep it', async () => {
     render(<App />)
     // 25:00 5K predicts 52:07 for 10K (5:13/km). Goal 5:00/km is 13 s/km faster.
     goToRealityCheck({ distance: /^10K/, baseline: 'race', goal: '5:00' })
     expect(screen.getByText('Ambitious goal.')).toBeInTheDocument()
     expect(screen.getByText(/13 s\/km \(4.2%\)/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
+    expect(await landing()).toBeInTheDocument()
+    goHome()
     expect(heading('Training for the 10K')).toBeInTheDocument()
   })
 
-  it('gives a novice marathoner a strong warning, a path, and the safety line', () => {
+  it('gives a novice marathoner a strong warning, a path, and the safety line', async () => {
     render(<App />)
     goToRealityCheck({
       distance: /^Marathon/,
@@ -193,22 +224,29 @@ describe('Onboarding', () => {
     expect(screen.getByText('Your goal for the 5K')).toBeInTheDocument()
     expect(screen.getByText(SAFETY_LINE)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
+    expect(await landing()).toBeInTheDocument()
+    goHome()
     expect(heading('Training for the 5K')).toBeInTheDocument()
   })
 
-  it('lets a novice keep the marathon', () => {
+  it('lets a novice keep the marathon', async () => {
     render(<App />)
     goToRealityCheck({ distance: /^Marathon/, regular: 'No', baseline: 'unknown', goal: '7:00' })
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
+    expect(await landing()).toBeInTheDocument()
+    goHome()
     expect(heading('Training for the Marathon')).toBeInTheDocument()
   })
 
   it('keeps answers when going Back', () => {
     render(<App />)
-    fireEvent.click(screen.getByRole('radio', { name: /Look 4/ }))
+    fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'Tester' } })
+    pickIn('Race category', 'Women')
+    pickIn('Your runner', /^Couch to 5K/)
     next()
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    expect(screen.getByRole('radio', { name: /Look 4/ })).toBeChecked()
+    expect(screen.getByLabelText('Nickname')).toHaveValue('Tester')
+    expect(screen.getByRole('radio', { name: /^Couch to 5K/ })).toBeChecked()
   })
 })
 

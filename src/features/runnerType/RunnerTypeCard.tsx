@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { persona as personaInfo, type PersonaId } from '../../config/personas'
-import { REVEAL_AFTER_RUNS, TYPE_RULES } from '../../config/runnerTypes'
+import { runnerName, type Look } from '../../config/look'
+import { runnerOf } from '../../config/runners'
+import { REVEAL_AFTER_RUNS, RUNNER_TYPES, TYPE_RULES } from '../../config/runnerTypes'
 import { classifyRunner } from '../../domain/runnerType'
 import type { Run } from '../../domain/types'
 import { Button } from '../../ui/Button'
@@ -19,7 +20,7 @@ const HOW_WE_DECIDE = [
   'If several fit, the rarer one wins (Comeback Kid first, Diesel last).',
 ]
 
-export function RunnerTypeCard({ runs, persona }: { runs: readonly Run[]; persona: PersonaId }) {
+export function RunnerTypeCard({ runs, look }: { runs: readonly Run[]; look: Look }) {
   const [revealed, setRevealed] = useState(false)
   const resultRef = useRef<HTMLParagraphElement>(null)
   const result = classifyRunner(runs)
@@ -29,12 +30,12 @@ export function RunnerTypeCard({ runs, persona }: { runs: readonly Run[]; person
     if (revealed) resultRef.current?.focus()
   }, [revealed])
 
-  const picked = personaInfo(persona).name
+  const picked = runnerName(look)
 
   return (
     <section
       aria-labelledby="runner-type-heading"
-      className="flex flex-col gap-3 rounded-xl border border-line p-5"
+      className="flex flex-col gap-3 rounded-xl border border-hairline bg-surface p-5 shadow-card"
     >
       <h2 id="runner-type-heading" className="text-xl font-bold tracking-tight">
         Runner type reveal
@@ -63,14 +64,18 @@ export function RunnerTypeCard({ runs, persona }: { runs: readonly Run[]; person
         <>
           <p>Your runs have spoken. Ready to find out what kind of runner you really are?</p>
           <div>
-            <Button onClick={() => setRevealed(true)}>Reveal my runner type</Button>
+            <Button variant="cta" onClick={() => setRevealed(true)}>
+              Reveal my runner type
+            </Button>
           </div>
         </>
       ) : (
         <>
           <p ref={resultRef} tabIndex={-1} className="text-lg outline-none">
             You picked <strong>{picked}</strong>.{' '}
-            {picked === result.name ? 'Your data agrees: ' : 'Your data says: '}
+            {RUNNER_TYPES.find((t) => t.id === runnerOf(look.runner).runsLike)?.name === result.name
+              ? 'Your data agrees: '
+              : 'Your data says: '}
             <strong className="text-2xl">{result.name}</strong>
             {result.clearMatch ? '.' : ' (closest match: no rule fits clearly yet).'}
           </p>

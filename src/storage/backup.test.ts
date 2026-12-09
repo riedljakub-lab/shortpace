@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SAMPLE_PROFILE, sampleRun } from '../test/fixtures'
 import { backupFileName, buildBackup, parseBackup, type AppData } from './backup'
-import { buyShorts, EMPTY_WALLET } from '../domain/wallet'
+import { buyRunner, EMPTY_WALLET } from '../domain/wallet'
 
 const DATA: AppData = {
   profile: SAMPLE_PROFILE,
@@ -9,8 +9,7 @@ const DATA: AppData = {
     sampleRun({ id: 'b', date: '2026-11-20', splitsSecPerKm: [330, 331] }),
     sampleRun({ id: 'a', date: '2026-11-18', avgHeartRate: 148, notes: 'Hills' }),
   ],
-  theme: 'dark',
-  wallet: buyShorts(EMPTY_WALLET, 'volt', '2026-11-20', 'p1'),
+  wallet: buyRunner(EMPTY_WALLET, 'retro', '2026-11-20', 'p1'),
 }
 const NOW = new Date('2026-11-21T10:00:00.000Z')
 
@@ -26,9 +25,7 @@ describe('backup export/import', () => {
   })
 
   it('works before onboarding (no profile yet)', () => {
-    const text = JSON.stringify(
-      buildBackup({ profile: null, runs: [], theme: 'system', wallet: EMPTY_WALLET }, NOW),
-    )
+    const text = JSON.stringify(buildBackup({ profile: null, runs: [], wallet: EMPTY_WALLET }, NOW))
     const result = parseBackup(text)
     expect(result.ok && result.data.profile).toBeNull()
   })
@@ -64,11 +61,10 @@ describe('backup export/import', () => {
     expect(result.ok && result.skippedRuns).toBe(1)
   })
 
-  it('falls back to the system theme if the theme is unknown', () => {
-    const text = JSON.stringify({ ...buildBackup(DATA, NOW), theme: 'neon' })
-    expect(parseBackup(text).ok && (parseBackup(text) as { data: AppData }).data.theme).toBe(
-      'system',
-    )
+  it('still imports older backups that saved a color theme (now ignored)', () => {
+    const text = JSON.stringify({ ...buildBackup(DATA, NOW), theme: 'dark' })
+    const result = parseBackup(text)
+    expect(result.ok && result.data).toEqual(DATA)
   })
 
   it('imports older backups without a wallet as an empty wallet', () => {
@@ -77,4 +73,11 @@ describe('backup export/import', () => {
     const result = parseBackup(JSON.stringify(withoutWallet))
     expect(result.ok && result.data.wallet).toEqual(EMPTY_WALLET)
   })
+})
+
+it('keeps max beats, and opens backups from before they existed', () => {
+  const runs = [sampleRun({ id: 'new', maxHeartRate: 180 }), sampleRun({ id: 'old' })]
+  const text = JSON.stringify(buildBackup({ profile: null, runs, wallet: EMPTY_WALLET }))
+  const result = parseBackup(text)
+  expect(result.ok && result.data.runs.map((r) => r.maxHeartRate).sort()).toEqual([180, undefined])
 })

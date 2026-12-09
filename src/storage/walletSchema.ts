@@ -1,5 +1,5 @@
 // Checks wallet data read from storage or a backup.
-import { DEFAULT_SHORTS, SHORTS_STYLE_IDS } from '../config/cosmetics'
+import { RUNNER_IDS } from '../config/runners'
 import { DISTANCE_CLASS_IDS } from '../config/distances'
 import { isIsoDate } from '../domain/dates'
 import { EMPTY_WALLET, type Purchase, type Wallet } from '../domain/wallet'
@@ -12,9 +12,10 @@ const isOneOf = <T extends string>(list: readonly T[], v: unknown): v is T =>
 function parsePurchase(v: unknown): Purchase | null {
   if (!isObj(v) || typeof v.id !== 'string' || !isIsoDate(v.date)) return null
   if (typeof v.cost !== 'number' || !Number.isFinite(v.cost) || v.cost < 0) return null
-  if (v.kind === 'shorts' && isOneOf(SHORTS_STYLE_IDS, v.itemId)) {
-    return { id: v.id, date: v.date, kind: 'shorts', itemId: v.itemId, cost: v.cost }
+  if (v.kind === 'runner' && isOneOf(RUNNER_IDS, v.itemId)) {
+    return { id: v.id, date: v.date, kind: 'runner', itemId: v.itemId, cost: v.cost }
   }
+  // Shorts colours bought before pixel runners are dropped, so their coins come back.
   if (
     v.kind === 'class-switch' &&
     isOneOf(DISTANCE_CLASS_IDS, v.from) &&
@@ -29,6 +30,5 @@ function parsePurchase(v: unknown): Purchase | null {
 export function parseWallet(v: unknown): Wallet {
   if (!isObj(v) || !Array.isArray(v.purchases)) return EMPTY_WALLET
   const purchases = v.purchases.map(parsePurchase).filter((p): p is Purchase => p !== null)
-  const equipped = isOneOf(SHORTS_STYLE_IDS, v.equippedShorts) ? v.equippedShorts : DEFAULT_SHORTS
-  return { purchases, equippedShorts: equipped }
+  return { purchases }
 }

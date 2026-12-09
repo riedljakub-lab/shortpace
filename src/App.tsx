@@ -1,58 +1,84 @@
-import { lazy, Suspense } from 'react'
-import { HashRouter, Route, Routes } from 'react-router'
+import { lazy, Suspense, type ReactNode } from 'react'
+import { HashRouter, Navigate, Route, Routes } from 'react-router'
+import { AuthProvider } from './auth/AuthProvider'
+import { LoginPage } from './features/auth/LoginPage'
+import { DataGate } from './data/DataGate'
+import { CoachOnly } from './features/coach/CoachOnly'
+import { CoachDashboardPage } from './features/coach/CoachDashboardPage'
+import { ChatPage } from './features/messages/ChatPage'
+import { TraineePlanPage } from './features/coach/TraineePlanPage'
+import { TraineesPage } from './features/coach/TraineesPage'
 import { ImportPage } from './features/import/ImportPage'
+import { InvitePage } from './features/invite/InvitePage'
 import { LogPage } from './features/log/LogPage'
 import { OnboardingPage } from './features/onboarding/OnboardingPage'
+import { MessagesPage } from './features/messages/MessagesPage'
+import { ProfilePage } from './features/profile/ProfilePage'
 import { PlanPage } from './features/plan/PlanPage'
 import { SettingsPage } from './features/settings/SettingsPage'
 import { ShopPage } from './features/shop/ShopPage'
 import { AppShell } from './layout/AppShell'
 import { HomePage } from './pages/HomePage'
+import { useProfile } from './profile/profileContext'
 import { PlaceholderPage } from './pages/PlaceholderPage'
-import { ProfileProvider } from './profile/ProfileProvider'
-import { RunsProvider } from './runs/RunsProvider'
-import { WalletProvider } from './wallet/WalletProvider'
-import { ThemeProvider } from './theme/ThemeProvider'
 
-// The dashboard (and its chart library) loads only when you open it, keeping the app fast.
+// The dashboards (and their chart library) load only when opened, keeping the first load small.
 const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'))
+const CoachRunnerPage = lazy(() => import('./features/coach/CoachRunnerPage'))
+const charts = (page: ReactNode) => (
+  <Suspense fallback={<p className="text-muted">Loading charts…</p>}>{page}</Suspense>
+)
 
-// HashRouter: URLs look like /shortpace/#/plan. GitHub Pages can't serve /shortpace/plan
+/** No profile yet: straight to onboarding, without waiting for the chart library. */
+function StartPage() {
+  const { profile } = useProfile()
+  return profile ? charts(<DashboardPage />) : <Navigate to="/onboarding" replace />
+}
+
+// HashRouter: URLs look like /shortpace/#/log. GitHub Pages can't serve /shortpace/log
 // directly on refresh, but the part after # never reaches the server, so it always works.
 export default function App() {
   return (
-    <ThemeProvider>
-      <ProfileProvider>
-        <RunsProvider>
-          <WalletProvider>
-            <HashRouter>
-              <Routes>
-                {/* Onboarding: focused flow without the main navigation. */}
-                <Route element={<AppShell showNav={false} />}>
-                  <Route path="onboarding" element={<OnboardingPage />} />
-                </Route>
-                <Route element={<AppShell />}>
-                  <Route index element={<HomePage />} />
-                  <Route path="plan" element={<PlanPage />} />
-                  <Route path="log" element={<LogPage />} />
-                  <Route path="import" element={<ImportPage />} />
-                  <Route
-                    path="dashboard"
-                    element={
-                      <Suspense fallback={<p className="text-muted">Loading charts…</p>}>
-                        <DashboardPage />
-                      </Suspense>
-                    }
-                  />
-                  <Route path="settings" element={<SettingsPage />} />
-                  <Route path="shop" element={<ShopPage />} />
-                  <Route path="*" element={<PlaceholderPage title="Page not found" />} />
-                </Route>
-              </Routes>
-            </HashRouter>
-          </WalletProvider>
-        </RunsProvider>
-      </ProfileProvider>
-    </ThemeProvider>
+    <AuthProvider>
+      <DataGate>
+        <HashRouter>
+          <Routes>
+            {/* Onboarding: focused flow without the main navigation. */}
+            <Route element={<AppShell showNav={false} />}>
+              <Route path="onboarding" element={<OnboardingPage />} />
+              <Route path="login" element={<LoginPage />} />
+              <Route path="invite" element={<InvitePage />} />
+              <Route path="invite/:code" element={<InvitePage />} />
+            </Route>
+            <Route element={<AppShell />}>
+              <Route index element={<StartPage />} />
+              <Route path="home" element={<HomePage />} />
+              <Route path="plan" element={<PlanPage />} />
+              {/* The old address of the dashboard. */}
+              <Route path="dashboard" element={<Navigate to="/" replace />} />
+              <Route path="messages" element={<MessagesPage />} />
+              <Route path="messages/:chatId" element={<ChatPage />} />
+              <Route path="profile" element={<ProfilePage />} />
+              <Route path="log" element={<LogPage />} />
+              <Route path="import" element={<ImportPage />} />
+              <Route path="coach" element={<CoachOnly />}>
+                <Route index element={<CoachDashboardPage />} />
+                <Route path="runner/:traineeId" element={charts(<CoachRunnerPage />)} />
+                <Route path="plan" element={<TraineesPage />} />
+                <Route path="plan/:traineeId" element={<TraineePlanPage />} />
+                <Route path="messages" element={<MessagesPage asCoach />} />
+                <Route path="messages/:chatId" element={<ChatPage asCoach />} />
+                {/* Old addresses: the trainees list and dashboard are one page now. */}
+                <Route path="dashboard" element={<Navigate to="/coach" replace />} />
+                <Route path="trainees" element={<Navigate to="/coach" replace />} />
+              </Route>
+              <Route path="settings" element={<SettingsPage />} />
+              <Route path="shop" element={<ShopPage />} />
+              <Route path="*" element={<PlaceholderPage title="Page not found" />} />
+            </Route>
+          </Routes>
+        </HashRouter>
+      </DataGate>
+    </AuthProvider>
   )
 }

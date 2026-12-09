@@ -1,45 +1,41 @@
 import { describe, expect, it } from 'vitest'
 import { createWalletRepository, WALLET_KEY, type KeyValueStore } from '../storage/storage'
 import {
-  buyShorts,
-  canBuyShorts,
+  buyRunner,
+  canBuyRunner,
   canSwitchClass,
   coinBalance,
   EMPTY_WALLET,
-  equipShorts,
-  ownsShorts,
+  ownsRunner,
   recordClassSwitch,
 } from './wallet'
 
 describe('wallet', () => {
   it('balance = earned − spent', () => {
-    const w = buyShorts(EMPTY_WALLET, 'cobalt', '2026-11-21', 'p1') // 40
-    expect(coinBalance(100, w)).toBe(60)
+    const w = buyRunner(EMPTY_WALLET, 'sprinter', '2026-11-21', 'p1') // 150
+    expect(coinBalance(200, w)).toBe(50)
   })
 
-  it('owns the free default and whatever was bought, and wears new shorts straight away', () => {
-    expect(ownsShorts(EMPTY_WALLET, 'charcoal')).toBe(true)
-    expect(ownsShorts(EMPTY_WALLET, 'volt')).toBe(false)
-    const w = buyShorts(EMPTY_WALLET, 'volt', '2026-11-21', 'p1')
-    expect(ownsShorts(w, 'volt')).toBe(true)
-    expect(w.equippedShorts).toBe('volt')
+  it('owns the free runners and whatever was bought', () => {
+    expect(ownsRunner(EMPTY_WALLET, 'marathon')).toBe(true)
+    expect(ownsRunner(EMPTY_WALLET, 'costume')).toBe(false)
+    const w = buyRunner(EMPTY_WALLET, 'costume', '2026-11-21', 'p1')
+    expect(ownsRunner(w, 'costume')).toBe(true)
+    expect(w.purchases[0]).toMatchObject({ kind: 'runner', itemId: 'costume', cost: 300 })
   })
 
   it('explains why you can’t buy', () => {
-    expect(canBuyShorts(EMPTY_WALLET, 'cobalt', 25)).toEqual({
+    expect(canBuyRunner(EMPTY_WALLET, 'sprinter', 149)).toEqual({
       ok: false,
-      message: 'You need 15 more coins. Keep running!',
+      message: 'You need 1 more coins. Keep running.',
     })
-    const w = buyShorts(EMPTY_WALLET, 'cobalt', '2026-11-21', 'p1')
-    expect(canBuyShorts(w, 'cobalt', 500)).toMatchObject({
+    const w = buyRunner(EMPTY_WALLET, 'sprinter', '2026-11-21', 'p1')
+    expect(canBuyRunner(w, 'sprinter', 500)).toMatchObject({
       ok: false,
-      message: 'You already own these.',
+      message: 'You already have this runner.',
     })
-    expect(canBuyShorts(EMPTY_WALLET, 'cobalt', 40)).toEqual({ ok: true })
-  })
-
-  it('only lets you wear shorts you own', () => {
-    expect(equipShorts(EMPTY_WALLET, 'checkered').equippedShorts).toBe('charcoal')
+    expect(canBuyRunner(EMPTY_WALLET, 'marathon', 0)).toMatchObject({ ok: false })
+    expect(canBuyRunner(EMPTY_WALLET, 'sprinter', 150)).toEqual({ ok: true })
   })
 })
 
@@ -82,7 +78,7 @@ describe('wallet storage', () => {
     const repo = createWalletRepository(memoryStore())
     expect(repo.getWallet()).toEqual(EMPTY_WALLET)
     const w = recordClassSwitch(
-      buyShorts(EMPTY_WALLET, 'flamingo', '2026-11-21', 'p1'),
+      buyRunner(EMPTY_WALLET, 'retro', '2026-11-21', 'p1'),
       '5k',
       '10k',
       '2026-12-25',
@@ -97,16 +93,30 @@ describe('wallet storage', () => {
       version: 1,
       wallet: {
         purchases: [
-          { id: 'ok', date: '2026-11-21', kind: 'shorts', itemId: 'cobalt', cost: 40 },
-          { id: 'x', date: '2026-11-21', kind: 'shorts', itemId: 'gold-plated', cost: 1 },
-          { id: 'y', date: 'yesterday', kind: 'shorts', itemId: 'volt', cost: 60 },
+          { id: 'ok', date: '2026-11-21', kind: 'runner', itemId: 'retro', cost: 150 },
+          { id: 'x', date: '2026-11-21', kind: 'runner', itemId: 'gold-plated', cost: 1 },
+          { id: 'y', date: 'yesterday', kind: 'runner', itemId: 'winter', cost: 150 },
         ],
-        equippedShorts: 'invisible',
       },
     })
     const w = createWalletRepository(memoryStore({ [WALLET_KEY]: raw })).getWallet()
     expect(w.purchases.map((p) => p.id)).toEqual(['ok'])
-    expect(w.equippedShorts).toBe('charcoal')
+  })
+
+  it('pays back shorts bought before pixel runners: their purchases are dropped', () => {
+    const raw = JSON.stringify({
+      version: 1,
+      wallet: {
+        purchases: [
+          { id: 's', date: '2026-11-21', kind: 'shorts', itemId: 'cobalt', cost: 40 },
+          { id: 'c', date: '2026-11-22', kind: 'class-switch', from: '5k', to: '10k', cost: 100 },
+        ],
+        equippedShorts: 'cobalt',
+      },
+    })
+    const w = createWalletRepository(memoryStore({ [WALLET_KEY]: raw })).getWallet()
+    expect(w).toEqual({ purchases: [expect.objectContaining({ id: 'c' })] })
+    expect(coinBalance(140, w)).toBe(40)
     expect(createWalletRepository(memoryStore({ [WALLET_KEY]: '{bad' })).getWallet()).toEqual(
       EMPTY_WALLET,
     )

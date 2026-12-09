@@ -2,7 +2,8 @@
 // PLACEHOLDER: sensible defaults for now. TODO: confirm with the running coach.
 
 export const PROFILE_LIMITS = {
-  minAge: 14,
+  /** Accounts are 18+. */
+  adultAge: 18,
   maxAge: 99,
   /** A plan needs at least one long run plus one other run. */
   minRunDays: 2,

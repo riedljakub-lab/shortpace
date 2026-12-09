@@ -1,12 +1,11 @@
 // DRAFT weekly training plan generator. All numbers come from config/planRules.ts.
-import { persona } from '../config/personas'
 import {
   PLAN_RULES as R,
-  QUALITY_ORDER,
   QUALITY_SESSIONS,
   SESSION_COPY,
   type QualityKind,
 } from '../config/planRules'
+import { QUALITY_BY_CATEGORY } from '../config/terrain'
 import { addDays, mondayOf, sortWeekdays, WEEKDAY_IDS, type Weekday } from './dates'
 import { isNovice } from './novice'
 import type { Profile } from './types'
@@ -28,9 +27,15 @@ export interface DayPlan {
   day: Weekday
   date: string
   session: PlannedSession
+  /** Stored plans only: changed by the coach. */
+  editedByCoach?: boolean
+  /** Stored plans only: the coach removed the session. */
+  free?: boolean
 }
 
 export interface WeekPlan {
+  /** Only stored weeks have one; a preview doesn't. */
+  id?: string
   /** 1 = the week the runner started. */
   weekNumber: number
   phase: 'base' | 'build'
@@ -41,7 +46,7 @@ export interface WeekPlan {
 type PlanProfile = Pick<
   Profile,
   | 'distanceClass'
-  | 'persona'
+  | 'category'
   | 'runDays'
   | 'longRunDay'
   | 'canRun30Min'
@@ -72,9 +77,7 @@ export function planWeekNumber(classChosenOn: string, weekStart: string): number
 }
 
 export function baseWeeksFor(p: PlanProfile): number {
-  if (!isNovice(p)) return R.baseWeeks.experienced
-  const extra = persona(p.persona).planFlavor === 'novice-start' ? R.extraBaseWeeksNoviceStart : 0
-  return R.baseWeeks.novice + extra
+  return isNovice(p) ? R.baseWeeks.novice : R.baseWeeks.experienced
 }
 
 /** Keeps the long-run day, then adds days that sit as far as possible from the ones chosen. */
@@ -117,7 +120,6 @@ export function generateWeekPlan(input: {
 }): WeekPlan {
   const p = input.profile
   const novice = isNovice(p)
-  const flavor = persona(p.persona).planFlavor
   const startDate = mondayOf(input.weekOf)
   const weekNumber = planWeekNumber(p.classChosenOn, startDate)
   const phase = weekNumber <= baseWeeksFor(p) ? 'base' : 'build'
@@ -146,23 +148,9 @@ export function generateWeekPlan(input: {
   }
   for (const d of runDays) if (!kinds.has(d)) kinds.set(d, 'easy')
 
-  // 3. Strength days (Gym Girlie) on non-run days, keeping at least one full rest day.
-  if (flavor === 'strength-days') {
-    const free = WEEKDAY_IDS.filter((d) => !kinds.has(d))
-    const wanted = novice ? R.strengthDaysPerWeek.novice : R.strengthDaysPerWeek.experienced
-    const count = Math.max(0, Math.min(wanted, free.length - R.minRestDays))
-    free
-      .sort(
-        (a, b) =>
-          minDistanceTo(b, hardDays()) - minDistanceTo(a, hardDays()) || index(a) - index(b),
-      )
-      .slice(0, count)
-      .forEach((d) => kinds.set(d, 'strength'))
-  }
-
-  // 4. Turn kinds into sessions with targets.
-  const qualityOrder = QUALITY_ORDER[flavor] ?? QUALITY_ORDER.default ?? ['tempo']
+  // 3. Turn kinds into sessions with targets.
   const easyMin = novice ? R.easyMinutes.novice : R.easyMinutes.experienced[p.distanceClass]
+  const order = QUALITY_BY_CATEGORY[p.category]
   const longKm = longRunTargetKm(p, input.longestRecentKm)
 
   const days: DayPlan[] = WEEKDAY_IDS.map((day, i) => {
@@ -182,7 +170,7 @@ export function generateWeekPlan(input: {
         }
         break
       case 'quality': {
-        const qk = qualityOrder[qualityDays.indexOf(day) % qualityOrder.length] ?? 'tempo'
+        const qk = order[qualityDays.indexOf(day) % order.length] ?? 'tempo'
         session = { kind, ...QUALITY_SESSIONS[qk], hard: true, qualityKind: qk }
         break
       }

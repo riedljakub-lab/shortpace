@@ -1,6 +1,6 @@
-import type { AvatarId } from '../config/avatars'
 import type { DistanceClassId } from '../config/distances'
-import type { PersonaId } from '../config/personas'
+import type { Look } from '../config/look'
+import type { Category } from '../config/terrain'
 import type { RunType } from '../config/runTypes'
 import type { Weekday } from './dates'
 
@@ -16,14 +16,13 @@ export type Baseline =
 
 /** Everything onboarding collects. Saved through src/storage. */
 export interface Profile {
-  avatarId: AvatarId
+  look: Look
   distanceClass: DistanceClassId
+  category: Category
   /** Local date (YYYY-MM-DD) the class was picked; starts the 30-day lock. */
   classChosenOn: string
-  persona: PersonaId
   sex: Sex
   age: number
-  hasInjury: boolean
   runDays: Weekday[]
   longRunDay: Weekday
   longestRunKm30d: number
@@ -45,7 +44,11 @@ export interface Run {
   type: RunType
   /** 1 = very easy, 10 = all-out. */
   effort: number
+  /** Metres climbed. Missing = unknown, 0 = flat. */
+  elevationGainM?: number
   avgHeartRate?: number
+  /** Highest heart rate of the run. Never below the average. */
+  maxHeartRate?: number
   notes?: string
   /** Optional pace per km in seconds, e.g. [331, 328, 340]. */
   splitsSecPerKm?: number[]

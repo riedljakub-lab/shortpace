@@ -1,30 +1,46 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
-import type { Run } from '../domain/types'
+import { useData } from '../data/dataContext'
+import { afterSave, type Saved } from '../data/dataSource'
+import type { Profile, Run } from '../domain/types'
 import { sortRunsNewestFirst } from '../storage/runSchema'
-import { runLog } from '../storage/storage'
 import { RunsContext } from './runsContext'
 
-/** Loads saved runs once and shares them with every screen. */
+/** Shares the runs with every screen. */
 export function RunsProvider({ children }: { children: ReactNode }) {
-  const [runs, setRuns] = useState<Run[]>(() => runLog.listRuns())
+  const { source } = useData()
+  const [runs, setRuns] = useState<Run[]>(source.runs)
 
-  const replaceRuns = useCallback((next: Run[]) => {
-    const sorted = sortRunsNewestFirst(next)
-    setRuns(sorted)
-    return runLog.saveRuns(sorted)
-  }, [])
+  /** Show a change once saved. (A browser shows it anyway, with a warning.) */
+  const apply = useCallback(
+    (saved: Saved, change: (current: Run[]) => Run[]) => {
+      afterSave(saved, (ok) => {
+        // Uses the newest list, so two saves in flight can't undo each other.
+        if (ok || source.kind === 'browser') setRuns((r) => sortRunsNewestFirst(change(r)))
+      })
+      return saved
+    },
+    [source],
+  )
 
-  const addRun = useCallback((run: Run) => replaceRuns([run, ...runs]), [runs, replaceRuns])
-
+  const addRuns = useCallback(
+    (added: Run[]) => {
+      const ids = new Set(added.map((r) => r.id))
+      return apply(source.addRuns(added), (r) => [...added, ...r.filter((x) => !ids.has(x.id))])
+    },
+    [apply, source],
+  )
   const deleteRun = useCallback(
-    (id: string) => replaceRuns(runs.filter((r) => r.id !== id)),
-    [runs, replaceRuns],
+    (id: string) => apply(source.deleteRun(id), (r) => r.filter((x) => x.id !== id)),
+    [apply, source],
+  )
+  const replaceAll = useCallback(
+    (profile: Profile | null, next: Run[]) => apply(source.replaceAll(profile, next), () => next),
+    [apply, source],
   )
 
   const value = useMemo(
-    () => ({ runs, addRun, deleteRun, replaceRuns }),
-    [runs, addRun, deleteRun, replaceRuns],
+    () => ({ runs, addRuns, deleteRun, replaceAll }),
+    [runs, addRuns, deleteRun, replaceAll],
   )
-
   return <RunsContext value={value}>{children}</RunsContext>
 }

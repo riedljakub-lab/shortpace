@@ -5,13 +5,16 @@
  * years of old runs doesn't hand out a fortune.
  */
 
+/** Splitting one run into many must not pay more. Every run still counts in your statistics. */
+export const PAYING_RUNS = { minKm: 1, perDay: 2 } as const
+
 export const EARNINGS = {
   xp: {
     perRun: 10,
     perKm: 2,
     /** A planned rest day that passed with no run logged. */
     perRestDay: 5,
-    /** A full week (Mon–Sun) where you logged at least the planned number of runs. */
+    /** A full week (Mon–Sun) with at least as many run days as planned. */
     weekComplete: 25,
   },
   coins: {
