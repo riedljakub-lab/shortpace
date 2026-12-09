@@ -139,6 +139,39 @@ describe('backup import into an account', () => {
   })
 })
 
+describe('Settings: download all my data', () => {
+  const clickDownload = async () =>
+    act(async () => fireEvent.click(screen.getByRole('button', { name: 'Download all my data' })))
+
+  it('gives the file the server returned, and says so', async () => {
+    const blobs: Blob[] = []
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => (blobs.push(b as Blob), 'blob:x'))
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const exportAll = vi.fn(async () => ({ account: { nickname: 'sam' }, runs: [] }))
+    show('settings', { bank: bank({ exportAll }) })
+    await clickDownload()
+    expect(exportAll).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(await blobs[0]!.text())).toEqual({ account: { nickname: 'sam' }, runs: [] })
+    expect(screen.getByText(/Everything we hold about you was downloaded/)).toBeInTheDocument()
+    vi.restoreAllMocks()
+  })
+
+  it('says so when it could not get the data, and downloads nothing', async () => {
+    const create = vi.spyOn(URL, 'createObjectURL')
+    show('settings', { bank: bank({ exportAll: async () => null }) })
+    await clickDownload()
+    expect(screen.getByText(/couldn’t get your data/)).toBeInTheDocument()
+    expect(create).not.toHaveBeenCalled()
+    vi.restoreAllMocks()
+  })
+
+  it('is not offered in the browser, where nothing is held by us', () => {
+    show('settings', { kind: 'browser' })
+    expect(screen.queryByRole('button', { name: 'Download all my data' })).not.toBeInTheDocument()
+  })
+})
+
 const paid = (coins: number): EarningEvent[] => [
   { date: '2026-11-01', kind: 'run', xp: 10, coins, label: 'run' },
 ]
@@ -147,6 +180,7 @@ const bank = (over: Partial<Bank>): Bank => ({
   buyRunner: async () => true,
   wearRunner: async () => true,
   switchDistance: async () => true,
+  exportAll: async () => ({}),
   loadWeeks: async () => null,
   updateProfile: async () => 'saved',
   ...over,

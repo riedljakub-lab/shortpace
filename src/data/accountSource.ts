@@ -124,6 +124,10 @@ export async function loadAccount(db: SupabaseClient, userId: string): Promise<D
         const { error } = await db.rpc('switch_distance', { p_to: to, p_today: todayIso() })
         return !error
       },
+      exportAll: async () => {
+        const { data, error } = await db.rpc('export_my_data')
+        return error || data === null || typeof data !== 'object' ? null : data
+      },
       updateProfile: async (changes) => {
         const { error } = await db.rpc('update_my_profile', { p: changes })
         if (!error) return 'saved'

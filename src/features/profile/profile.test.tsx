@@ -54,6 +54,7 @@ function show(result: () => Promise<ProfileSaved>, profile: Profile = SAMPLE_PRO
       buyRunner: async () => true,
       wearRunner: async () => true,
       switchDistance: async () => true,
+      exportAll: async () => ({}),
       loadWeeks: async () => null,
       updateProfile,
     },

@@ -116,6 +116,7 @@ function tree(
       buyRunner: async () => true,
       wearRunner: async () => true,
       switchDistance: async () => true,
+      exportAll: async () => ({}),
       updateProfile: async () => 'saved',
     },
     lastSeenLevel: () => 1,

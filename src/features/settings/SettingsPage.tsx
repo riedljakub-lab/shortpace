@@ -6,7 +6,13 @@ import { YourCoach } from '../invite/YourCoach'
 import { AccountCard } from '../auth/AccountCard'
 import { useProfile } from '../../profile/profileContext'
 import { useRuns } from '../../runs/runsContext'
-import { backupFileName, buildBackup, parseBackup, type ImportResult } from '../../storage/backup'
+import {
+  backupFileName,
+  exportFileName,
+  buildBackup,
+  parseBackup,
+  type ImportResult,
+} from '../../storage/backup'
 import { EMPTY_WALLET } from '../../domain/wallet'
 import { useWallet } from '../../wallet/walletContext'
 import { Button } from '../../ui/Button'
@@ -56,6 +62,20 @@ export function SettingsPage() {
     const backup = buildBackup({ profile, runs, wallet })
     downloadTextFile(backupFileName(), JSON.stringify(backup, null, 2))
     setMessage({ tone: 'info', text: `Backup downloaded with ${plural(runs.length, 'run')}.` })
+  }
+
+  async function handleExportAll() {
+    if (busy || !source.bank) return
+    setBusy(true)
+    const all = await source.bank.exportAll().catch(() => null)
+    if (!mounted.current) return
+    setBusy(false)
+    if (!all) {
+      setMessage({ tone: 'warning', text: 'We couldn’t get your data. Please try again.' })
+      return
+    }
+    downloadTextFile(exportFileName(), JSON.stringify(all, null, 2))
+    setMessage({ tone: 'info', text: 'Everything we hold about you was downloaded.' })
   }
 
   async function handleFile(event: ChangeEvent<HTMLInputElement>) {
@@ -142,7 +162,7 @@ export function SettingsPage() {
         </h2>
         <p className="text-muted">
           {inAccount
-            ? 'Your profile, runs, plan, XP and coins are saved in your account.'
+            ? 'Your profile, runs, plan, XP and coins are saved in your account. “Download all my data” gives you everything we hold, including chats. “Export backup” is the file for moving to another device.'
             : 'Everything stays in this browser. Nothing is sent anywhere. Export a backup to keep it safe or to move to another device.'}
         </p>
         <p>
@@ -184,6 +204,11 @@ export function SettingsPage() {
           <Button variant="secondary" onClick={() => fileRef.current?.click()}>
             Import backup
           </Button>
+          {inAccount ? (
+            <Button variant="secondary" onClick={() => void handleExportAll()} disabled={busy}>
+              Download all my data
+            </Button>
+          ) : null}
           <input
             ref={fileRef}
             type="file"

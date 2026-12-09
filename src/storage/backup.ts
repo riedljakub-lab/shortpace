@@ -35,6 +35,10 @@ export function backupFileName(now: Date = new Date()): string {
   return `shortpace-backup-${todayIso(now)}.json`
 }
 
+export function exportFileName(now: Date = new Date()): string {
+  return `shortpace-all-my-data-${todayIso(now)}.json`
+}
+
 const NOT_A_BACKUP = 'This file isn’t a ShortPace backup.'
 
 /** Reads a backup file's text. Checks everything before anything is replaced. */
