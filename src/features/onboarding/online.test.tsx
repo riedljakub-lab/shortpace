@@ -23,12 +23,20 @@ function backend(loggedIn = false) {
     taken: false,
     create: null as Result | null,
     signUp: null as Result | null,
+    confirm: false, // the server wants the emailed link clicked before there is a session
+    resend: null as Result | null,
   }
   const session = { user: { id: 'u1' } }
-  const signUp = vi.fn(async () => {
+  const signUp = vi.fn(async (args: unknown) => {
+    void args
     if (state.signUp) return { data: { session: null }, ...state.signUp }
+    if (state.confirm) return { data: { session: null }, error: null }
     emit('SIGNED_IN', session)
     return { data: { session }, error: null }
+  })
+  const resend = vi.fn(async (args: unknown) => {
+    void args
+    return state.resend ?? { error: null }
   })
   const rpc = vi.fn(async (name: string, args: Record<string, unknown>): Promise<Result> => {
     void args
@@ -79,13 +87,16 @@ function backend(loggedIn = false) {
         return { data: { subscription: { unsubscribe: () => undefined } } }
       },
       signUp,
+      resend,
     },
     rpc,
     from,
     ...noLive,
   } as unknown as SupabaseClient
   const created = () => rpc.mock.calls.filter(([name]) => name === 'create_account')
-  return { state, signUp, rpc, client, created }
+  /** What clicking the emailed link does: the login now has a session. */
+  const clickLink = () => act(async () => emit('SIGNED_IN', session))
+  return { state, signUp, resend, rpc, client, created, loggedIn, clickLink }
 }
 
 async function open(b: ReturnType<typeof backend>) {
@@ -104,7 +115,8 @@ async function open(b: ReturnType<typeof backend>) {
       </DataGate>
     </AuthProvider>,
   )
-  await screen.findByRole('heading', { name: 'Your runner' })
+  // With a login already, the first screen is the first question.
+  await screen.findByRole('heading', { name: b.loggedIn ? 'Your runner' : 'Create your login' })
 }
 const type = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
@@ -112,7 +124,14 @@ const press = (name: string) =>
   act(async () => fireEvent.click(screen.getByRole('button', { name })))
 const choose = (name: string | RegExp) => fireEvent.click(screen.getByRole('radio', { name }))
 
-async function toLogin() {
+/** Step one: email and password. */
+async function makeLogin() {
+  type('Email', ' new@shortpace.test ')
+  type('Password', 'test-value-12')
+  await press('Next')
+}
+/** All the questions, up to the last step (the 18+ box). */
+async function answerQuestions() {
   type('Nickname', 'Tester')
   choose('Women')
   await press('Next')
@@ -133,61 +152,78 @@ async function toLogin() {
   choose(/^I don’t know/)
   await press('Next')
   await press('Next') // reality check
+  await screen.findByRole('heading', { name: 'Almost there' })
 }
-async function fillLogin() {
-  type('Email', ' new@shortpace.test ')
-  type('Password', 'test-value-12')
-  fireEvent.click(screen.getByRole('checkbox', { name: 'I’m 18 or older' }))
-}
+const tickAdult = () => fireEvent.click(screen.getByRole('checkbox', { name: 'I’m 18 or older' }))
 
 beforeEach(() => localStorage.clear())
 
 describe('creating an account', () => {
-  it('makes login and account, then opens Home as the new person', async () => {
+  it('makes the login first, then the account, then opens Home as the new person', async () => {
     const b = backend()
     await open(b)
-    await toLogin()
-    await fillLogin()
-    await press('Create account')
-    expect(await screen.findByText('Home screen')).toBeInTheDocument()
+    await makeLogin()
     expect(b.signUp).toHaveBeenCalledWith({
       email: 'new@shortpace.test',
       password: 'test-value-12',
+      // Emailed links lead back to the app's front door.
+      options: { emailRedirectTo: expect.stringMatching(/^https?:\/\//) },
     })
+    await screen.findByRole('heading', { name: 'Your runner' })
+    expect(b.created()).toHaveLength(0) // not before the questions are answered
+    await answerQuestions()
+    tickAdult()
+    await press('Create account')
+    expect(await screen.findByText('Home screen')).toBeInTheDocument()
     expect(b.created()[0]?.[1]).toMatchObject({ p: { nickname: 'Tester', adult: true } })
     expect(JSON.stringify(b.created())).not.toContain('test-value-12')
     expect(localStorage.length).toBe(0) // nothing of the account stays in the browser
   })
 
-  it('needs the 18+ box, and sends nothing without it', async () => {
+  it('asks for a valid email and password before it sends anything', async () => {
     const b = backend()
     await open(b)
-    await toLogin()
-    type('Email', 'new@shortpace.test')
-    type('Password', 'test-value-12')
-    await press('Create account')
-    expect(screen.getByText(/18 or older\./)).toBeInTheDocument()
+    type('Email', 'nope')
+    type('Password', 'short')
+    await press('Next')
+    expect(screen.getByText('Enter your email address.')).toBeInTheDocument()
+    expect(
+      screen.getByText(/at least 10 characters/i, { selector: '[id$="error"]' }),
+    ).toBeInTheDocument()
     expect(b.signUp).not.toHaveBeenCalled()
   })
 
-  it('a double press creates once', async () => {
+  it('needs the 18+ box, and sends nothing without it', async () => {
     const b = backend()
     await open(b)
-    await toLogin()
-    await fillLogin()
-    const form = screen.getByLabelText('Email').closest('form') as HTMLFormElement
+    await makeLogin()
+    await answerQuestions()
+    await press('Create account')
+    expect(screen.getByText(/18 or older\./)).toBeInTheDocument()
+    expect(b.created()).toHaveLength(0)
+  })
+
+  it('a double press on the last step creates once', async () => {
+    const b = backend()
+    await open(b)
+    await makeLogin()
+    await answerQuestions()
+    tickAdult()
+    const form = screen.getByRole('checkbox', { name: 'I’m 18 or older' }).closest('form')
     await act(async () => {
-      fireEvent.submit(form)
-      fireEvent.submit(form)
+      fireEvent.submit(form as HTMLFormElement)
+      fireEvent.submit(form as HTMLFormElement)
     })
     expect(b.signUp).toHaveBeenCalledTimes(1)
     expect(b.created()).toHaveLength(1)
   })
 
-  it('says a nickname is taken in the first step', async () => {
+  it('says a nickname is taken in the first question', async () => {
     const b = backend()
     b.state.taken = true
     await open(b)
+    await makeLogin()
+    await screen.findByRole('heading', { name: 'Your runner' })
     type('Nickname', 'Tester')
     choose('Women')
     await press('Next')
@@ -195,28 +231,26 @@ describe('creating an account', () => {
     expect(screen.getByRole('heading', { name: 'Your runner' })).toBeInTheDocument()
   })
 
-  it('an email that already exists keeps every answer', async () => {
+  it('an email that already has a login stays on the first step with its words', async () => {
     const b = backend()
     b.state.signUp = { error: { code: 'user_already_exists', message: '' } }
     await open(b)
-    await toLogin()
-    await fillLogin()
-    await press('Create account')
+    await makeLogin()
     expect(screen.getByText(/already a login with this email/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Create your login' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Email')).toHaveValue('new@shortpace.test')
     expect(b.created()).toHaveLength(0)
-    await press('Back')
-    expect(screen.getByRole('heading', { name: 'Reality check' })).toBeInTheDocument()
   })
 
-  it('if only the login was made, answers stay and a retry does not sign up again', async () => {
+  it('if the account fails, answers stay and a retry does not sign up again', async () => {
     const b = backend()
     b.state.create = { error: { message: 'down' } }
     await open(b)
-    await toLogin()
-    await fillLogin()
+    await makeLogin()
+    await answerQuestions()
+    tickAdult()
     await press('Create account')
     expect(screen.getByText(/Your answers are still here/)).toBeInTheDocument()
-    expect(screen.getByText(/login already exists/)).toBeInTheDocument()
     b.state.create = null
     await press('Create account')
     expect(await screen.findByText('Home screen')).toBeInTheDocument()
@@ -227,8 +261,9 @@ describe('creating an account', () => {
     const b = backend()
     b.state.create = { error: { code: '23505', message: '' } }
     await open(b)
-    await toLogin()
-    await fillLogin()
+    await makeLogin()
+    await answerQuestions()
+    tickAdult()
     await press('Create account')
     expect(screen.getByRole('heading', { name: 'Your runner' })).toBeInTheDocument()
     expect(screen.getByText(/just taken/)).toBeInTheDocument()
@@ -238,8 +273,9 @@ describe('creating an account', () => {
     const b = backend()
     b.state.create = { error: { message: 'down' } }
     await open(b)
-    await toLogin()
-    await fillLogin()
+    await makeLogin()
+    await answerQuestions()
+    tickAdult()
     await press('Create account')
     await act(async () => fireEvent.click(screen.getByText('leave')))
     fireEvent.click(await screen.findByText('leave'))
@@ -249,11 +285,52 @@ describe('creating an account', () => {
   it('finishes an account whose login was made on an earlier visit', async () => {
     const b = backend(true)
     await open(b)
-    await toLogin()
+    await answerQuestions()
     expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'I’m 18 or older' }))
+    tickAdult()
     await press('Create account')
     expect(await screen.findByText('Home screen')).toBeInTheDocument()
     expect(b.signUp).not.toHaveBeenCalled()
+  })
+})
+
+describe('a server that wants the email confirmed', () => {
+  it('waits for the link, keeps no password, and goes on once it is clicked', async () => {
+    const b = backend()
+    b.state.confirm = true
+    await open(b)
+    await makeLogin()
+    expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument()
+    expect(screen.getByText('new@shortpace.test')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
+    expect(b.created()).toHaveLength(0)
+    // The link is opened (here, or in another tab of this browser): the questions start.
+    await b.clickLink()
+    expect(await screen.findByRole('heading', { name: 'Your runner' })).toBeInTheDocument()
+  })
+
+  it('can send the email again, and says so when that fails', async () => {
+    const b = backend()
+    b.state.confirm = true
+    await open(b)
+    await makeLogin()
+    await press('Send it again')
+    expect(b.resend).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'signup', email: 'new@shortpace.test' }),
+    )
+    expect(await screen.findByText('We sent it again.')).toBeInTheDocument()
+    b.state.resend = { error: { message: 'rate limit' } }
+    await press('Send it again')
+    expect(await screen.findByText(/couldn’t send the email/)).toBeInTheDocument()
+  })
+
+  it('lets you fix a mistyped address', async () => {
+    const b = backend()
+    b.state.confirm = true
+    await open(b)
+    await makeLogin()
+    await press('Use a different email')
+    expect(await screen.findByRole('heading', { name: 'Create your login' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Password')).toHaveValue('') // never kept
   })
 })

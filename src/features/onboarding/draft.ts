@@ -12,11 +12,23 @@ import { addDays } from '../../domain/dates'
 import { GOAL_STATUS, goalCheck, needsTerrain, type GoalCheck } from '../../domain/goalCheck'
 import { suggestLongRunDay } from '../../domain/longRunDay'
 import { classifyImported } from '../../import/classify'
+import { passwordError } from '../../auth/password'
 import { fitnessFromRuns } from '../../domain/novice'
 import { realityCheck } from '../../domain/realityCheck'
 import type { Baseline, Profile, Run } from '../../domain/types'
 
-export const STEP_IDS = ['runner', 'goal', 'schedule', 'data', 'fitness', 'check', 'login'] as const
+// `login` comes first (a new login must confirm its email before anything else); `confirm` is the
+// last question before the account is made. Both exist only where there are accounts.
+export const STEP_IDS = [
+  'login',
+  'runner',
+  'goal',
+  'schedule',
+  'data',
+  'fitness',
+  'check',
+  'confirm',
+] as const
 export type StepId = (typeof STEP_IDS)[number]
 
 export type BaselineKind = Baseline['kind']
@@ -149,22 +161,26 @@ export function validateStep(step: StepId, d: OnboardingDraft, online = true): D
     case 'check':
       // The reality check only informs. It never blocks.
       break
-    case 'login':
+    case 'login': {
       if (!/^\S+@\S+\.\S+$/.test(d.email.trim())) e.email = 'Enter your email address.'
-      // Same rule as the server (supabase/config.jsonc).
-      if (d.password.length < 10 || !/[a-z]/i.test(d.password) || !/\d/.test(d.password)) {
-        e.password = 'Use at least 10 characters, with letters and numbers.'
-      }
+      const problem = passwordError(d.password)
+      if (problem) e.password = problem // a key with no problem would still count as an error
+      break
+    }
+    case 'confirm':
       if (!d.adult) e.adult = 'Accounts are for people who are 18 or older.'
       break
   }
   return e
 }
 
-/** True when every question passes (the login comes after them). */
+/** True when every question passes (the login and the final confirmations are not questions). */
 export function isComplete(d: OnboardingDraft, online = true): boolean {
   return STEP_IDS.every(
-    (step) => step === 'login' || Object.keys(validateStep(step, d, online)).length === 0,
+    (step) =>
+      step === 'login' ||
+      step === 'confirm' ||
+      Object.keys(validateStep(step, d, online)).length === 0,
   )
 }
 
@@ -175,9 +191,14 @@ export const draftAge = (d: OnboardingDraft, now: Date = new Date()): number | n
 export const draftRuns = (d: OnboardingDraft, now: Date = new Date()): Run[] =>
   classifyImported(d.runs, draftAge(d, now))
 
-/** Steps this person sees. */
-export function stepsFor(d: OnboardingDraft, online: boolean): StepId[] {
-  return STEP_IDS.filter((id) => (id !== 'login' || online) && (id !== 'fitness' || !d.hasData))
+/** Steps this person sees. `loginExists`: already logged in, so there is no login to make. */
+export function stepsFor(d: OnboardingDraft, online: boolean, loginExists = false): StepId[] {
+  return STEP_IDS.filter(
+    (id) =>
+      (id !== 'login' || (online && !loginExists)) &&
+      (id !== 'confirm' || online) &&
+      (id !== 'fitness' || !d.hasData),
+  )
 }
 
 /** Compares the goal with the uploaded runs, or with the answers when there are none. */

@@ -64,6 +64,11 @@ export function LoginPage() {
             </Button>
           </div>
           <p>
+            <a href="#/reset" className="font-semibold text-accent underline">
+              Forgot your password?
+            </a>
+          </p>
+          <p>
             New here?{' '}
             <a href="#/onboarding" className="font-semibold text-accent underline">
               Create an account

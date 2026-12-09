@@ -9,9 +9,13 @@ export interface Account {
 
 export interface CreateResult {
   error: string | null
-  /** The login now exists, so a retry must not make it again. */
-  loginExists: boolean
   nicknameTaken?: boolean
+}
+
+export interface SignUpResult {
+  error: string | null
+  /** The login exists but has no session until the emailed link is clicked. */
+  needsConfirmation: boolean
 }
 
 export interface AuthContextValue {
@@ -23,11 +27,18 @@ export interface AuthContextValue {
   account: Account | null
   /** Resolves to an error message, or null on success. */
   logIn: (email: string, password: string) => Promise<string | null>
-  /** Onboarding's last step: makes the login (unless logged in already), then the account. */
-  createAccount: (
-    details: object,
-    login: { email: string; password: string } | null,
-  ) => Promise<CreateResult>
+  /** Onboarding's first step: makes the login and emails a link to confirm the address. */
+  signUp: (email: string, password: string) => Promise<SignUpResult>
+  /** Sends the confirmation link again. Resolves to an error message, or null. */
+  resendConfirmation: (email: string) => Promise<string | null>
+  /** Onboarding's last step: makes the account for the logged-in login. */
+  createAccount: (details: object) => Promise<CreateResult>
+  /** Emails a link to choose a new password. Same answer whether or not the address has a login. */
+  sendReset: (email: string) => Promise<string | null>
+  /** True after someone opened a reset link: the next thing to show is the new-password form. */
+  recovering: boolean
+  /** Sets the password of the logged-in person (after a reset link). Error message, or null. */
+  setNewPassword: (password: string) => Promise<string | null>
   /** Left onboarding half-way: stop hiding a login that was already made. */
   leaveOnboarding: () => void
   /** Can't ask? Then yes: the database has the last word anyway. */

@@ -2,6 +2,8 @@ import { lazy, Suspense, type ReactNode } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { LoginPage } from './features/auth/LoginPage'
+import { RecoveryRedirect } from './features/auth/RecoveryRedirect'
+import { ResetPage } from './features/auth/ResetPage'
 import { DataGate } from './data/DataGate'
 import { CoachOnly } from './features/coach/CoachOnly'
 import { CoachDashboardPage } from './features/coach/CoachDashboardPage'
@@ -42,11 +44,13 @@ export default function App() {
     <AuthProvider>
       <DataGate>
         <HashRouter>
+          <RecoveryRedirect />
           <Routes>
             {/* Onboarding: focused flow without the main navigation. */}
             <Route element={<AppShell showNav={false} />}>
               <Route path="onboarding" element={<OnboardingPage />} />
               <Route path="login" element={<LoginPage />} />
+              <Route path="reset" element={<ResetPage />} />
               <Route path="invite" element={<InvitePage />} />
               <Route path="invite/:code" element={<InvitePage />} />
             </Route>

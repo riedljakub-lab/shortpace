@@ -72,7 +72,11 @@ describe('validateStep', () => {
       expect(login({ password }).password, password).toBeDefined()
     }
     expect(login({ email: 'nope' }).email).toBeDefined()
-    expect(login({ adult: false }).adult).toBeDefined()
+    expect(login({ email: 'a@b.co', password: 'valid-pass-12' })).toEqual({})
+    // The 18+ box belongs to the last step, not to the login.
+    expect(login({ adult: false })).toEqual({})
+    expect(validateStep('confirm', { ...COMPLETE, adult: false }).adult).toBeDefined()
+    expect(validateStep('confirm', COMPLETE)).toEqual({})
   })
 
   it('needs at least 2 run days', () => {
