@@ -65,6 +65,8 @@ describe('validateStep', () => {
     expect(validateStep('runner', { ...COMPLETE, nickname: ' x ' }).nickname).toBeDefined()
     expect(validateStep('runner', { ...COMPLETE, nickname: 'x'.repeat(25) }).nickname).toBeDefined()
     expect(validateStep('goal', { ...COMPLETE, realName: ' ' }).realName).toBeDefined()
+    // Without accounts the real name isn't asked, so it can't block anything.
+    expect(validateStep('goal', { ...COMPLETE, realName: '' }, false)).toEqual({})
     const login = (over: object) => validateStep('login', { ...COMPLETE, ...over })
     for (const password of ['short1', 'onlyletters', '1234567890']) {
       expect(login({ password }).password, password).toBeDefined()
@@ -141,6 +143,11 @@ describe('draftToProfile', () => {
 
   it('refuses an incomplete draft', () => {
     expect(() => draftToProfile(INITIAL_DRAFT, now)).toThrow()
+  })
+
+  it('needs no real name: a profile never holds one, only an account does', () => {
+    expect(() => draftToProfile({ ...COMPLETE, realName: '' }, now)).not.toThrow()
+    expect(() => draftToAccount({ ...COMPLETE, realName: '' })).toThrow()
   })
 })
 

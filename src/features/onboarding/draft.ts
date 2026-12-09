@@ -89,8 +89,11 @@ export function paceError(text: string, what: string): string | undefined {
   return undefined
 }
 
-/** Returns an error message per field that blocks the step. Empty object = good to go. */
-export function validateStep(step: StepId, d: OnboardingDraft): DraftErrors {
+/**
+ * Returns an error message per field that blocks the step. Empty object = good to go.
+ * `online`: accounts exist, so the real name (an account detail) is asked for and checked.
+ */
+export function validateStep(step: StepId, d: OnboardingDraft, online = true): DraftErrors {
   const e: DraftErrors = {}
   switch (step) {
     case 'runner': {
@@ -140,7 +143,7 @@ export function validateStep(step: StepId, d: OnboardingDraft): DraftErrors {
       const err = paceError(d.goalPace, 'your goal pace')
       if (err) e.goalPace = err
       const n = d.realName.trim().length
-      if (n < 2 || n > 80) e.realName = 'Enter your real name (2 to 80 characters).'
+      if (online && (n < 2 || n > 80)) e.realName = 'Enter your real name (2 to 80 characters).'
       break
     }
     case 'check':
@@ -159,9 +162,9 @@ export function validateStep(step: StepId, d: OnboardingDraft): DraftErrors {
 }
 
 /** True when every question passes (the login comes after them). */
-export function isComplete(d: OnboardingDraft): boolean {
+export function isComplete(d: OnboardingDraft, online = true): boolean {
   return STEP_IDS.every(
-    (step) => step === 'login' || Object.keys(validateStep(step, d)).length === 0,
+    (step) => step === 'login' || Object.keys(validateStep(step, d, online)).length === 0,
   )
 }
 
@@ -196,7 +199,7 @@ export function draftToProfile(d: OnboardingDraft, now: Date = new Date()): Prof
   const km = d.hasData ? Math.max(0, ...recent.map((r) => r.distanceKm)) : parseKm(d.longestRunKm)
   const goal = parsePace(d.goalPace)
   if (
-    !isComplete(d) ||
+    !isComplete(d, false) || // a Profile holds no real name, so it never needs one
     !d.distanceClass ||
     !d.category ||
     !d.sex ||
@@ -239,6 +242,7 @@ export function draftToProfile(d: OnboardingDraft, now: Date = new Date()): Prof
 
 /** What the database's create_account function expects. No email or password in here. */
 export function draftToAccount(d: OnboardingDraft, now: Date = new Date()) {
+  if (!isComplete(d)) throw new Error('Onboarding is not complete') // an account needs the name
   const p = draftToProfile(d, now)
   const { check, goalClimbM } = draftGoalCheck(d, now)
   return {

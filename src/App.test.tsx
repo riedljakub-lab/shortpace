@@ -46,9 +46,13 @@ function goToRealityCheck({
 
   expect(heading('Your goal')).toBeInTheDocument()
   expect(screen.queryByRole('group', { name: 'Race category' })).not.toBeInTheDocument() // asked once
+  expect(screen.getByText(/hold for your race, like 5:30/)).toBeInTheDocument()
   pickIn('Your distance', distance)
+  expect(screen.getByText(/hold for the .+, like 5:30/)).toBeInTheDocument()
   fireEvent.change(screen.getByRole('textbox', { name: /Goal pace/ }), { target: { value: goal } })
-  fireEvent.change(screen.getByLabelText('Real name'), { target: { value: 'Test Person' } })
+  // No backend here, so no real name and no coach box: they belong to accounts.
+  expect(screen.queryByLabelText('Real name')).not.toBeInTheDocument()
+  expect(screen.queryByRole('checkbox', { name: /I am also a coach/ })).not.toBeInTheDocument()
   next()
 
   expect(heading('Age and schedule')).toBeInTheDocument()

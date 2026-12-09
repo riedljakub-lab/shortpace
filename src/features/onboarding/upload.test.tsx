@@ -21,7 +21,6 @@ function toData(category: RegExp, goal = '5:00') {
   press('Next')
   choose(/^10K/)
   type(/Goal pace/, goal)
-  type('Real name', 'Test Person')
   press('Next')
   schedule()
   choose(category)

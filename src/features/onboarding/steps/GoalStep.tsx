@@ -3,8 +3,11 @@ import { CLASS_LOCK_DAYS } from '../../../config/profileRules'
 import { RadioCards, TextField } from '../../../ui/form'
 import type { StepProps } from '../stepProps'
 
-export function GoalStep({ draft, update, errors }: StepProps) {
-  const target = draft.distanceClass ? distanceClass(draft.distanceClass).label : 'your race'
+/** `online`: the real name and the coach box belong to accounts, so a build without them hides both. */
+export function GoalStep({ draft, update, errors, online }: StepProps & { online: boolean }) {
+  const target = draft.distanceClass
+    ? `the ${distanceClass(draft.distanceClass).label}`
+    : 'your race'
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
@@ -28,7 +31,7 @@ export function GoalStep({ draft, update, errors }: StepProps) {
       <TextField
         id="goalPace"
         label="Goal pace (min:sec per km)"
-        hint={`The speed you want to hold for the ${target}, like 5:30.`}
+        hint={`The speed you want to hold for ${target}, like 5:30.`}
         placeholder="5:30"
         autoComplete="off"
         value={draft.goalPace}
@@ -36,30 +39,34 @@ export function GoalStep({ draft, update, errors }: StepProps) {
         error={errors.goalPace}
         className="max-w-56"
       />
-      <TextField
-        id="realName"
-        label="Real name"
-        hint="Only you and your coach see it."
-        autoComplete="name"
-        maxLength={100}
-        value={draft.realName}
-        onChange={(e) => update({ realName: e.target.value })}
-        error={errors.realName}
-      />
-      <label className="flex min-h-11 cursor-pointer items-start gap-3">
-        <input
-          type="checkbox"
-          checked={draft.isCoach}
-          onChange={(e) => update({ isCoach: e.target.checked })}
-          className="mt-1 size-5 accent-accent"
-        />
-        <span>
-          <span className="font-medium">I am also a coach</span>
-          <span className="block text-sm text-muted">
-            Opens the coach screens. You only see a runner’s data after they accept you.
-          </span>
-        </span>
-      </label>
+      {online ? (
+        <>
+          <TextField
+            id="realName"
+            label="Real name"
+            hint="Only you and your coach see it."
+            autoComplete="name"
+            maxLength={100}
+            value={draft.realName}
+            onChange={(e) => update({ realName: e.target.value })}
+            error={errors.realName}
+          />
+          <label className="flex min-h-11 cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              checked={draft.isCoach}
+              onChange={(e) => update({ isCoach: e.target.checked })}
+              className="mt-1 size-5 accent-accent"
+            />
+            <span>
+              <span className="font-medium">I am also a coach</span>
+              <span className="block text-sm text-muted">
+                Opens the coach screens. You only see a runner’s data after they accept you.
+              </span>
+            </span>
+          </label>
+        </>
+      ) : null}
     </div>
   )
 }

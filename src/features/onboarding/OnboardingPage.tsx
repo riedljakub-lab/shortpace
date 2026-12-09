@@ -32,7 +32,11 @@ import { ScheduleStep } from './steps/ScheduleStep'
 
 const STEPS: Record<
   StepId,
-  { title: string; intro?: string; Component: ComponentType<StepProps & { loginExists: boolean }> }
+  {
+    title: string
+    intro?: string
+    Component: ComponentType<StepProps & { loginExists: boolean; online: boolean }>
+  }
 > = {
   runner: {
     title: 'Your runner',
@@ -116,7 +120,7 @@ export function OnboardingPage() {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (working.current) return // a ref: a fast double press comes before the re-render
-    const found = validateStep(stepId, draft)
+    const found = validateStep(stepId, draft, online)
     if (loginExists) {
       delete found.email
       delete found.password
@@ -209,7 +213,13 @@ export function OnboardingPage() {
         {intro ? <p className="mt-2 text-muted">{intro}</p> : null}
       </header>
 
-      <Component draft={draft} update={update} errors={errors} loginExists={loginExists} />
+      <Component
+        draft={draft}
+        update={update}
+        errors={errors}
+        loginExists={loginExists}
+        online={online}
+      />
 
       <div role="alert">{problem ? <Notice tone="warning">{problem}</Notice> : null}</div>
 
