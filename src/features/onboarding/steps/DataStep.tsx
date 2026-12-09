@@ -1,6 +1,8 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { REQUIRED_FIELDS } from '../../../config/importRules'
 import { CATEGORIES, TERRAINS } from '../../../config/terrain'
+import { heartRateShown } from '../../../config/privacy'
+import { heartRateLeftOut, withoutHeartRate } from '../../../domain/heartRate'
 import { todayIso } from '../../../domain/dates'
 import { needsTerrain } from '../../../domain/goalCheck'
 import { buildImport } from '../../../import/buildImport'
@@ -16,7 +18,15 @@ import { draftAge } from '../draft'
 import type { StepProps } from '../stepProps'
 import { fromYesNo, toYesNo, YES_NO } from '../yesNo'
 
-export function DataStep({ draft, update, errors }: StepProps) {
+export function DataStep({
+  draft,
+  update,
+  errors,
+  online = false,
+}: StepProps & { online?: boolean }) {
+  // Online, these runs go into an account, which keeps no heart rate.
+  const heart = heartRateShown(online)
+  const [leftOut, setLeftOut] = useState<string | null>(null)
   const [file, setFile] = useState<{ id: string; csv: ParsedCsv } | null>(null)
   const [mapping, setMapping] = useState<Mapping>({})
   const [unit, setUnit] = useState<'km' | 'mi'>('km')
@@ -55,7 +65,9 @@ export function DataStep({ draft, update, errors }: StepProps) {
   function acceptRuns() {
     const final = build()
     if (!final?.runs.length) return
-    update({ runs: final.runs, terrain: null })
+    const kept = heart ? { runs: final.runs, stripped: 0 } : withoutHeartRate(final.runs)
+    setLeftOut(heartRateLeftOut(kept.stripped))
+    update({ runs: kept.runs, terrain: null })
     setFile(null)
   }
 
@@ -110,7 +122,8 @@ export function DataStep({ draft, update, errors }: StepProps) {
               unit={unit}
               setUnit={setUnit}
               plan={plan}
-              maxHr={age !== null && plan ? personalMaxHr(age, plan.runs) : null}
+              maxHr={heart && age !== null && plan ? personalMaxHr(age, plan.runs) : null}
+              heart={heart}
               verb="use"
               onAccept={acceptRuns}
             >
@@ -127,7 +140,10 @@ export function DataStep({ draft, update, errors }: StepProps) {
           ) : (
             <div>{choose('Choose CSV file')}</div>
           )}
-          <div role="status">{problem ? <Notice tone="warning">{problem}</Notice> : null}</div>
+          <div role="status">
+            {problem ? <Notice tone="warning">{problem}</Notice> : null}
+            {leftOut && !file ? <Notice>{leftOut}</Notice> : null}
+          </div>
           {errors.runs ? <FieldError id="runs-error">{errors.runs}</FieldError> : null}
         </div>
       ) : null}

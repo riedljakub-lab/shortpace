@@ -13,6 +13,7 @@ import { SAMPLE_PROFILE, sampleRun } from '../test/fixtures'
 import { WalletProvider } from '../wallet/WalletProvider'
 import { useWallet } from '../wallet/walletContext'
 import { DataContext } from './dataContext'
+import type { Run } from '../domain/types'
 import type { EarningEvent } from '../domain/economy'
 import { addDays, mondayOf, todayIso } from '../domain/dates'
 import type { Bank, DataSource } from './dataSource'
@@ -99,13 +100,13 @@ describe('log a run into an account', () => {
 })
 
 describe('backup import into an account', () => {
-  const pick = async (age = 30) => {
+  const pick = async (age = 30, runs = [sampleRun()]) => {
     const backup = {
       app: 'shortpace',
       backupVersion: 1,
       exportedAt: '2026-11-01T00:00:00.000Z',
       profile: { ...SAMPLE_PROFILE, age },
-      runs: [sampleRun()],
+      runs,
     }
     const file = new File([JSON.stringify(backup)], 'b.json', { type: 'application/json' })
     file.text = async () => JSON.stringify(backup)
@@ -130,12 +131,43 @@ describe('backup import into an account', () => {
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
+  it('leaves heart rate out, and says so', async () => {
+    const replaceAll = vi.fn(async (...args: [unknown, Run[]]) => (void args, true))
+    show('settings', { replaceAll })
+    await pick(30, [
+      sampleRun({ id: 'a', avgHeartRate: 150, maxHeartRate: 180 }),
+      sampleRun({ id: 'b' }),
+    ])
+    const sent = replaceAll.mock.calls[0]?.[1] ?? []
+    expect(sent).toHaveLength(2)
+    expect(sent.some((r) => r.avgHeartRate !== undefined || r.maxHeartRate !== undefined)).toBe(
+      false,
+    )
+  })
+
   it('refuses a profile under 18', async () => {
     const replaceAll = vi.fn(async () => true)
     show('settings', { replaceAll })
     await pick(16)
     expect(screen.getByText(/under 18/)).toBeInTheDocument()
     expect(replaceAll).not.toHaveBeenCalled()
+  })
+})
+
+describe('heart rate follows the mode', () => {
+  const run = sampleRun({ id: 'h', avgHeartRate: 150, maxHeartRate: 180 })
+  it('is asked for and shown in the browser', () => {
+    show('log', { kind: 'browser', runs: [run] })
+    expect(screen.getByLabelText('Average heart rate (bpm)')).toBeInTheDocument()
+    expect(screen.getByLabelText('Highest heart rate (bpm)')).toBeInTheDocument()
+    expect(screen.getByText(/150 bpm/)).toBeInTheDocument()
+  })
+
+  it('is neither asked for nor shown in an account', () => {
+    show('log', { kind: 'account', runs: [run] })
+    expect(screen.queryByLabelText(/heart rate/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/bpm/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Intensity/)).not.toBeInTheDocument()
   })
 })
 
@@ -152,7 +184,10 @@ describe('Settings: download all my data', () => {
     show('settings', { bank: bank({ exportAll }) })
     await clickDownload()
     expect(exportAll).toHaveBeenCalledTimes(1)
-    expect(JSON.parse((await blobs[0]?.text()) ?? 'null')).toEqual({ account: { nickname: 'sam' }, runs: [] })
+    expect(JSON.parse((await blobs[0]?.text()) ?? 'null')).toEqual({
+      account: { nickname: 'sam' },
+      runs: [],
+    })
     expect(screen.getByText(/Everything we hold about you was downloaded/)).toBeInTheDocument()
     vi.restoreAllMocks()
   })

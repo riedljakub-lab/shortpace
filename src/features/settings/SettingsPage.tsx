@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
+import { heartRateShown } from '../../config/privacy'
+import { heartRateLeftOut, withoutHeartRate } from '../../domain/heartRate'
 import { useData } from '../../data/dataContext'
 import { afterSave } from '../../data/dataSource'
 import { YourCoach } from '../invite/YourCoach'
@@ -53,9 +55,11 @@ export function SettingsPage() {
   const [pending, setPending] = useState<ReadyImport | null>(null)
   const [message, setMessage] = useState<{ tone: 'info' | 'warning'; text: string } | null>(() => {
     // Account data reloads after an import, so the confirmation travels with the page.
-    const imported = (location.state as { imported?: unknown } | null)?.imported
+    const state = location.state as { imported?: unknown; leftOut?: unknown } | null
+    const imported = state?.imported
+    const leftOut = typeof state?.leftOut === 'string' ? ` ${state.leftOut}` : ''
     return typeof imported === 'number'
-      ? { tone: 'info', text: `Imported ${plural(imported, 'run')}.` }
+      ? { tone: 'info', text: `Imported ${plural(imported, 'run')}.${leftOut}` }
       : null
   })
 
@@ -98,8 +102,12 @@ export function SettingsPage() {
       })
       return
     }
+    const kept =
+      inAccount && !heartRateShown(true)
+        ? withoutHeartRate(importedRuns)
+        : { runs: importedRuns, stripped: 0 }
     setBusy(true)
-    afterSave(replaceAll(importedProfile, importedRuns), (saved) => {
+    afterSave(replaceAll(importedProfile, kept.runs), (saved) => {
       setBusy(false)
       if (!saved && inAccount) {
         setMessage({
@@ -112,7 +120,10 @@ export function SettingsPage() {
       setPending(null)
       if (inAccount) {
         if (!mounted.current) return // someone left or logged out meanwhile
-        void navigate('/settings', { replace: true, state: { imported: importedRuns.length } })
+        void navigate('/settings', {
+          replace: true,
+          state: { imported: importedRuns.length, leftOut: heartRateLeftOut(kept.stripped) },
+        })
         reload() // the account gave the runs new ids: load them fresh
         return
       }

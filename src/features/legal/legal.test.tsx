@@ -35,6 +35,13 @@ describe('privacy notice', () => {
     }
   })
 
+  it('promises no heart rate or health data in accounts, and does not lean on health-data consent', () => {
+    show(<PrivacyPage />)
+    expect(screen.getByText(/We do not collect health data/)).toBeInTheDocument()
+    expect(screen.queryByText(/Article 9/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Article 6\(1\)\(b\)/)).toBeInTheDocument()
+  })
+
   it('says the voice time from the same setting the app uses', () => {
     show(<PrivacyPage />)
     expect(screen.getAllByText(new RegExp(`${VOICE.keepDays} days`)).length).toBeGreaterThan(0)

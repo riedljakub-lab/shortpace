@@ -20,11 +20,14 @@ const PREVIEW_ROWS = 10
 export type Mapping = Partial<Record<ImportField, string>>
 
 const COLUMNS = ['Date', 'Distance', 'Time', 'Pace', 'Climbing', 'Beats', 'Intensity', 'Type']
+/** Without heart rate there are no beats and no intensity. */
+const HEART_COLUMNS = [5, 6]
+const columnsFor = (heart: boolean) => COLUMNS.filter((_, i) => heart || !HEART_COLUMNS.includes(i))
 
-function cells(r: Run, maxHr: number | null): string[] {
+function cells(r: Run, maxHr: number | null, heart: boolean): string[] {
   const intensity = maxHr === null ? null : intensityOf(r, maxHr)
   const beats = [r.avgHeartRate, r.maxHeartRate]
-  return [
+  const all = [
     formatShortDate(r.date),
     `${formatKm(r.distanceKm)} km`,
     formatDuration(r.durationSec),
@@ -36,21 +39,23 @@ function cells(r: Run, maxHr: number | null): string[] {
     intensity === null ? 'no intensity' : intensityLabel(intensity),
     runTypeLabel(r.type),
   ]
+  return heart ? all : all.filter((_, i) => !HEART_COLUMNS.includes(i))
 }
 
 /** One list of runs: cards on a phone, a table from 640 px. Roles survive the display change. */
-function Preview({ runs, maxHr }: { runs: Run[]; maxHr: number | null }) {
+function Preview({ runs, maxHr, heart }: { runs: Run[]; maxHr: number | null; heart: boolean }) {
+  const columns = columnsFor(heart)
   return (
     <div className="sm:overflow-x-auto">
       <table role="table" className="w-full text-left text-sm max-sm:block">
         <caption className="sr-only">
-          Runs found (first {PREVIEW_ROWS}). Beats: average / max
+          Runs found (first {PREVIEW_ROWS}).{heart ? ' Beats: average / max' : ''}
         </caption>
         {/* The table roles are repeated on purpose: display:flex on phones makes some browsers drop the table meaning. */}
         {/* eslint-disable-next-line jsx-a11y/no-redundant-roles */}
         <thead role="rowgroup" className="max-sm:sr-only">
           <tr role="row" className="border-b border-line">
-            {COLUMNS.map((c) => (
+            {columns.map((c) => (
               <th
                 key={c}
                 role="columnheader"
@@ -70,9 +75,9 @@ function Preview({ runs, maxHr }: { runs: Run[]; maxHr: number | null }) {
               role="row"
               className="max-sm:flex max-sm:flex-wrap max-sm:gap-x-3 max-sm:rounded-xl max-sm:border max-sm:border-line max-sm:p-3 sm:border-b sm:border-line sm:last:border-0"
             >
-              {cells(r, maxHr).map((text, i) => (
+              {cells(r, maxHr, heart).map((text, i) => (
                 <td
-                  key={COLUMNS[i]}
+                  key={columns[i]}
                   // eslint-disable-next-line jsx-a11y/no-interactive-element-to-noninteractive-role -- see above
                   role="cell"
                   className="whitespace-nowrap tabular-nums first:font-semibold max-sm:first:w-full sm:py-1.5 sm:pr-3"
@@ -105,6 +110,7 @@ export function CsvReview({
   setUnit,
   plan,
   maxHr,
+  heart = true,
   verb,
   busy = false,
   onAccept,
@@ -117,6 +123,8 @@ export function CsvReview({
   setUnit: (unit: 'km' | 'mi') => void
   plan: ImportPlan | null
   maxHr: number | null
+  /** false for accounts: the preview shows no beats or intensity. */
+  heart?: boolean
   /** "use" or "import": what happens on Yes. */
   verb: string
   busy?: boolean
@@ -147,7 +155,7 @@ export function CsvReview({
               ? 'We couldn’t read any new run. Check the columns below.'
               : ''}
         </p>
-        {plan && count ? <Preview runs={plan.runs} maxHr={maxHr} /> : null}
+        {plan && count ? <Preview runs={plan.runs} maxHr={maxHr} heart={heart} /> : null}
         {plan?.skipped.length ? (
           <details className="text-sm">
             <summary className="cursor-pointer font-medium">

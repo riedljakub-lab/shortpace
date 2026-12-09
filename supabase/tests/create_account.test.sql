@@ -57,7 +57,7 @@ select throws_ok($$select create_account(pg_temp.p('{"runs":{}}'),current_date)$
 select throws_ok($$select create_account(pg_temp.p(pg_temp.runs(8),'{"category":"utmb"}'),current_date)$$,'23514',null,'only our four categories');
 select lives_ok($$select create_account(pg_temp.p(pg_temp.runs(8),'{"category":"trail","goal_elevation_m":180,"can_run_30_min":null}'),current_date)$$,'account with runs');
 select is((select string_agg(coalesce(elevation_gain_m::text,'unknown'),',' order by date) from run),'250,unknown','runs are yours, unknown climbing stays unknown');
-select is((select string_agg(coalesce(max_hr::text,'none'),',' order by date) from run),'181,none','max beats come along');
+select is((select count(*)::int from run where avg_hr is not null or max_hr is not null),0,'heart rate in the file is not kept');
 select is((select count(*)::int from run where id='00000000-0000-0000-0000-00000000b009'),0,'ids from the file are not used');
 select is((select has_data||' '||category||' '||goal_elevation_m||' '||(can_run_30_min is null) from runner_profile),'true trail 180 true','the server notes that there is data');
 select create_account(pg_temp.p(pg_temp.runs(8)),current_date);

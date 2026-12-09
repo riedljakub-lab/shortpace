@@ -39,7 +39,7 @@ export function ConfirmStep({ draft, update, errors }: StepProps) {
             >
               privacy notice
             </a>
-            . My age and heart rate are health data, and ShortPace uses them to run my plan.
+            . ShortPace uses my details to run my plan.
           </span>
         </label>
         {errors.consent ? <FieldError id="consent-error">{errors.consent}</FieldError> : null}

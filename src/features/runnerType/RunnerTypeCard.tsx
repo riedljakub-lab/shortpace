@@ -10,17 +10,26 @@ import { Button } from '../../ui/Button'
 const pct = (share: number) => Math.round(share * 100)
 
 /** The rules in plain words, so the verdict is never a black box. */
-const HOW_WE_DECIDE = [
+const howWeDecide = (heart: boolean) => [
   `Diesel: your pace varies less than ${pct(TYPE_RULES.diesel.maxPaceSpread)}% from run to run.`,
   `Sprinter: at least ${pct(TYPE_RULES.sprinter.minFastShare)}% of runs are fast sessions or races.`,
   `Trail Goat: at least ${pct(TYPE_RULES.trailGoat.minTrailShare)}% of runs mention trails or hills.`,
   `Comeback Kid: a break of ${TYPE_RULES.comebackKid.minBreakDays}+ days, then ${TYPE_RULES.comebackKid.minRunsAfter}+ runs since.`,
   `Weekend Warrior: at least ${pct(TYPE_RULES.weekendWarrior.minWeekendShare)}% of runs on Saturday or Sunday.`,
-  `Data Goblin: at least ${pct(TYPE_RULES.dataGoblin.minDetailShare)}% of runs have km splits or heart rate.`,
+  `Data Goblin: at least ${pct(TYPE_RULES.dataGoblin.minDetailShare)}% of runs have km splits${heart ? ' or heart rate' : ''}.`,
   'If several fit, the rarer one wins (Comeback Kid first, Diesel last).',
 ]
 
-export function RunnerTypeCard({ runs, look }: { runs: readonly Run[]; look: Look }) {
+export function RunnerTypeCard({
+  runs,
+  look,
+  heart = true,
+}: {
+  runs: readonly Run[]
+  look: Look
+  /** false in accounts: heart rate isn't kept, so it can't count. */
+  heart?: boolean
+}) {
   const [revealed, setRevealed] = useState(false)
   const resultRef = useRef<HTMLParagraphElement>(null)
   const result = classifyRunner(runs)
@@ -91,7 +100,7 @@ export function RunnerTypeCard({ runs, look }: { runs: readonly Run[]; look: Loo
           <details className="text-sm">
             <summary className="cursor-pointer font-medium">How we decide</summary>
             <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-muted">
-              {HOW_WE_DECIDE.map((rule) => (
+              {howWeDecide(heart).map((rule) => (
                 <li key={rule}>{rule}</li>
               ))}
             </ul>

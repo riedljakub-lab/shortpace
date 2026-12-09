@@ -8,12 +8,15 @@ import { Button } from '../../ui/Button'
 export function RunList({
   runs,
   maxHr = null,
+  showHeartRate = true,
   spikeRunIds = new Set(),
   onDelete,
 }: {
   runs: Run[]
   /** Your max heart rate; null = no intensity shown. */
   maxHr?: number | null
+  /** false in accounts: no beats are shown (none are kept). */
+  showHeartRate?: boolean
   /** Runs that were more than 10% longer than the longest run of the 30 days before. */
   spikeRunIds?: ReadonlySet<string>
   onDelete: (run: Run) => void
@@ -32,8 +35,8 @@ export function RunList({
           intensity ? `Intensity ${intensityLabel(intensity)}` : null,
           `Effort ${run.effort}/10`,
           run.elevationGainM !== undefined ? `${run.elevationGainM} m up` : null,
-          run.avgHeartRate ? `${run.avgHeartRate} bpm` : null,
-          run.maxHeartRate ? `max ${run.maxHeartRate} bpm` : null,
+          showHeartRate && run.avgHeartRate ? `${run.avgHeartRate} bpm` : null,
+          showHeartRate && run.maxHeartRate ? `max ${run.maxHeartRate} bpm` : null,
           run.splitsSecPerKm?.length ? `${run.splitsSecPerKm.length} km splits` : null,
           run.source === 'garmin' ? 'Imported' : null,
         ].filter(Boolean)

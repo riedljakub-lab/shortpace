@@ -1,7 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { Link, MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import messy from '../../../fixtures/garmin-english-messy.csv?raw'
 import { AuthProvider } from '../../auth/AuthProvider'
 import { DataGate } from '../../data/DataGate'
 import { AccountCard } from '../auth/AccountCard'
@@ -163,6 +164,41 @@ const tickBoth = () => {
 }
 
 beforeEach(() => localStorage.clear())
+
+describe('a Garmin file while making an account', () => {
+  it('shows no beats or intensity, keeps no heart rate, and says so', async () => {
+    const b = backend()
+    await open(b)
+    await makeLogin()
+    type('Nickname', 'Tester')
+    choose('Women')
+    await press('Next')
+    choose(/^10K/)
+    type(/Goal pace/, '5:40')
+    type('Real name', 'Test Person')
+    await press('Next')
+    fireEvent.click(screen.getByRole('button', { name: /^Birth year/ }))
+    fireEvent.click(screen.getByRole('button', { name: '1990' }))
+    for (const d of ['Tuesday', 'Saturday'])
+      fireEvent.click(screen.getByRole('checkbox', { name: d }))
+    await press('Next')
+    choose(/^Universal/)
+    choose('Yes')
+    const file = new File([messy], 'Activities.csv', { type: 'text/csv' })
+    await act(async () =>
+      fireEvent.change(screen.getByLabelText('Choose a Garmin CSV export'), {
+        target: { files: [file] },
+      }),
+    )
+    await screen.findByRole('heading', { name: /found$/ })
+    const table = screen.getByRole('table')
+    expect(within(table).queryByText('Beats')).not.toBeInTheDocument()
+    expect(within(table).queryByText('Intensity')).not.toBeInTheDocument()
+    expect(within(table).queryByText(/bpm/)).not.toBeInTheDocument()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /^Yes, use/ })))
+    expect(screen.getByText(/Heart rate isn’t stored in accounts/)).toBeInTheDocument()
+  })
+})
 
 describe('creating an account', () => {
   it('makes the login first, then the account, then opens Home as the new person', async () => {

@@ -1,4 +1,5 @@
 // Database rows ↔ domain objects. Shared by the runner's and the coach's side.
+import { ACCOUNTS_KEEP_HEART_RATE } from '../config/privacy'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { toLook } from '../config/look'
 import { CATEGORY_IDS } from '../config/terrain'
@@ -17,8 +18,11 @@ export function runToRow(r: Run): Row {
     elevation_gain_m: r.elevationGainM ?? null,
     type: r.type,
     effort: r.effort,
-    avg_hr: r.avgHeartRate === undefined ? null : Math.round(r.avgHeartRate),
-    max_hr: r.maxHeartRate === undefined ? null : Math.round(r.maxHeartRate),
+    // Beta without health data: never sent (the database would empty it anyway).
+    avg_hr:
+      !ACCOUNTS_KEEP_HEART_RATE || r.avgHeartRate === undefined ? null : Math.round(r.avgHeartRate),
+    max_hr:
+      !ACCOUNTS_KEEP_HEART_RATE || r.maxHeartRate === undefined ? null : Math.round(r.maxHeartRate),
     notes: r.notes ?? null,
     splits: r.splitsSecPerKm?.map(Math.round) ?? null,
     source: r.source,

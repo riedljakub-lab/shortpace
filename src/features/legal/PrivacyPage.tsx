@@ -33,8 +33,8 @@ export function PrivacyPage() {
         <List>
           <li>Your email address and a password (we keep only a scrambled form of it).</li>
           <li>
-            Your nickname, and your real name and coach role if you give them. Your age, and your
-            heart rate numbers if you add them.
+            Your nickname, and your real name and coach role if you give them. Your birth year (it
+            sets your age category) and your answers about how much you run.
           </li>
           <li>Your runs, plan, goal, XP, coins, badges and runner look.</li>
           <li>
@@ -52,10 +52,19 @@ export function PrivacyPage() {
           don’t sell it, show ads, or run analytics or tracking.
         </p>
         <p>
-          Your age and heart rate are <strong>health data</strong>, a special category in the GDPR.
-          We use them only because you agree to it when you make an account (Article 9(2)(a)). You
-          can take that back at any time by deleting your account; then we stop and erase the data.
-          Without it ShortPace can’t work for you, but the browser-only mode still can.
+          We need your data to give you what you signed up for: an account, a plan and a coach if
+          you want one (GDPR Article 6(1)(b)). You agree to this notice when you make an account,
+          and we keep the date.
+        </p>
+        <p>
+          <strong>We do not collect health data.</strong> ShortPace accounts keep no heart rate: the
+          app doesn’t ask for it, and heart rate in a file you import is left out. Please don’t put
+          health information in run notes or chats either. Anything you do write there is stored
+          like the rest, and you can delete it, or your whole account, at any time.
+        </p>
+        <p>
+          Without an account, the browser-only mode can still keep heart rate, on your own device
+          only.
         </p>
       </Section>
 

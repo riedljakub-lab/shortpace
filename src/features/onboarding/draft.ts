@@ -60,7 +60,7 @@ export interface OnboardingDraft {
   email: string
   password: string
   adult: boolean
-  /** Agreed to the privacy notice (health data: age and heart rate). */
+  /** Agreed to the privacy notice. */
   consent: boolean
 }
 

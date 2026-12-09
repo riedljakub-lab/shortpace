@@ -1,4 +1,6 @@
 import { Link, Navigate } from 'react-router'
+import { heartRateShown } from '../config/privacy'
+import { useData } from '../data/dataContext'
 import { distanceClass } from '../config/distances'
 import { runnerName } from '../config/look'
 import { classLockStatus } from '../domain/classLock'
@@ -26,6 +28,7 @@ import { Card, PageHead } from '../ui/Card'
 import { PlanIcon } from '../ui/icons'
 
 export function HomePage() {
+  const { source } = useData()
   const { profile } = useProfile()
   const { runs } = useRuns()
   const { wallet, events } = useWallet()
@@ -112,7 +115,11 @@ export function HomePage() {
         </div>
       ) : null}
 
-      <RunnerTypeCard runs={runs} look={profile.look} />
+      <RunnerTypeCard
+        runs={runs}
+        look={profile.look}
+        heart={heartRateShown(source.kind === 'account')}
+      />
 
       <dl className="grid gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:grid-cols-3">
         <div>
