@@ -14,5 +14,9 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     // Load real CSS in tests (Vitest blanks it by default); contrast.test.ts reads the tokens.
     css: true,
+    // Tests that render the whole app take 3 to 6 seconds on a busy machine, and GitHub's
+    // runners are smaller than a laptop. The default 5 seconds failed a different test each run.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
   },
 })

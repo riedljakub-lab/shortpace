@@ -109,9 +109,7 @@ describe('Shorts progression on Home', () => {
     setToday('2026-10-04')
     localStorage.setItem(LAST_SEEN_LEVEL_KEY, '1')
     openHome(series('2026-10-04', 12, 339), profile, '#/')
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Dashboard' }, { timeout: 5000 }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Nice' }))
     fireEvent.click(screen.getByRole('link', { name: /^Your runner/ }))
     expect(screen.queryByText(/Level up:/)).not.toBeInTheDocument() // once is enough

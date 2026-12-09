@@ -15,8 +15,7 @@ function saveSampleProfile() {
 const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }))
 const heading = (name: string | RegExp) => screen.getByRole('heading', { level: 1, name })
 /** The Dashboard is the landing page; its chart library loads on its own, so wait for it. */
-const landing = () =>
-  screen.findByRole('heading', { level: 1, name: 'Dashboard' }, { timeout: 5000 })
+const landing = () => screen.findByRole('heading', { level: 1, name: 'Dashboard' })
 /** Home opens from your runner's head in the app bar. */
 const goHome = () => fireEvent.click(screen.getByRole('link', { name: /^Your runner/ }))
 const pickIn = (group: string | RegExp, option: string | RegExp) =>

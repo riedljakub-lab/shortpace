@@ -246,9 +246,7 @@ describe('navigation', () => {
   })
   it('lands on the Dashboard, and marks only Dashboard as current', async () => {
     open('')
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Dashboard' }, { timeout: 5000 }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
     const current = screen.getAllByRole('link', { current: 'page' }).map((l) => l.textContent)
     expect([...new Set(current)]).toEqual(['Dashboard'])
   })
@@ -266,9 +264,7 @@ describe('navigation', () => {
     expect(heading('Your plan')).toBeInTheDocument()
     cleanup()
     open('#/dashboard')
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Dashboard' }, { timeout: 5000 }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
     expect(window.location.hash).toBe('#/')
   })
   it('Messages is an honest empty state', () => {
