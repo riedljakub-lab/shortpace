@@ -2,6 +2,7 @@
 // Text inputs stay as strings here; they become numbers only in draftToProfile().
 import type { DistanceClassId } from '../../config/distances'
 import { DEFAULT_LOOK, type Look } from '../../config/look'
+import { PRIVACY_VERSION } from '../../config/privacy'
 import { PROFILE_LIMITS } from '../../config/profileRules'
 import { sortWeekdays, todayIso, type Weekday } from '../../domain/dates'
 import { formatPace, parseDuration, parseKm, parsePace } from '../../domain/pace'
@@ -59,6 +60,8 @@ export interface OnboardingDraft {
   email: string
   password: string
   adult: boolean
+  /** Agreed to the privacy notice (health data: age and heart rate). */
+  consent: boolean
 }
 
 export type DraftErrors = Partial<Record<keyof OnboardingDraft, string>>
@@ -87,6 +90,7 @@ export const INITIAL_DRAFT: OnboardingDraft = {
   email: '',
   password: '',
   adult: false,
+  consent: false,
 }
 
 const L = PROFILE_LIMITS
@@ -169,6 +173,7 @@ export function validateStep(step: StepId, d: OnboardingDraft, online = true): D
     }
     case 'confirm':
       if (!d.adult) e.adult = 'Accounts are for people who are 18 or older.'
+      if (!d.consent) e.consent = 'Please agree to the privacy notice to make an account.'
       break
   }
   return e
@@ -271,6 +276,8 @@ export function draftToAccount(d: OnboardingDraft, now: Date = new Date()) {
     real_name: d.realName.trim(),
     is_coach: d.isCoach,
     adult: d.adult,
+    // The database refuses anything but the current version, so a missing box is never an account.
+    consent: d.consent ? PRIVACY_VERSION : null,
     avatar: { runner: d.look.runner },
     runner: {
       sex: p.sex,

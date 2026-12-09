@@ -9,6 +9,7 @@ import {
   type OnboardingDraft,
 } from './draft'
 import { DEFAULT_LOOK } from '../../config/look'
+import { PRIVACY_VERSION } from '../../config/privacy'
 import { sampleRun } from '../../test/fixtures'
 import { parseKm } from '../../domain/pace'
 
@@ -24,6 +25,7 @@ const COMPLETE: OnboardingDraft = {
   email: 'a@b.test',
   password: 'abcdefghi1',
   adult: true,
+  consent: true,
   runDays: ['sat', 'tue', 'thu'],
   longestRunKm: '12,5',
   canRun30Min: true,
@@ -76,6 +78,7 @@ describe('validateStep', () => {
     // The 18+ box belongs to the last step, not to the login.
     expect(login({ adult: false })).toEqual({})
     expect(validateStep('confirm', { ...COMPLETE, adult: false }).adult).toBeDefined()
+    expect(validateStep('confirm', { ...COMPLETE, consent: false }).consent).toBeDefined()
     expect(validateStep('confirm', COMPLETE)).toEqual({})
   })
 
@@ -162,10 +165,14 @@ describe('draftToAccount', () => {
       nickname: 'Runner',
       is_coach: true,
       adult: true,
+      consent: PRIVACY_VERSION,
       avatar: { runner: INITIAL_DRAFT.look.runner },
       runner: { birth_year: 1985, sex: 'men', run_days: ['tue', 'thu', 'sat'] },
     })
     expect(JSON.stringify(account)).not.toMatch(/a@b\.test|abcdefghi1/)
+  })
+  it('sends no consent unless the box was ticked', () => {
+    expect(draftToAccount({ ...COMPLETE, consent: false }).consent).toBeNull()
   })
   it('notes whether the goal is realistic', () => {
     const status = (over: object) => draftToAccount({ ...COMPLETE, ...over }).runner.goal_status

@@ -155,6 +155,12 @@ async function answerQuestions() {
   await screen.findByRole('heading', { name: 'Almost there' })
 }
 const tickAdult = () => fireEvent.click(screen.getByRole('checkbox', { name: 'I’m 18 or older' }))
+const tickConsent = () =>
+  fireEvent.click(screen.getByRole('checkbox', { name: /I agree to the privacy notice/ }))
+const tickBoth = () => {
+  tickAdult()
+  tickConsent()
+}
 
 beforeEach(() => localStorage.clear())
 
@@ -172,10 +178,12 @@ describe('creating an account', () => {
     await screen.findByRole('heading', { name: 'Your runner' })
     expect(b.created()).toHaveLength(0) // not before the questions are answered
     await answerQuestions()
-    tickAdult()
+    tickBoth()
     await press('Create account')
     expect(await screen.findByText('Home screen')).toBeInTheDocument()
-    expect(b.created()[0]?.[1]).toMatchObject({ p: { nickname: 'Tester', adult: true } })
+    expect(b.created()[0]?.[1]).toMatchObject({
+      p: { nickname: 'Tester', adult: true, consent: 1 },
+    })
     expect(JSON.stringify(b.created())).not.toContain('test-value-12')
     expect(localStorage.length).toBe(0) // nothing of the account stays in the browser
   })
@@ -203,12 +211,26 @@ describe('creating an account', () => {
     expect(b.created()).toHaveLength(0)
   })
 
-  it('a double press on the last step creates once', async () => {
+  it('needs the privacy box too, and sends nothing without it', async () => {
     const b = backend()
     await open(b)
     await makeLogin()
     await answerQuestions()
     tickAdult()
+    await press('Create account')
+    expect(screen.getByText(/agree to the privacy notice to make an account/)).toBeInTheDocument()
+    expect(b.created()).toHaveLength(0)
+    tickConsent()
+    await press('Create account')
+    expect(b.created()).toHaveLength(1)
+  })
+
+  it('a double press on the last step creates once', async () => {
+    const b = backend()
+    await open(b)
+    await makeLogin()
+    await answerQuestions()
+    tickBoth()
     const form = screen.getByRole('checkbox', { name: 'I’m 18 or older' }).closest('form')
     await act(async () => {
       fireEvent.submit(form as HTMLFormElement)
@@ -248,7 +270,7 @@ describe('creating an account', () => {
     await open(b)
     await makeLogin()
     await answerQuestions()
-    tickAdult()
+    tickBoth()
     await press('Create account')
     expect(screen.getByText(/Your answers are still here/)).toBeInTheDocument()
     b.state.create = null
@@ -263,7 +285,7 @@ describe('creating an account', () => {
     await open(b)
     await makeLogin()
     await answerQuestions()
-    tickAdult()
+    tickBoth()
     await press('Create account')
     expect(screen.getByRole('heading', { name: 'Your runner' })).toBeInTheDocument()
     expect(screen.getByText(/just taken/)).toBeInTheDocument()
@@ -275,7 +297,7 @@ describe('creating an account', () => {
     await open(b)
     await makeLogin()
     await answerQuestions()
-    tickAdult()
+    tickBoth()
     await press('Create account')
     await act(async () => fireEvent.click(screen.getByText('leave')))
     fireEvent.click(await screen.findByText('leave'))
@@ -287,7 +309,7 @@ describe('creating an account', () => {
     await open(b)
     await answerQuestions()
     expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
-    tickAdult()
+    tickBoth()
     await press('Create account')
     expect(await screen.findByText('Home screen')).toBeInTheDocument()
     expect(b.signUp).not.toHaveBeenCalled()

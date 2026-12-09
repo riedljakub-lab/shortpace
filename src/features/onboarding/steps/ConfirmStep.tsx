@@ -19,6 +19,31 @@ export function ConfirmStep({ draft, update, errors }: StepProps) {
         </label>
         {errors.adult ? <FieldError id="adult-error">{errors.adult}</FieldError> : null}
       </div>
+      <div data-invalid={errors.consent ? true : undefined} className="flex flex-col gap-1">
+        <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
+          <input
+            type="checkbox"
+            checked={draft.consent}
+            aria-invalid={errors.consent ? true : undefined}
+            aria-describedby={errors.consent ? 'consent-error' : undefined}
+            onChange={(e) => update({ consent: e.target.checked })}
+            className="mt-0.5 size-5 shrink-0 accent-accent"
+          />
+          <span className="font-medium">
+            I agree to the{' '}
+            <a
+              href="#/privacy"
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-accent underline"
+            >
+              privacy notice
+            </a>
+            . My age and heart rate are health data, and ShortPace uses them to run my plan.
+          </span>
+        </label>
+        {errors.consent ? <FieldError id="consent-error">{errors.consent}</FieldError> : null}
+      </div>
       <p className="text-sm text-muted">
         We store your answers and your runs in your account, so your runner is yours on any device.
       </p>
