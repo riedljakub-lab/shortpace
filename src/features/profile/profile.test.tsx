@@ -62,6 +62,7 @@ function show(result: () => Promise<ProfileSaved>, profile: Profile = SAMPLE_PRO
     saveWallet: () => true,
     badges: [],
     keepBadges: () => undefined,
+    clearKept: () => undefined,
   }
   const view = render(
     <AuthContext value={a}>

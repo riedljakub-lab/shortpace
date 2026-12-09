@@ -123,6 +123,7 @@ function tree(
     saveWallet: () => true,
     badges: [],
     keepBadges: () => undefined,
+    clearKept: () => undefined,
   }
   return (
     <AuthContext value={auth}>

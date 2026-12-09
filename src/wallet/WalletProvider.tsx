@@ -24,6 +24,12 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     [source],
   )
 
+  const forgetKept = useCallback(() => {
+    source.clearKept()
+    kept.current = new Set()
+    setKept(kept.current)
+  }, [source])
+
   const refresh = useCallback(async () => {
     if (!source.bank) return
     const request = ++latest.current
@@ -51,8 +57,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo(
-    () => ({ wallet, saveWallet, events, refresh, keptBadges, keepBadges }),
-    [wallet, saveWallet, events, refresh, keptBadges, keepBadges],
+    () => ({ wallet, saveWallet, events, refresh, keptBadges, keepBadges, forgetKept }),
+    [wallet, saveWallet, events, refresh, keptBadges, keepBadges, forgetKept],
   )
   return <WalletContext value={value}>{children}</WalletContext>
 }

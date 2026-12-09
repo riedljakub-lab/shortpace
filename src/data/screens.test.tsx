@@ -11,6 +11,7 @@ import { ProfileProvider } from '../profile/ProfileProvider'
 import { RunsProvider } from '../runs/RunsProvider'
 import { SAMPLE_PROFILE, sampleRun } from '../test/fixtures'
 import { WalletProvider } from '../wallet/WalletProvider'
+import { useWallet } from '../wallet/walletContext'
 import { DataContext } from './dataContext'
 import type { EarningEvent } from '../domain/economy'
 import { addDays, mondayOf, todayIso } from '../domain/dates'
@@ -50,6 +51,7 @@ function show(page: Page, over: Partial<DataSource>) {
     saveWallet: vi.fn(() => true),
     badges: [],
     keepBadges: () => undefined,
+    clearKept: () => undefined,
     ...over,
   }
   render(
@@ -299,5 +301,61 @@ describe('stored plan', () => {
   it('Home shows the stored session too', () => {
     show('home', { weeks: [week] })
     expect(screen.getByText(/Coach special/)).toBeInTheDocument()
+  })
+})
+
+describe('deleting all data in this browser', () => {
+  it('forgets the kept badges and the celebrated level, in the browser and on screen', () => {
+    const clearKept = vi.fn()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    show('settings', { kind: 'browser', badges: ['first-run', 'run-5k'], clearKept })
+    fireEvent.click(screen.getByRole('button', { name: 'Delete all data' }))
+    expect(clearKept).toHaveBeenCalledTimes(1)
+  })
+
+  it('an account never forgets its badges this way', () => {
+    const clearKept = vi.fn()
+    show('settings', { badges: ['first-run'], clearKept })
+    expect(screen.queryByRole('button', { name: 'Delete all data' })).not.toBeInTheDocument()
+    expect(clearKept).not.toHaveBeenCalled()
+  })
+})
+
+describe('the wallet forgets kept badges', () => {
+  it('forgetKept empties what is kept in memory and asks the source to clear it', () => {
+    function Probe() {
+      const { keptBadges, forgetKept } = useWallet()
+      return (
+        <>
+          <p>kept: {[...keptBadges].join(',') || 'none'}</p>
+          <button onClick={forgetKept}>forget</button>
+        </>
+      )
+    }
+    const clearKept = vi.fn()
+    const source = {
+      kind: 'browser',
+      profile: SAMPLE_PROFILE,
+      runs: [],
+      wallet: EMPTY_WALLET,
+      events: null,
+      badges: ['first-run', 'run-5k'],
+      clearKept,
+    } as unknown as DataSource
+    render(
+      <DataContext value={{ source, reload: vi.fn() }}>
+        <ProfileProvider>
+          <RunsProvider>
+            <WalletProvider>
+              <Probe />
+            </WalletProvider>
+          </RunsProvider>
+        </ProfileProvider>
+      </DataContext>,
+    )
+    expect(screen.getByText('kept: first-run,run-5k')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'forget' }))
+    expect(screen.getByText('kept: none')).toBeInTheDocument()
+    expect(clearKept).toHaveBeenCalledTimes(1)
   })
 })

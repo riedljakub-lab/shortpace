@@ -1,7 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../App'
-import { PROFILE_KEY, PROFILE_VERSION, RUNS_KEY } from '../../storage/storage'
+import {
+  BADGES_KEY,
+  LAST_SEEN_LEVEL_KEY,
+  PROFILE_KEY,
+  PROFILE_VERSION,
+  RUNS_KEY,
+} from '../../storage/storage'
 import { SAMPLE_PROFILE, sampleRun } from '../../test/fixtures'
 
 const RUNS = [sampleRun({ id: 'a' }), sampleRun({ id: 'b', date: '2026-11-18' })]
@@ -95,11 +101,16 @@ describe('Settings: backup and delete', () => {
 
   it('deletes all data after confirming and goes back to onboarding', () => {
     seed()
+    localStorage.setItem(BADGES_KEY, JSON.stringify(['first-run', 'run-5k']))
+    localStorage.setItem(LAST_SEEN_LEVEL_KEY, '3')
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     openSettings()
     fireEvent.click(screen.getByRole('button', { name: 'Delete all data' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Your runner' })).toBeInTheDocument()
     expect(localStorage.getItem(PROFILE_KEY)).toBeNull()
     expect(JSON.parse(localStorage.getItem(RUNS_KEY) ?? '{}').runs).toEqual([])
+    // Earned badges and the celebrated level are personal data too: nothing is left behind.
+    expect(localStorage.getItem(BADGES_KEY)).toBeNull()
+    expect(localStorage.getItem(LAST_SEEN_LEVEL_KEY)).toBeNull()
   })
 })

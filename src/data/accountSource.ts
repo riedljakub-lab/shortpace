@@ -167,6 +167,7 @@ export async function loadAccount(db: SupabaseClient, userId: string): Promise<D
     },
     saveWallet: () => false, // the server's ledger decides, see `bank`
     badges,
+    clearKept: () => undefined, // an account keeps its badges for good
     keepBadges: (ids) => {
       void db.rpc('keep_badges', { p_ids: ids, p_today: todayIso() }).then()
     },

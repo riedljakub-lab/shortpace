@@ -13,6 +13,8 @@ export interface WalletContextValue {
   /** Badges kept so far. */
   keptBadges: ReadonlySet<string>
   keepBadges: (ids: string[]) => void
+  /** "Delete all data" (logged out): forget the kept badges, here and in the browser. */
+  forgetKept: () => void
 }
 
 export const WalletContext = createContext<WalletContextValue | null>(null)

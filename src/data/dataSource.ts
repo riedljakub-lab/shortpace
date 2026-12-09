@@ -69,4 +69,6 @@ export interface DataSource {
   badges: string[]
   /** Best effort: a badge that wasn't kept is simply kept next time. */
   keepBadges(ids: string[]): void
+  /** "Delete all data" in this browser: forget the kept badges and the last celebrated level. */
+  clearKept(): void
 }

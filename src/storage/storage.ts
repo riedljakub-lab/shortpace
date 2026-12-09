@@ -31,6 +31,7 @@ export interface PreferencesRepository {
   /** The level the user last saw celebrated (for the level-up moment). Null if never. */
   getLastSeenLevel(): number | null
   setLastSeenLevel(level: number): void
+  clearLastSeenLevel(): void
 }
 
 export interface ProfileRepository {
@@ -73,6 +74,13 @@ export function createPreferencesRepository(store: KeyValueStore | null): Prefer
         store?.setItem(LAST_SEEN_LEVEL_KEY, String(level))
       } catch {
         // Not saved: worst case the celebration shows again next time.
+      }
+    },
+    clearLastSeenLevel() {
+      try {
+        store?.removeItem(LAST_SEEN_LEVEL_KEY)
+      } catch {
+        // Nothing to do: the next person's first level just won't be celebrated twice.
       }
     },
   }
@@ -189,6 +197,14 @@ export function createBadgeRepository(store: KeyValueStore | null) {
         store?.setItem(BADGES_KEY, JSON.stringify([...new Set([...list(), ...ids])]))
       } catch {
         // Not saved: still earned, and kept the next time it is checked.
+      }
+    },
+    /** "Delete all data" forgets the badges too. */
+    clear() {
+      try {
+        store?.removeItem(BADGES_KEY)
+      } catch {
+        // Blocked storage keeps nothing anyway.
       }
     },
   }

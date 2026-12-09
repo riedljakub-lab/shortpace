@@ -32,7 +32,7 @@ export function SettingsPage() {
   const [busy, setBusy] = useState(false)
   const { profile, saveProfile, deleteProfile } = useProfile()
   const { runs, replaceAll } = useRuns()
-  const { wallet, saveWallet } = useWallet()
+  const { wallet, saveWallet, forgetKept } = useWallet()
   const navigate = useNavigate()
   const location = useLocation()
   const mounted = useRef(true)
@@ -122,6 +122,7 @@ export function SettingsPage() {
     if (!ok) return
     replaceAll(null, [])
     saveWallet(EMPTY_WALLET)
+    forgetKept()
     deleteProfile()
     navigate('/onboarding', { replace: true })
   }

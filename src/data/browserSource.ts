@@ -37,5 +37,9 @@ export function browserSource(): DataSource {
     saveWallet: (wallet) => walletStore.saveWallet(wallet),
     badges: badgeStore.list(),
     keepBadges: (ids) => badgeStore.keep(ids),
+    clearKept: () => {
+      badgeStore.clear()
+      preferences.clearLastSeenLevel()
+    },
   }
 }
