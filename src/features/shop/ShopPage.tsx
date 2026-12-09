@@ -194,7 +194,7 @@ export function ShopPage() {
                     variant="secondary"
                     size="sm"
                     onClick={() => wear(r.id)}
-                    aria-label={`Run as the ${r.name}`}
+                    aria-label={`Pick the ${r.name} to run as`}
                   >
                     Pick
                   </Button>

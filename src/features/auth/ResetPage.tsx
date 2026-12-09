@@ -142,6 +142,9 @@ export function ResetPage() {
   if (status === 'unavailable') {
     return (
       <section className={CARD}>
+        <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
+          Forgot your password?
+        </h1>
         <Notice>Login isn’t available in this build.</Notice>
       </section>
     )

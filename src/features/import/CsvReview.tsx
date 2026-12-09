@@ -46,6 +46,8 @@ function Preview({ runs, maxHr }: { runs: Run[]; maxHr: number | null }) {
         <caption className="sr-only">
           Runs found (first {PREVIEW_ROWS}). Beats: average / max
         </caption>
+        {/* The table roles are repeated on purpose: display:flex on phones makes some browsers drop the table meaning. */}
+        {/* eslint-disable-next-line jsx-a11y/no-redundant-roles */}
         <thead role="rowgroup" className="max-sm:sr-only">
           <tr role="row" className="border-b border-line">
             {COLUMNS.map((c) => (
@@ -60,6 +62,7 @@ function Preview({ runs, maxHr }: { runs: Run[]; maxHr: number | null }) {
             ))}
           </tr>
         </thead>
+        {/* eslint-disable-next-line jsx-a11y/no-redundant-roles */}
         <tbody role="rowgroup" className="max-sm:flex max-sm:flex-col max-sm:gap-2">
           {runs.slice(0, PREVIEW_ROWS).map((r) => (
             <tr
@@ -70,6 +73,7 @@ function Preview({ runs, maxHr }: { runs: Run[]; maxHr: number | null }) {
               {cells(r, maxHr).map((text, i) => (
                 <td
                   key={COLUMNS[i]}
+                  // eslint-disable-next-line jsx-a11y/no-interactive-element-to-noninteractive-role -- see above
                   role="cell"
                   className="whitespace-nowrap tabular-nums first:font-semibold max-sm:first:w-full sm:py-1.5 sm:pr-3"
                 >

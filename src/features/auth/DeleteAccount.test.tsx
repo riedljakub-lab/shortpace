@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
+import { configureAxe } from 'vitest-axe'
+import * as matchers from 'vitest-axe/matchers'
 import { AuthProvider } from '../../auth/AuthProvider'
 import { AuthContext, useAuth, type AuthContextValue } from '../../auth/authContext'
 import { DeleteAccount } from './DeleteAccount'
@@ -48,7 +50,17 @@ const typeName = (v: string) =>
   fireEvent.change(screen.getByLabelText(/Type your nickname/), { target: { value: v } })
 const confirm = () => screen.getByRole('button', { name: 'Delete my account for good' })
 
+expect.extend(matchers)
+const axe = configureAxe({ rules: { 'color-contrast': { enabled: false } } })
+
 describe('Delete my account (screen)', () => {
+  it('passes the axe check, closed and open', async () => {
+    show(async () => null)
+    expect(await axe(document.body)).toHaveNoViolations()
+    open()
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
   it('shows nothing when logged out or in the browser', () => {
     show(async () => null, 'out')
     expect(screen.queryByRole('heading', { name: 'Delete my account' })).not.toBeInTheDocument()

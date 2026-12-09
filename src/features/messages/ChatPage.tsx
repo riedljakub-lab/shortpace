@@ -234,6 +234,8 @@ function Thread({ chat, desk, back }: { chat: Chat; desk: ChatDesk; back: React.
           ref={box}
           role="log"
           aria-label={`Messages with ${chatName(chat)}`}
+          // A scrollable box must be reachable by keyboard, or its older messages are not.
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
           tabIndex={0}
           onScroll={(e) => {
             const el = e.currentTarget

@@ -51,7 +51,7 @@ describe('Shop', () => {
     expect(screen.getByText(`${coins - 150} coins`)).toBeInTheDocument()
     expect(within(card('Retro 80s')).getByText('Running as this')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Run as the Trail runner' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pick the Trail runner to run as' }))
     expect(status()).toHaveTextContent('You’re running as the Trail runner now.')
     expect(within(card('Retro 80s')).getByText('Yours')).toBeInTheDocument()
     const wallet = JSON.parse(localStorage.getItem(WALLET_KEY) ?? '{}').wallet
