@@ -166,10 +166,23 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
       <main
         id="main"
         tabIndex={-1}
-        className={`mx-auto w-full max-w-6xl flex-1 px-4 pt-6 text-ink outline-none sm:px-8 sm:pt-8 lg:pb-12 ${showNav ? 'pb-28' : 'pb-12'}`}
+        className={`mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-6 text-ink outline-none sm:px-8 sm:pt-8 lg:pb-12`}
       >
         <Outlet />
       </main>
+
+      <footer
+        className={`mx-auto w-full max-w-6xl px-4 text-sm text-muted sm:px-8 ${showNav ? 'pb-28 lg:pb-8' : 'pb-8'}`}
+      >
+        <nav aria-label="About ShortPace" className="flex gap-4">
+          <Link to="/privacy" className="inline-flex min-h-11 items-center underline">
+            Privacy
+          </Link>
+          <Link to="/terms" className="inline-flex min-h-11 items-center underline">
+            Terms
+          </Link>
+        </nav>
+      </footer>
 
       {/* Phones: thumb-friendly green tab bar at the bottom. Hidden from md (768px) up. */}
       {showNav ? (

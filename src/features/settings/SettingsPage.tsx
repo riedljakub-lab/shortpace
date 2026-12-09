@@ -154,6 +154,21 @@ export function SettingsPage() {
           </Link>
         </p>
         <p>
+          <Link
+            to="/privacy"
+            className="font-semibold text-accent underline-offset-4 hover:underline"
+          >
+            Privacy notice
+          </Link>
+          {' · '}
+          <Link
+            to="/terms"
+            className="font-semibold text-accent underline-offset-4 hover:underline"
+          >
+            Terms
+          </Link>
+        </p>
+        <p>
           Runs in Garmin Connect?{' '}
           <Link
             to="/import"
