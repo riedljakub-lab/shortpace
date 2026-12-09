@@ -114,3 +114,13 @@ describe('Settings: backup and delete', () => {
     expect(localStorage.getItem(LAST_SEEN_LEVEL_KEY)).toBeNull()
   })
 })
+
+describe('Settings: legal links', () => {
+  it('are not shown in a build without accounts (the pages are not there yet)', () => {
+    localStorage.clear()
+    window.location.hash = '#/settings'
+    render(<App />)
+    expect(screen.queryByRole('link', { name: 'Privacy notice' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Terms' })).not.toBeInTheDocument()
+  })
+})

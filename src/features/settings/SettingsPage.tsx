@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useContext, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { heartRateShown } from '../../config/privacy'
 import { heartRateLeftOut, withoutHeartRate } from '../../domain/heartRate'
+import { AuthContext } from '../../auth/authContext'
 import { useData } from '../../data/dataContext'
 import { afterSave } from '../../data/dataSource'
 import { YourCoach } from '../invite/YourCoach'
@@ -38,6 +39,9 @@ function formatExportDate(iso: string): string {
 export function SettingsPage() {
   const { source, reload } = useData()
   const inAccount = source.kind === 'account'
+  // The privacy notice and terms exist only where there are accounts.
+  const authStatus = useContext(AuthContext)?.status
+  const accountsExist = authStatus !== undefined && authStatus !== 'unavailable'
   const [busy, setBusy] = useState(false)
   const { profile, saveProfile, deleteProfile } = useProfile()
   const { runs, replaceAll } = useRuns()
@@ -185,21 +189,23 @@ export function SettingsPage() {
             Edit your profile and runner
           </Link>
         </p>
-        <p>
-          <Link
-            to="/privacy"
-            className="font-semibold text-accent underline-offset-4 hover:underline"
-          >
-            Privacy notice
-          </Link>
-          {' · '}
-          <Link
-            to="/terms"
-            className="font-semibold text-accent underline-offset-4 hover:underline"
-          >
-            Terms
-          </Link>
-        </p>
+        {accountsExist ? (
+          <p>
+            <Link
+              to="/privacy"
+              className="font-semibold text-accent underline-offset-4 hover:underline"
+            >
+              Privacy notice
+            </Link>
+            {' · '}
+            <Link
+              to="/terms"
+              className="font-semibold text-accent underline-offset-4 hover:underline"
+            >
+              Terms
+            </Link>
+          </p>
+        ) : null}
         <p>
           Runs in Garmin Connect?{' '}
           <Link

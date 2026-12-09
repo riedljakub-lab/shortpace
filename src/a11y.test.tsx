@@ -2,7 +2,10 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { configureAxe } from 'vitest-axe'
 import * as matchers from 'vitest-axe/matchers'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { MemoryRouter } from 'react-router'
 import App from './App'
+import { PrivacyPage } from './features/legal/PrivacyPage'
+import { TermsPage } from './features/legal/TermsPage'
 import { PROFILE_KEY, PROFILE_VERSION, RUNS_KEY } from './storage/storage'
 import { SAMPLE_PROFILE, sampleRun } from './test/fixtures'
 
@@ -27,8 +30,6 @@ const SCREENS: [name: string, hash: string, signed: 'profile' | 'none'][] = [
   ['Onboarding', '#/onboarding', 'none'],
   ['Log in', '#/login', 'none'],
   ['Reset password', '#/reset', 'none'],
-  ['Privacy notice', '#/privacy', 'none'],
-  ['Terms', '#/terms', 'none'],
 ]
 
 describe('accessibility (axe)', () => {
@@ -56,6 +57,16 @@ describe('accessibility (axe)', () => {
     await waitFor(() => expect(screen.getByRole('main')).not.toBeEmptyDOMElement())
     // The Dashboard's charts load after the page: wait until they are there.
     await waitFor(() => expect(screen.queryByText('Loading charts…')).not.toBeInTheDocument())
+    expect(await axe(container)).toHaveNoViolations()
+  })
+})
+
+describe('the legal pages (shown only where accounts exist)', () => {
+  it.each([
+    ['Privacy notice', <PrivacyPage key="p" />],
+    ['Terms', <TermsPage key="t" />],
+  ])('%s has no violations', async (_name, page) => {
+    const { container } = render(<MemoryRouter>{page}</MemoryRouter>)
     expect(await axe(container)).toHaveNoViolations()
   })
 })

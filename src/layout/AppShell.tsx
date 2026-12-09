@@ -49,6 +49,8 @@ const ROUND =
  */
 export function AppShell({ showNav = true }: { showNav?: boolean }) {
   const { status, account } = useAuth()
+  // The privacy notice and terms exist only where there are accounts.
+  const accountsExist = status !== 'unavailable'
   // Optional: the app bar also stands alone (before any data is loaded, and in tests).
   const profile = useContext(ProfileContext)?.profile ?? null
   // The mode is in the address, so refresh and Back just work.
@@ -171,18 +173,20 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
         <Outlet />
       </main>
 
-      <footer
-        className={`mx-auto w-full max-w-6xl px-4 text-sm text-muted sm:px-8 ${showNav ? 'pb-28 lg:pb-8' : 'pb-8'}`}
-      >
-        <nav aria-label="About ShortPace" className="flex gap-4">
-          <Link to="/privacy" className="inline-flex min-h-11 items-center underline">
-            Privacy
-          </Link>
-          <Link to="/terms" className="inline-flex min-h-11 items-center underline">
-            Terms
-          </Link>
-        </nav>
-      </footer>
+      {accountsExist ? (
+        <footer
+          className={`mx-auto w-full max-w-6xl px-4 text-sm text-muted sm:px-8 ${showNav ? 'pb-28 lg:pb-8' : 'pb-8'}`}
+        >
+          <nav aria-label="About ShortPace" className="flex gap-4">
+            <Link to="/privacy" className="inline-flex min-h-11 items-center underline">
+              Privacy
+            </Link>
+            <Link to="/terms" className="inline-flex min-h-11 items-center underline">
+              Terms
+            </Link>
+          </nav>
+        </footer>
+      ) : null}
 
       {/* Phones: thumb-friendly green tab bar at the bottom. Hidden from md (768px) up. */}
       {showNav ? (

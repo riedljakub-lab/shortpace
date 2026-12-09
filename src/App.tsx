@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from 'react'
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { LoginPage } from './features/auth/LoginPage'
+import { AccountsOnly } from './features/legal/AccountsOnly'
 import { PrivacyPage } from './features/legal/PrivacyPage'
 import { TermsPage } from './features/legal/TermsPage'
 import { RecoveryRedirect } from './features/auth/RecoveryRedirect'
@@ -59,8 +60,22 @@ export default function App() {
               <Route path="onboarding" element={<OnboardingPage />} />
               <Route path="login" element={<LoginPage />} />
               <Route path="reset" element={<ResetPage />} />
-              <Route path="privacy" element={<PrivacyPage />} />
-              <Route path="terms" element={<TermsPage />} />
+              <Route
+                path="privacy"
+                element={
+                  <AccountsOnly>
+                    <PrivacyPage />
+                  </AccountsOnly>
+                }
+              />
+              <Route
+                path="terms"
+                element={
+                  <AccountsOnly>
+                    <TermsPage />
+                  </AccountsOnly>
+                }
+              />
               <Route path="invite" element={<InvitePage />} />
               <Route path="invite/:code" element={<InvitePage />} />
             </Route>
