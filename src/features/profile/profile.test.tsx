@@ -233,7 +233,7 @@ describe('navigation', () => {
   const heading = (name: string | RegExp) => screen.getByRole('heading', { level: 1, name })
   beforeEach(() => localStorage.clear())
 
-  it('both menus have Dashboard, Plan, Log, Messages, and no Home or Coach (not a coach)', () => {
+  it('without a backend, both menus have Dashboard, Plan and Log: no Messages, Home or Coach', () => {
     open('#/plan')
     const menus = screen.getAllByRole('navigation', { name: 'Main' })
     expect(menus).toHaveLength(2)
@@ -241,7 +241,7 @@ describe('navigation', () => {
       const names = within(menu)
         .getAllByRole('link')
         .map((l) => l.textContent)
-      expect(names).toEqual(['Dashboard', 'Plan', 'Log', 'Messages'])
+      expect(names).toEqual(['Dashboard', 'Plan', 'Log'])
     }
   })
   it('lands on the Dashboard, and marks only Dashboard as current', async () => {

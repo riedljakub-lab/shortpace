@@ -53,7 +53,7 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
   const profile = useContext(ProfileContext)?.profile ?? null
   // The mode is in the address, so refresh and Back just work.
   const coachMode = useLocation().pathname.split('/')[1] === 'coach'
-  const items = navItemsFor(coachMode, account?.isCoach === true)
+  const items = navItemsFor(coachMode, account?.isCoach === true, status !== 'unavailable')
   const { chats } = useChat()
   const unread = unreadIn(chats, coachMode)
   // News on the other side, so a coach in runner mode doesn't miss a trainee.
