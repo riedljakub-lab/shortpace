@@ -4,6 +4,7 @@ import { useData } from '../../data/dataContext'
 import { afterSave } from '../../data/dataSource'
 import { YourCoach } from '../invite/YourCoach'
 import { AccountCard } from '../auth/AccountCard'
+import { DeleteAccount } from '../auth/DeleteAccount'
 import { useProfile } from '../../profile/profileContext'
 import { useRuns } from '../../runs/runsContext'
 import {
@@ -283,6 +284,8 @@ export function SettingsPage() {
           </Button>
         </div>
       </section>
+
+      <DeleteAccount />
     </div>
   )
 }

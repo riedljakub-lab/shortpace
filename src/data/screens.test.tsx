@@ -152,7 +152,7 @@ describe('Settings: download all my data', () => {
     show('settings', { bank: bank({ exportAll }) })
     await clickDownload()
     expect(exportAll).toHaveBeenCalledTimes(1)
-    expect(JSON.parse(await blobs[0]!.text())).toEqual({ account: { nickname: 'sam' }, runs: [] })
+    expect(JSON.parse((await blobs[0]?.text()) ?? 'null')).toEqual({ account: { nickname: 'sam' }, runs: [] })
     expect(screen.getByText(/Everything we hold about you was downloaded/)).toBeInTheDocument()
     vi.restoreAllMocks()
   })

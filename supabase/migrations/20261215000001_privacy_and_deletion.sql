@@ -112,3 +112,28 @@ begin
 end $$;
 revoke all on function public.export_my_data() from public, anon;
 grant execute on function public.export_my_data() to authenticated;
+
+-- Deletes the caller's login. Everything of theirs follows, because every table points at the
+-- account with "on delete cascade": profile, runs, plan, ledger, badges, invitations, coachings
+-- (so any active coaching ends), and the chats in them (the other person loses the chat too).
+-- What stays, on purpose: a runner's own plan and runs when their coach deletes (they are the
+-- runner's, not the coach's), and plan edits a coach made (the "edited by" mark just goes blank).
+-- Voice files are not rows, so they outlive their messages by up to a day; the cleanup job
+-- (voice_to_delete) removes uploads that no message points at.
+-- The nickname must be typed as it is, so a stray call can't delete anything.
+create function public.delete_my_account(p_nickname text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  me uuid := auth.uid();
+  mine text;
+begin
+  if me is null then raise exception 'not logged in' using errcode = '42501'; end if;
+  select nickname into mine from public.account where id = me;
+  -- A login that never finished sign-up has no nickname yet and may always be removed.
+  if mine is not null and lower(btrim(coalesce(p_nickname, ''))) is distinct from lower(mine) then
+    raise exception 'nickname does not match' using errcode = '22023';
+  end if;
+  delete from auth.users where id = me;
+end $$;
+revoke all on function public.delete_my_account(text) from public, anon;
+grant execute on function public.delete_my_account(text) to authenticated;

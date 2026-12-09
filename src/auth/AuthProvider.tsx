@@ -223,6 +223,22 @@ export function AuthProvider({
     return error ? 'We couldn’t log you out. Please try again.' : null
   }, [client])
 
+  const deleteAccount = useCallback(
+    async (nickname: string) => {
+      if (!client) return 'Accounts aren’t available here.'
+      const { error } = await client.rpc('delete_my_account', { p_nickname: nickname })
+      if (error) {
+        return error.code === '22023'
+          ? 'That isn’t your nickname. Nothing was deleted.'
+          : 'We couldn’t delete your account. Nothing was deleted. Please try again.'
+      }
+      // The login is gone on the server; forget the session here too.
+      await client.auth.signOut({ scope: 'local' })
+      return null
+    },
+    [client],
+  )
+
   // Never show the previous user's account while the next one loads.
   const ready = Boolean(userId) && loaded?.userId === userId
   let status: AuthContextValue['status'] = 'loading'
@@ -247,6 +263,7 @@ export function AuthProvider({
       leaveOnboarding,
       nicknameFree,
       logOut,
+      deleteAccount,
     }),
     [
       status,
@@ -263,6 +280,7 @@ export function AuthProvider({
       leaveOnboarding,
       nicknameFree,
       logOut,
+      deleteAccount,
     ],
   )
   return <AuthContext value={value}>{children}</AuthContext>

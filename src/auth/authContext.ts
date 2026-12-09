@@ -44,6 +44,8 @@ export interface AuthContextValue {
   /** Can't ask? Then yes: the database has the last word anyway. */
   nicknameFree: (nickname: string) => Promise<boolean>
   logOut: () => Promise<string | null>
+  /** Erases the account and the login for good. Needs the nickname typed as it is. Error message, or null. */
+  deleteAccount: (nickname: string) => Promise<string | null>
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

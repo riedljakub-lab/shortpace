@@ -88,6 +88,7 @@ const auth = (userId: string | null, over: Partial<AuthContextValue> = {}): Auth
   retry: () => undefined,
   logIn: async () => null,
   logOut: async () => null,
+  deleteAccount: async () => null,
   createAccount: async () => ({ error: null }),
   signUp: async () => ({ error: null, needsConfirmation: false }),
   resendConfirmation: async () => null,
