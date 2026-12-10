@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react'
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
+import { RequireLogin } from './auth/RequireLogin'
 import { LoginPage } from './features/auth/LoginPage'
 import { AccountsOnly } from './features/legal/AccountsOnly'
 import { PrivacyPage } from './features/legal/PrivacyPage'
@@ -79,31 +80,34 @@ export default function App() {
               <Route path="invite" element={<InvitePage />} />
               <Route path="invite/:code" element={<InvitePage />} />
             </Route>
-            <Route element={<AppShell />}>
-              <Route index element={<StartPage />} />
-              <Route path="home" element={<HomePage />} />
-              <Route path="plan" element={<PlanPage />} />
-              {/* The old address of the dashboard. */}
-              <Route path="dashboard" element={<RedirectKeepingQuery to="/" />} />
-              <Route path="messages" element={<MessagesPage />} />
-              <Route path="messages/:chatId" element={<ChatPage />} />
-              <Route path="profile" element={<ProfilePage />} />
-              <Route path="log" element={<LogPage />} />
-              <Route path="import" element={<ImportPage />} />
-              <Route path="coach" element={<CoachOnly />}>
-                <Route index element={<CoachDashboardPage />} />
-                <Route path="runner/:traineeId" element={charts(<CoachRunnerPage />)} />
-                <Route path="plan" element={<TraineesPage />} />
-                <Route path="plan/:traineeId" element={<TraineePlanPage />} />
-                <Route path="messages" element={<MessagesPage asCoach />} />
-                <Route path="messages/:chatId" element={<ChatPage asCoach />} />
-                {/* Old addresses: the trainees list and dashboard are one page now. */}
-                <Route path="dashboard" element={<Navigate to="/coach" replace />} />
-                <Route path="trainees" element={<Navigate to="/coach" replace />} />
+            {/* The app itself: logged out, it sends you to Log in (when accounts exist). */}
+            <Route element={<RequireLogin />}>
+              <Route element={<AppShell />}>
+                <Route index element={<StartPage />} />
+                <Route path="home" element={<HomePage />} />
+                <Route path="plan" element={<PlanPage />} />
+                {/* The old address of the dashboard. */}
+                <Route path="dashboard" element={<RedirectKeepingQuery to="/" />} />
+                <Route path="messages" element={<MessagesPage />} />
+                <Route path="messages/:chatId" element={<ChatPage />} />
+                <Route path="profile" element={<ProfilePage />} />
+                <Route path="log" element={<LogPage />} />
+                <Route path="import" element={<ImportPage />} />
+                <Route path="coach" element={<CoachOnly />}>
+                  <Route index element={<CoachDashboardPage />} />
+                  <Route path="runner/:traineeId" element={charts(<CoachRunnerPage />)} />
+                  <Route path="plan" element={<TraineesPage />} />
+                  <Route path="plan/:traineeId" element={<TraineePlanPage />} />
+                  <Route path="messages" element={<MessagesPage asCoach />} />
+                  <Route path="messages/:chatId" element={<ChatPage asCoach />} />
+                  {/* Old addresses: the trainees list and dashboard are one page now. */}
+                  <Route path="dashboard" element={<Navigate to="/coach" replace />} />
+                  <Route path="trainees" element={<Navigate to="/coach" replace />} />
+                </Route>
+                <Route path="settings" element={<SettingsPage />} />
+                <Route path="shop" element={<ShopPage />} />
+                <Route path="*" element={<PlaceholderPage title="Page not found" />} />
               </Route>
-              <Route path="settings" element={<SettingsPage />} />
-              <Route path="shop" element={<ShopPage />} />
-              <Route path="*" element={<PlaceholderPage title="Page not found" />} />
             </Route>
           </Routes>
         </HashRouter>

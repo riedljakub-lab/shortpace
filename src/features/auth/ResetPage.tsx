@@ -42,7 +42,9 @@ function AskForLink() {
       <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
         Forgot your password?
       </h1>
-      <div role="alert">{error ? <Notice tone="warning">{error}</Notice> : null}</div>
+      <div role="alert" className="empty:absolute">
+        {error ? <Notice tone="warning">{error}</Notice> : null}
+      </div>
       {sent ? (
         <div role="status" className="flex flex-col gap-3">
           <p>
@@ -105,7 +107,9 @@ function ChoosePassword() {
       <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
         Choose a new password
       </h1>
-      <div role="alert">{error ? <Notice tone="warning">{error}</Notice> : null}</div>
+      <div role="alert" className="empty:absolute">
+        {error ? <Notice tone="warning">{error}</Notice> : null}
+      </div>
       {done ? (
         <div role="status" className="flex flex-col gap-3">
           <p>Your password is changed. You’re logged in.</p>

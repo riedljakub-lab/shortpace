@@ -13,6 +13,7 @@ import { Notice } from '../../../ui/Notice'
 import { CsvReview, type Mapping } from '../../import/CsvReview'
 import { plural } from '../../import/SkippedList'
 import { newRunId } from '../../log/runDraft'
+import { runLog } from '../../../storage/storage'
 import { personalMaxHr } from '../../../domain/intensity'
 import { draftAge } from '../draft'
 import type { StepProps } from '../stepProps'
@@ -32,6 +33,8 @@ export function DataStep({
   const [unit, setUnit] = useState<'km' | 'mi'>('km')
   const [problem, setProblem] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  // Runs this browser kept from before accounts existed: offered for the new account.
+  const [saved] = useState(() => (online ? runLog.listRuns() : []))
   const today = todayIso()
   const age = draftAge(draft)
 
@@ -71,6 +74,13 @@ export function DataStep({
     setFile(null)
   }
 
+  function takeSaved() {
+    const kept = withoutHeartRate(saved)
+    setLeftOut(heartRateLeftOut(kept.stripped))
+    setFile(null)
+    update({ hasData: true, runs: kept.runs, terrain: null })
+  }
+
   const choose = (label: string) => (
     <Button variant="secondary" onClick={() => fileRef.current?.click()} data-focus-first>
       {label}
@@ -87,6 +97,19 @@ export function DataStep({
         onChange={(category) => update({ category })}
         error={errors.category}
       />
+      {saved.length && !draft.runs.length ? (
+        <div className="flex flex-col gap-3 rounded-lg border border-hairline bg-canvas p-4">
+          <p>
+            This browser has <strong>{plural(saved.length, 'run')}</strong> saved from before. Bring
+            them into your account?
+          </p>
+          <div>
+            <Button variant="secondary" onClick={takeSaved}>
+              Use these {plural(saved.length, 'run')}
+            </Button>
+          </div>
+        </div>
+      ) : null}
       <RadioCards
         name="hasData"
         legend="Do you have running data?"

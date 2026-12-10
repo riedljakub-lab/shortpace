@@ -239,7 +239,9 @@ export function OnboardingPage() {
       <Component draft={draft} update={update} errors={errors} online={online} />
       {stepId === 'login' ? captcha.widget : null}
 
-      <div role="alert">{problem ? <Notice tone="warning">{problem}</Notice> : null}</div>
+      <div role="alert" className="empty:absolute">
+        {problem ? <Notice tone="warning">{problem}</Notice> : null}
+      </div>
 
       <div className="flex items-center justify-between gap-3 border-t border-hairline pt-6">
         {stepIndex > 0 ? (

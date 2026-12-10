@@ -6,6 +6,8 @@ import { Button } from '../../ui/Button'
 import { TextField } from '../../ui/form'
 import { LogoTile, Slogan } from '../../ui/Logo'
 import { Notice } from '../../ui/Notice'
+import { plural } from '../import/SkippedList'
+import { runLog } from '../../storage/storage'
 
 export function LoginPage() {
   const { status, logIn } = useAuth()
@@ -14,6 +16,8 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Runs kept in this browser from before accounts existed.
+  const [saved] = useState(() => runLog.listRuns().length)
   const captcha = useCaptcha()
 
   async function handleSubmit(event: FormEvent) {
@@ -43,10 +47,12 @@ export function LoginPage() {
         <Slogan />
       </div>
       <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Log in</h1>
-      <div role="status">
+      <div role="status" className="empty:absolute">
         {deleted ? <Notice tone="info">Your account is deleted.</Notice> : null}
       </div>
-      <div role="alert">{error ? <Notice tone="warning">{error}</Notice> : null}</div>
+      <div role="alert" className="empty:absolute">
+        {error ? <Notice tone="warning">{error}</Notice> : null}
+      </div>
 
       {status === 'loading' ? <p className="text-muted">Checking your login…</p> : null}
       {status === 'unavailable' ? <Notice>Login isn’t available in this build.</Notice> : null}
@@ -81,10 +87,11 @@ export function LoginPage() {
             </a>
           </p>
           <p>
-            New here?{' '}
+            {saved ? `This browser has ${plural(saved, 'run')} saved from before. ` : 'New here? '}
             <a href="#/onboarding" className="font-semibold text-accent underline">
               Create an account
             </a>
+            {saved ? ' to bring them along.' : null}
           </p>
         </form>
       ) : null}
