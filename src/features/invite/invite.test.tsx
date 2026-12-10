@@ -83,7 +83,7 @@ const press = (name: string | RegExp) =>
 const agree = () => fireEvent.click(screen.getByRole('checkbox'))
 
 beforeEach(() => {
-  sessionStorage.clear()
+  localStorage.clear()
   refresh.mockClear()
 })
 afterEach(() => vi.restoreAllMocks())
@@ -255,6 +255,24 @@ describe('the code on its way', () => {
     expect(pendingCode.get()).toBeNull()
     fireEvent.click(screen.getByRole('link', { name: 'Not now' }))
     expect(where()).toBe('/')
+  })
+  it('the code survives into another tab, like the one the confirmation email opens', () => {
+    pendingCode.set(CODE)
+    sessionStorage.clear() // a new tab starts with an empty tab storage
+    expect(pendingCode.get()).toBe(CODE)
+  })
+  it('a code waits a day, not forever', () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
+    pendingCode.set(CODE)
+    now.mockReturnValue(1_000_000 + 23 * 3600_000)
+    expect(pendingCode.get()).toBe(CODE)
+    now.mockReturnValue(1_000_000 + 25 * 3600_000)
+    expect(pendingCode.get()).toBeNull()
+    expect(localStorage.getItem('shortpace:invite')).toBeNull()
+  })
+  it('anything odd in storage counts as no code', () => {
+    localStorage.setItem('shortpace:invite', 'K7QM4XPD') // the old plain form, or junk
+    expect(pendingCode.get()).toBeNull()
   })
   it('nothing waiting, nowhere to go', async () => {
     await open('/login', makeDesk())

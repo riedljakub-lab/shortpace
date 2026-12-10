@@ -7,26 +7,38 @@ export const showCode = (code: string): string =>
 export const inviteLink = (code: string): string =>
   `${window.location.origin}${window.location.pathname}#/invite/${code}`
 
-// The code waits in this tab while someone logs in or creates an account.
+// The code waits in this browser while someone logs in or creates an account. Not just this tab:
+// the confirmation email opens a new one. Kept for a day; after that, the link has to be opened again.
 const KEY = 'shortpace:invite'
+const KEEP_MS = 24 * 60 * 60 * 1000
+
 export const pendingCode = {
   get(): string | null {
     try {
-      return sessionStorage.getItem(KEY)
+      const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as {
+        code?: unknown
+        at?: unknown
+      } | null
+      if (typeof saved?.code !== 'string' || typeof saved.at !== 'number') return null
+      if (Date.now() - saved.at > KEEP_MS) {
+        localStorage.removeItem(KEY)
+        return null
+      }
+      return saved.code
     } catch {
       return null
     }
   },
   set(code: string) {
     try {
-      sessionStorage.setItem(KEY, code)
+      localStorage.setItem(KEY, JSON.stringify({ code, at: Date.now() }))
     } catch {
       // Private mode: the link has to be opened again after logging in.
     }
   },
   clear() {
     try {
-      sessionStorage.removeItem(KEY)
+      localStorage.removeItem(KEY)
     } catch {
       // nothing was kept
     }
