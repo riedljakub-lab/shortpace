@@ -28,6 +28,7 @@ export default function DashboardPage() {
       today={today}
       progress={progress}
       title="Dashboard"
+      titleOnPhone={false}
     >
       {saveFailed ? (
         <Notice tone="warning">

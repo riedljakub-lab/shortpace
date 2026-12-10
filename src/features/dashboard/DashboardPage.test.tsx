@@ -69,7 +69,7 @@ describe('Dashboard', () => {
     const runs = series('2026-11-01', 4, 360, { elevationGainM: 160 }) // 8 km count as 9.6
     openDashboard(runs)
     const card = await screen.findByRole('region', { name: 'Pace vs goal' })
-    expect(card).toHaveTextContent('Up is faster. Adjusted for climbing.')
+    expect(card).toHaveTextContent('up is faster. Adjusted for climbing.')
     for (const name of ['Gap to goal, trend', 'Where you’re missing: by run type']) {
       expect(screen.getByRole('region', { name })).toHaveTextContent('Adjusted for climbing.')
     }
@@ -105,6 +105,20 @@ describe('Dashboard', () => {
 
     fireEvent.click(toggle)
     expect(within(card).queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('switches pace to "as run" and km to months or years inside their cards', async () => {
+    openDashboard(series('2026-11-01', 4, 360, { elevationGainM: 160 }))
+    const pace = await screen.findByRole('region', { name: 'Pace vs goal' })
+    fireEvent.click(within(pace).getByRole('radio', { name: 'As run, not adjusted' }))
+    expect(pace).not.toHaveTextContent('Adjusted for climbing.')
+
+    const km = screen.getByRole('region', { name: 'Weekly km' })
+    fireEvent.click(within(km).getByRole('radio', { name: 'Year' }))
+    const yearly = screen.getByRole('region', { name: 'Yearly km' })
+    fireEvent.click(within(yearly).getByRole('button', { name: /as a table/ }))
+    expect(within(yearly).getAllByRole('row')).toHaveLength(2) // header + 2026
+    expect(yearly).toHaveTextContent('2026')
   })
 
   it('shows the splits chart when runs have km splits', async () => {
@@ -162,18 +176,19 @@ describe('Dashboard', () => {
       expect(window.location.hash).toBe('#/?range=1y')
     })
 
-    it('puts the 8 ranges in 2 rows of 4 on narrow phones', async () => {
+    it('keeps one row on phones, with YTD, 2Y and 5Y in a More select', async () => {
       openDashboard(history(), '#/?range=1m')
       const group = await screen.findByRole('group', { name: 'Time range' })
-      const row = group.querySelector('[data-wrap-at]')
-      expect(row).toHaveAttribute('data-wrap-at', '4')
-      expect(row).toHaveClass('[grid-template-columns:var(--narrow)]')
-      expect((row as HTMLElement).style.getPropertyValue('--narrow')).toBe(
-        'repeat(4, minmax(0, 1fr))',
-      )
-      expect((row as HTMLElement).style.getPropertyValue('--wide')).toBe(
-        'repeat(8, minmax(0, 1fr))',
-      )
+      const more = within(group).getByRole('combobox', { name: 'More time range options' })
+      expect(
+        within(more)
+          .getAllByRole('option')
+          .map((o) => o.textContent),
+      ).toEqual(['More', 'Year to date', '2 years', '5 years'])
+      fireEvent.change(more, { target: { value: '2y' } })
+      expect(window.location.hash).toContain('range=2y')
+      expect(within(group).getByRole('radio', { name: '2 years' })).toBeChecked()
+      expect(more).toHaveValue('2y')
     })
 
     it('says when your runs start later than the range', async () => {

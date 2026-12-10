@@ -16,6 +16,7 @@ export function ChartCard({
   description,
   table,
   legend,
+  controls,
   children,
 }: {
   id: string
@@ -24,6 +25,8 @@ export function ChartCard({
   table: ChartTable
   /** Shown above the chart when there are 2+ series, so identity is never color alone. */
   legend?: ReactNode
+  /** A secondary choice for this chart, e.g. a small Segmented (Week / Month / Year). */
+  controls?: ReactNode
   children: ReactNode
 }) {
   const [showTable, setShowTable] = useState(false)
@@ -36,10 +39,11 @@ export function ChartCard({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id={titleId} className="text-xl font-bold">
+          <h2 id={titleId} className="text-lg font-bold tracking-tight">
             {title}
           </h2>
           {description ? <p className="text-sm text-muted">{description}</p> : null}
+          {controls ? <div className="mt-2">{controls}</div> : null}
         </div>
         <Button
           variant="secondary"
@@ -85,7 +89,7 @@ export function ChartCard({
           <div
             role="img"
             aria-label={`${title}. Use the Table button to read the values.`}
-            className="h-64 w-full"
+            className="h-52 w-full sm:h-64"
           >
             {children}
           </div>

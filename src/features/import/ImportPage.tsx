@@ -149,7 +149,7 @@ export function ImportPage() {
             <li>
               <GarminExport />
             </li>
-            <li>Scroll down on that page first, to load all the runs you want.</li>
+            <li>Before exporting, scroll down on that page to load all the runs you want.</li>
             <li>Pick that file here.</li>
           </ol>
           <div>{chooseButton('Choose CSV file')}</div>

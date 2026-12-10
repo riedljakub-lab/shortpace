@@ -95,3 +95,14 @@ describe('time ranges', () => {
     expect(periodEnd('2026-12-01', 'month')).toBe('2026-12-31')
   })
 })
+
+describe('year periods', () => {
+  it('counts calendar years from the one holding start', () => {
+    expect(periodStarts('2024-06-10', '2026-03-01', 'year')).toEqual([
+      '2024-01-01',
+      '2025-01-01',
+      '2026-01-01',
+    ])
+    expect(periodEnd('2025-01-01', 'year')).toBe('2025-12-31')
+  })
+})

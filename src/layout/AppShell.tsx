@@ -6,7 +6,7 @@ import { RunnerAvatar } from '../ui/RunnerAvatar'
 import { badge, unreadIn, useChat } from '../chat/chatContext'
 import { PendingInvite } from '../features/invite/PendingInvite'
 import { Logo } from '../ui/Logo'
-import { GearIcon } from '../ui/icons'
+import { GearIcon, ShopIcon } from '../ui/icons'
 import { navItemsFor, type NavItem } from './navItems'
 
 // With hash URLs, a normal href="#main" would change the page, so we move focus by hand.
@@ -148,12 +148,23 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
                   sex={profile.sex}
                   level={1}
                   crop="square"
-                  size={44}
+                  size={33}
                   decorative
+                  className="rounded-full"
                 />
               ) : (
                 (account?.nickname ?? 'A').slice(0, 1).toUpperCase()
               )}
+            </NavLink>
+          ) : null}
+          {profile && !coachMode && status !== 'out' ? (
+            <NavLink
+              to="/shop"
+              aria-label="Shop"
+              title="Shop"
+              className={({ isActive }) => `${ROUND} ${isActive ? 'bg-accent-soft' : ''}`}
+            >
+              <ShopIcon width={18} height={18} />
             </NavLink>
           ) : null}
           {/* Settings is reachable even during onboarding (e.g. to import a backup); logged out

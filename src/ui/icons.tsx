@@ -59,6 +59,16 @@ export function ChartIcon(props: IconProps) {
   )
 }
 
+/** A shopping bag: the Shop. */
+export function ShopIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M5 8h14l-1 12H6L5 8Z" />
+      <path d="M9 10V7a3 3 0 0 1 6 0v3" />
+    </Icon>
+  )
+}
+
 export function GearIcon(props: IconProps) {
   return (
     <Icon {...props}>
