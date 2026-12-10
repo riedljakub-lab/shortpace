@@ -49,7 +49,7 @@ describe('a coach opening one runner', () => {
     const desk = await open(async () => anna)
     expect(desk.plan).toHaveBeenCalledWith('Anna')
     expect(screen.getByRole('heading', { level: 1, name: 'Anna' })).toBeInTheDocument()
-    expect(screen.getByText('Gap to goal pace')).toBeInTheDocument()
+    expect(screen.getByText(/^Gap to goal pace · /)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Their plan' })).toHaveAttribute(
       'href',
       '/coach/plan/Anna',
@@ -64,7 +64,7 @@ describe('a coach opening one runner', () => {
     await open(async () => anna)
     expect(screen.queryByText(/^Level/)).not.toBeInTheDocument()
     expect(screen.queryByText(/XP|coins|inseam/i)).not.toBeInTheDocument()
-    expect(screen.getByText('Goal')).toBeInTheDocument()
+    expect(screen.getByText('Runs', { selector: 'dt' })).toBeInTheDocument()
   })
 
   it('follows the same time range as the runner’s own dashboard', async () => {

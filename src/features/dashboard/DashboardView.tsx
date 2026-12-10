@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ghostCategory } from '../../config/records'
 import {
@@ -21,17 +21,18 @@ import {
   RANGES,
   rangeStart,
   runsInRange,
+  type Period,
   type RangeId,
 } from '../../domain/range'
 import { Segmented } from '../../ui/Segmented'
-import { formatShortDate } from '../../domain/dates'
+import { addDays, daysBetween, formatShortDate } from '../../domain/dates'
 import { regressMessage, type Progression } from '../../domain/levels'
 import type { Profile, Run } from '../../domain/types'
 import { formatDuration, formatKm, formatPace, paceFromTime } from '../../domain/pace'
 import { runTypeLabel } from '../../config/runTypes'
 import { RunnerAvatar } from '../../ui/RunnerAvatar'
 import { Notice } from '../../ui/Notice'
-import { EmptyState, HeroCard, PageHead } from '../../ui/Card'
+import { EmptyState, Eyebrow, HeroCard } from '../../ui/Card'
 import { familyLine } from '../../domain/familyVoice'
 import { ChartCard, Legend, LegendItem } from './ChartCard'
 import {
@@ -46,6 +47,16 @@ import { CHART_COLORS } from './chartTheme'
 import { signedSec } from './format'
 
 const ADJUSTED = ' Adjusted for climbing.'
+const PACE_SHOWN = [
+  { id: 'adjusted', label: 'Adjusted', name: 'Adjusted for climbing' },
+  { id: 'run', label: 'As run', name: 'As run, not adjusted' },
+] as const
+const VOLUME_BY = [
+  { id: 'week', label: 'Week' },
+  { id: 'month', label: 'Month' },
+  { id: 'year', label: 'Year' },
+] as const
+const VOLUME_TITLE = { week: 'Weekly', month: 'Monthly', year: 'Yearly' } as const
 const plainPace = (r: Run) => Math.round(paceFromTime(r.durationSec, r.distanceKm))
 
 /**
@@ -62,17 +73,19 @@ export function DashboardView({
   eyebrow,
   aside,
   children,
+  titleOnPhone = true,
 }: {
   profile: Profile
   runs: readonly Run[]
   today: string
   progress: Progression | null
   title: string
-  /** Defaults to the goal pace. */
   eyebrow?: string
   aside?: ReactNode
   /** Shown under the page head, e.g. notices. */
   children?: ReactNode
+  /** false on the runner's own start page: the bottom navigation already says Dashboard. */
+  titleOnPhone?: boolean
 }) {
   const colors = CHART_COLORS
   const goal = profile.goalPaceSecPerKm
@@ -110,107 +123,165 @@ export function DashboardView({
   const trendNote = inRange.some(isAdjusted) ? ADJUSTED : ''
   const typeNote = trendNote
   const byKm = gapByKm(inRange, goal)
-  const weeks = kmByPeriod(runs, start, today, unit)
+  // Secondary choices inside a card; null follows the range.
+  const [volumeBy, setVolumeBy] = useState<Period | null>(null)
+  const volumeUnit = volumeBy ?? unit
+  const [asRun, setAsRun] = useState(false)
+  const weeks = kmByPeriod(runs, start, today, volumeUnit)
   const longest = longestByPeriod(profile, runs, start, today, unit)
   const kmInRange = inRange.reduce((sum, r) => sum + r.distanceKm, 0)
   const per = bucket === 'week' ? 'week' : bucket === 'month' ? 'month' : null
   const metRequirements = progress?.next?.requirements.filter((r) => r.met).length ?? 0
   const totalRequirements = progress?.next?.requirements.length ?? 1
 
+  // Same length of time just before this range, so "was" compares like with like.
+  const days = daysBetween(start, today) + 1
+  // No runs before the range means nothing to compare with, not "was 0".
+  const before =
+    range === 'all' || firstRun === null || firstRun >= start
+      ? null
+      : runsInRange(runs, addDays(start, -days), addDays(start, -1))
+  const kmBefore = before?.reduce((sum, r) => sum + r.distanceKm, 0) ?? null
+  const longestKm = inRange.reduce((m, r) => Math.max(m, r.distanceKm), 0)
+  const weeksInRange = Math.max(1, days / 7)
+  const jump = [...longest].reverse().find((w) => w.bigJump)
+
   return (
-    <div className="flex flex-col gap-6">
-      <PageHead
-        eyebrow={eyebrow ?? `Goal pace ${formatPace(goal)} /km`}
-        title={title}
-        aside={aside}
-        stats={[
-          progress
-            ? { label: 'Level', value: progress.level }
-            : { label: 'Goal', value: formatPace(goal), unit: '/km' },
-          { label: 'Runs', value: inRange.length },
-          { label: 'Distance', value: formatKm(Math.round(kmInRange * 10) / 10), unit: 'km' },
-        ]}
-      />
+    <div className="flex flex-col gap-4 lg:gap-6">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className={`flex min-w-0 flex-col gap-1.5 ${titleOnPhone ? '' : 'max-lg:sr-only'}`}>
+          {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
+          <h1
+            tabIndex={-1}
+            className="font-display text-3xl font-bold tracking-tight wrap-anywhere outline-none sm:text-4xl"
+          >
+            {title}
+          </h1>
+        </div>
+        <div className="flex w-full flex-col gap-1.5 sm:w-auto sm:items-end">
+          <Segmented
+            label="Time range"
+            name="range"
+            options={RANGES}
+            value={range}
+            onChange={setRange}
+            phoneMore={['ytd', '2y', '5y']}
+          />
+          {firstRun !== null && firstRun > start ? (
+            <p className="text-sm text-muted">
+              {range === 'all' ? 'Since your first run' : 'Your runs start'}{' '}
+              {formatShortDate(firstRun)}
+              {firstRun.slice(0, 4) === today.slice(0, 4) ? '' : ` ${firstRun.slice(0, 4)}`}.
+            </p>
+          ) : null}
+        </div>
+      </div>
+      {aside}
       {children}
 
-      <div className="flex flex-col gap-1.5">
-        <Segmented
-          label="Time range"
-          name="range"
-          options={RANGES}
-          value={range}
-          onChange={setRange}
-          wrapAt={4}
-        />
-        {firstRun !== null && firstRun > start ? (
-          <p className="text-sm text-muted">
-            {range === 'all' ? 'Since your first run' : 'Your runs start'}{' '}
-            {formatShortDate(firstRun)}
-            {firstRun.slice(0, 4) === today.slice(0, 4) ? '' : ` ${firstRun.slice(0, 4)}`}.
-          </p>
-        ) : null}
-      </div>
-
-      <HeroCard
-        label={`Gap to goal pace (${formatPace(goal)} /km)`}
-        eyebrow="Gap to goal pace"
-        value={gap ? Math.max(0, gap.currentSec) : '–'}
-        unit={gap ? (gap.currentSec <= 0 ? 's/km · On goal pace' : 's/km slower') : undefined}
-        meta={
-          gap ? (
-            <span>
-              Average of the last {Math.min(5, inRange.length)}{' '}
-              {inRange.length === 1 ? 'run' : 'runs'}
-              {typeNote ? ', adjusted for climbing' : ''}.{' '}
-              {change === null ? (
-                'Log another run to see how it moves.'
+      <div className="grid gap-4 lg:grid-cols-3 lg:gap-6">
+        <div className={progress ? 'min-w-0 lg:col-span-2' : 'min-w-0 lg:col-span-3'}>
+          <HeroCard
+            label={`Gap to goal pace (${formatPace(goal)} /km)`}
+            eyebrow={`Gap to goal pace · ${formatPace(goal)} /km`}
+            value={gap ? Math.max(0, gap.currentSec) : '–'}
+            unit={gap ? (gap.currentSec <= 0 ? 's/km · On goal pace' : 's/km slower') : undefined}
+            meta={
+              gap ? (
+                <span>
+                  Average of the last {Math.min(5, inRange.length)}{' '}
+                  {inRange.length === 1 ? 'run' : 'runs'}
+                  {typeNote ? ', adjusted for climbing' : ''}.{' '}
+                  {change === null ? (
+                    'Log another run to see how it moves.'
+                  ) : (
+                    <strong className="font-semibold text-on-hero">
+                      {change.changeSec < 0
+                        ? `${Math.abs(change.changeSec)} s/km closer than at the start of this range.`
+                        : change.changeSec > 0
+                          ? `${change.changeSec} s/km further than at the start of this range.`
+                          : 'Same as at the start of this range.'}
+                    </strong>
+                  )}
+                </span>
               ) : (
-                <strong className="font-semibold text-on-hero">
-                  {change.changeSec < 0
-                    ? `${Math.abs(change.changeSec)} s/km closer than at the start of this range.`
-                    : change.changeSec > 0
-                      ? `${change.changeSec} s/km further than at the start of this range.`
-                      : 'Same as at the start of this range.'}
-                </strong>
-              )}
-            </span>
-          ) : (
-            <span>
-              {runs.length > 0
-                ? 'No runs in this range.'
-                : progress
-                  ? 'Log a run to see your gap to goal pace.'
-                  : 'No runs yet.'}
-            </span>
-          )
-        }
-      />
+                <span>
+                  {runs.length > 0
+                    ? 'No runs in this range.'
+                    : progress
+                      ? 'Log a run to see your gap to goal pace.'
+                      : 'No runs yet.'}
+                </span>
+              )
+            }
+            panel={
+              <section aria-labelledby="ghost-title" className="flex flex-col gap-0.5">
+                <h2 id="ghost-title">
+                  <Eyebrow onHero>Record Ghost</Eyebrow>
+                </h2>
+                {ghost ? (
+                  <>
+                    <p className="font-display text-2xl font-bold tabular-nums">
+                      {formatKm(ghost.behindKm)}{' '}
+                      <span className="font-sans text-sm font-semibold text-on-hero-muted">
+                        km behind
+                      </span>
+                    </p>
+                    <p
+                      className="text-sm text-on-hero-muted tabular-nums"
+                      title={`When the Record Ghost finishes the ${ghost.distanceLabel}, you’d be at ${formatKm(ghost.yourKmAtGhostFinish)} km. Czech national record pace, ${ghostCategory(profile.sex)}${profile.sex === 'unspecified' ? ' (neutral default)' : ''}. Reference only.`}
+                    >
+                      {ghost.distanceLabel}: {formatDuration(ghost.ghostSec)} · you{' '}
+                      {formatDuration(ghost.yourSec)}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-sm text-on-hero-muted">Needs a run of 2 km or more.</p>
+                )}
+              </section>
+            }
+          />
+        </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
         {/* Level: the runner's own business, so not on the coach's view. */}
         {progress ? (
           <section
             aria-labelledby="level-title"
-            className="flex items-center gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card"
+            className="flex items-center gap-4 rounded-xl border border-hairline bg-surface p-4 shadow-card lg:flex-col lg:items-start lg:p-5"
           >
             <RunnerAvatar
               runner={profile.look.runner}
               sex={profile.sex}
               level={progress.level}
-              size={64}
+              crop="tile"
+              size={78}
               decorative
+              className="lg:hidden"
             />
-            <div className="flex min-w-0 flex-col gap-1">
-              <h2 id="level-title" className="text-sm text-muted">
-                Level {progress.level}
-              </h2>
-              <p className="font-bold">
-                {progress.rung.name} · {formatKm(progress.rung.inseamCm)} cm
-              </p>
+            <div className="flex w-full min-w-0 flex-col gap-1.5">
+              <div className="flex items-center gap-3">
+                <RunnerAvatar
+                  runner={profile.look.runner}
+                  sex={profile.sex}
+                  level={progress.level}
+                  crop="tile"
+                  size={104}
+                  decorative
+                  className="max-lg:hidden"
+                />
+                <div className="min-w-0">
+                  <h2 id="level-title" className="text-sm text-muted">
+                    Level {progress.level}
+                  </h2>
+                  <p className="font-bold">
+                    {progress.rung.name} · {formatKm(progress.rung.inseamCm)} cm
+                  </p>
+                </div>
+              </div>
               {progress.next ? (
                 <>
                   <p className="text-sm text-muted">
-                    Next: {progress.next.rung.name}. {metRequirements} of {totalRequirements} done.
+                    Next: {progress.next.rung.name} · {metRequirements} of {totalRequirements}
                   </p>
                   <div
                     role="progressbar"
@@ -238,35 +309,42 @@ export function DashboardView({
             </div>
           </section>
         ) : null}
-
-        {/* Record Ghost */}
-        <section
-          aria-labelledby="ghost-title"
-          className="flex flex-col gap-1 rounded-xl border border-hairline bg-surface p-5 shadow-card"
-        >
-          <h2 id="ghost-title" className="text-sm text-muted">
-            Record Ghost
-          </h2>
-          {ghost ? (
-            <>
-              <p className="text-2xl font-bold">{formatKm(ghost.behindKm)} km behind</p>
-              <p className="text-sm text-muted">
-                When the Record Ghost finishes the {ghost.distanceLabel} in{' '}
-                {formatDuration(ghost.ghostSec)}, you’d be at {formatKm(ghost.yourKmAtGhostFinish)}{' '}
-                km (your estimate: {formatDuration(ghost.yourSec)}).
-              </p>
-              <p className="text-xs text-muted">
-                Czech national record pace, {ghostCategory(profile.sex)}
-                {profile.sex === 'unspecified' ? ' (neutral default)' : ''}. Reference only.
-              </p>
-            </>
-          ) : (
-            <p className="text-sm text-muted">
-              Log a run of 2 km or more to see how far behind the ghost you’d be.
-            </p>
-          )}
-        </section>
       </div>
+
+      <dl aria-label="This range" className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <Kpi label="Runs" value={inRange.length} was={before ? String(before.length) : null} />
+        <Kpi
+          label="Distance"
+          value={formatKm(Math.round(kmInRange * 10) / 10)}
+          unit="km"
+          was={kmBefore === null ? null : `${formatKm(Math.round(kmBefore))} km`}
+        />
+        <Kpi
+          label="Per week"
+          value={formatKm(Math.round((kmInRange / weeksInRange) * 10) / 10)}
+          unit="km"
+        />
+        <Kpi
+          label="Longest run"
+          value={inRange.length ? formatKm(longestKm) : '–'}
+          unit={inRange.length ? 'km' : undefined}
+        />
+      </dl>
+
+      {jump ? (
+        <Notice tone="warning">
+          <strong>
+            Big jump {jump.month ? 'in' : 'in the week of'} {jump.label}:
+          </strong>{' '}
+          {jump.longestKm === null ? '' : `${formatKm(jump.longestKm)} km`}
+          {jump.limitKm === null ? '' : ` against a limit of ${formatKm(jump.limitKm)} km`}.{' '}
+          {progress ? (
+            <Link to="/plan" className="font-semibold underline underline-offset-4">
+              See your plan
+            </Link>
+          ) : null}
+        </Notice>
+      ) : null}
 
       {progress?.regress ? (
         <section aria-labelledby="regress-title" className="flex flex-col gap-2">
@@ -308,11 +386,23 @@ export function DashboardView({
           Log at least 2 runs to see your charts. Every run you add makes them more useful.
         </Notice>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
           <ChartCard
             id="pace"
             title="Pace vs goal"
-            description={`${per ? `Each dot is the average of a ${per}’s runs.` : 'Each dot is a run.'} Up is faster.${trendNote}`}
+            description={`${per ? `Average per ${per}` : 'Each dot is a run'} · up is faster.${asRun ? '' : trendNote}`}
+            controls={
+              trendNote ? (
+                <Segmented
+                  size="sm"
+                  label="Pace shown"
+                  name="pace-shown"
+                  options={PACE_SHOWN}
+                  value={asRun ? 'run' : 'adjusted'}
+                  onChange={(id) => setAsRun(id === 'run')}
+                />
+              ) : undefined
+            }
             table={{
               columns: [
                 per === 'week' ? 'Week of' : per === 'month' ? 'Month' : 'Date',
@@ -330,13 +420,18 @@ export function DashboardView({
               ]),
             }}
           >
-            <PaceChart data={points} goal={goal} colors={colors} />
+            <PaceChart
+              data={points}
+              goal={goal}
+              colors={colors}
+              asRun={trendNote ? asRun : false}
+            />
           </ChartCard>
 
           <ChartCard
             id="gap"
             title="Gap to goal, trend"
-            description={`Average of 5 runs at a time, so easy and hard days balance out. Up is closer to goal.${trendNote}`}
+            description={`5-run average · up is closer.${trendNote}`}
             table={{
               columns: [
                 per === 'week' ? 'Week of' : per === 'month' ? 'Month' : 'Date',
@@ -356,7 +451,7 @@ export function DashboardView({
           <ChartCard
             id="by-type"
             title="Where you’re missing: by run type"
-            description={`Seconds per km vs goal. Easy and long runs are meant to be slower than goal pace.${typeNote}`}
+            description={`Per km vs goal · easy and long run slower on purpose.${typeNote}`}
             table={{
               columns: ['Type', 'Runs', 'vs goal (per km)'],
               rows: byType.map((t) => [t.label, t.runs, signedSec(t.avgGapSec)]),
@@ -369,7 +464,7 @@ export function DashboardView({
             <ChartCard
               id="by-km"
               title="Where you’re missing: by kilometre"
-              description="From runs with km splits, not adjusted for climbing. Shows where in a run you fade (or finish strong)."
+              description="Runs with km splits · not adjusted for climbing."
               table={{
                 columns: ['Km', 'Runs', 'vs goal (per km)'],
                 rows: byKm.map((k) => [k.label, k.runs, signedSec(k.avgGapSec)]),
@@ -381,18 +476,36 @@ export function DashboardView({
             <section className="flex flex-col gap-2 rounded-lg border border-hairline bg-paper p-4">
               <h2 className="font-bold tracking-tight">Where you’re missing: by kilometre</h2>
               <p className="text-sm text-muted">
-                Add km splits under “More details” when you log a run, and this chart shows where in
-                the run you fade or finish strong.
+                Add km splits under “More details” when you log a run to see where you fade.
               </p>
             </section>
           )}
 
           <ChartCard
             id="weekly"
-            title={unit === 'week' ? 'Weekly km' : 'Monthly km'}
-            description={unit === 'week' ? 'Monday to Sunday.' : 'Calendar months.'}
+            title={`${VOLUME_TITLE[volumeUnit]} km`}
+            description={
+              volumeUnit === 'week'
+                ? 'Monday to Sunday.'
+                : volumeUnit === 'month'
+                  ? 'Calendar months.'
+                  : 'Calendar years.'
+            }
+            controls={
+              <Segmented
+                size="sm"
+                label="Km per"
+                name="km-per"
+                options={VOLUME_BY}
+                value={volumeUnit}
+                onChange={setVolumeBy}
+              />
+            }
             table={{
-              columns: [unit === 'week' ? 'Week of' : 'Month', 'Km'],
+              columns: [
+                volumeUnit === 'week' ? 'Week of' : volumeUnit === 'month' ? 'Month' : 'Year',
+                'Km',
+              ],
               rows: weeks.map((w) => [w.label, formatKm(w.km)]),
             }}
           >
@@ -402,7 +515,7 @@ export function DashboardView({
           <ChartCard
             id="longest"
             title="Longest run vs the spike limit"
-            description={`${unit === 'month' ? 'Longest run each month, against the limit at its start. ' : ''}Runs more than 10% longer than your longest of the previous 30 days are a common injury cause.`}
+            description="Over 10% longer than your previous 30 days is a big jump."
             legend={
               <Legend>
                 <LegendItem color={colors.series1} kind="block">
@@ -430,6 +543,35 @@ export function DashboardView({
           </ChartCard>
         </div>
       )}
+    </div>
+  )
+}
+
+/** One number for the range, with the same length of time just before it in grey. */
+function Kpi({
+  label,
+  value,
+  unit,
+  was,
+}: {
+  label: string
+  value: ReactNode
+  unit?: string
+  /** null: nothing to compare with (All time), so no baseline is shown. */
+  was?: string | null
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5 rounded-xl border border-hairline bg-surface px-4 py-3 shadow-card">
+      <dt className="text-sm text-muted">{label}</dt>
+      <dd className="font-display text-2xl font-bold tracking-tight tabular-nums">
+        {value}
+        {unit ? (
+          <span className="ml-0.5 font-sans text-sm font-semibold tracking-normal text-muted">
+            {unit}
+          </span>
+        ) : null}
+      </dd>
+      {was ? <dd className="text-xs text-muted tabular-nums">was {was}</dd> : null}
     </div>
   )
 }

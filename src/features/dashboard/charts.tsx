@@ -52,12 +52,16 @@ export function PaceChart({
   data,
   goal,
   colors,
+  asRun = false,
 }: {
   data: PacePoint[]
   goal: number
   colors: ChartColors
+  /** Plot the pace you ran, not the one adjusted for climbing. */
+  asRun?: boolean
 }) {
-  const paces = [...data.map((d) => d.effortPaceSec), goal]
+  const field = asRun ? 'paceSec' : 'effortPaceSec'
+  const paces = [...data.map((d) => d[field]), goal]
   // Round axis to whole 30-second steps (60 s when the range is wide): 5:30, 6:00, 6:30...
   const lo = Math.floor((Math.min(...paces) - 10) / 30) * 30
   const hi = Math.ceil((Math.max(...paces) + 10) / 30) * 30
@@ -112,7 +116,7 @@ export function PaceChart({
           }}
         />
         <Line
-          dataKey="effortPaceSec"
+          dataKey={field}
           stroke={colors.series1}
           strokeWidth={2}
           strokeLinejoin="round"
@@ -262,7 +266,7 @@ export function WeeklyKmChart({ data, colors }: { data: WeekKm[]; colors: ChartC
             if (!active || !p) return null
             return (
               <TooltipBox
-                title={p.month ? p.label : `Week of ${p.label}`}
+                title={p.month || p.year ? p.label : `Week of ${p.label}`}
                 lines={[`${formatKm(p.km)} km`]}
               />
             )

@@ -6,7 +6,7 @@ import { RunnerAvatar } from '../ui/RunnerAvatar'
 import { badge, unreadIn, useChat } from '../chat/chatContext'
 import { PendingInvite } from '../features/invite/PendingInvite'
 import { Logo } from '../ui/Logo'
-import { GearIcon } from '../ui/icons'
+import { GearIcon, ShopIcon } from '../ui/icons'
 import { navItemsFor, type NavItem } from './navItems'
 
 // With hash URLs, a normal href="#main" would change the page, so we move focus by hand.
@@ -129,6 +129,16 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
               className="rounded-md px-2 py-2 text-sm font-semibold whitespace-nowrap text-accent hover:underline"
             >
               {pathname === '/login' ? 'New account' : 'Log in'}
+            </NavLink>
+          ) : null}
+          {profile && !coachMode ? (
+            <NavLink
+              to="/shop"
+              aria-label="Shop"
+              title="Shop"
+              className={({ isActive }) => `${ROUND} ${isActive ? 'bg-accent-soft' : ''}`}
+            >
+              <ShopIcon width={18} height={18} />
             </NavLink>
           ) : null}
           {/* Your runner opens Home, logged in or not. */}

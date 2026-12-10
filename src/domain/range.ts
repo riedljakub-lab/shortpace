@@ -69,23 +69,27 @@ export function bucketFor(start: string, today: string): Bucket {
   return 'month'
 }
 
-/** The Monday of the week, or the 1st of the month, that `date` falls in. */
-export function bucketStart(date: string, bucket: 'week' | 'month'): string {
+export type Period = 'week' | 'month' | 'year'
+
+/** The Monday of the week, the 1st of the month or 1 January that `date` falls in. */
+export function bucketStart(date: string, bucket: Period): string {
+  if (bucket === 'year') return `${date.slice(0, 4)}-01-01`
   return bucket === 'week' ? mondayOf(date) : `${date.slice(0, 7)}-01`
 }
 
 /** Every week (or month) from the one holding `start` to the one holding `today`, oldest first. */
-export function periodStarts(start: string, today: string, unit: 'week' | 'month'): string[] {
+export function periodStarts(start: string, today: string, unit: Period): string[] {
   const out: string[] = []
   let p = bucketStart(start, unit)
   while (p <= today) {
     out.push(p)
-    p = unit === 'week' ? addDays(p, 7) : addMonths(p, 1)
+    p = unit === 'week' ? addDays(p, 7) : addMonths(p, unit === 'year' ? 12 : 1)
   }
   return out
 }
 
 /** Last day of the week or month that starts on `periodStart`. */
-export function periodEnd(periodStart: string, unit: 'week' | 'month'): string {
-  return unit === 'week' ? addDays(periodStart, 6) : addDays(addMonths(periodStart, 1), -1)
+export function periodEnd(periodStart: string, unit: Period): string {
+  if (unit === 'week') return addDays(periodStart, 6)
+  return addDays(addMonths(periodStart, unit === 'year' ? 12 : 1), -1)
 }

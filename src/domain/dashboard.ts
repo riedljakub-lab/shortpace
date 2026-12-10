@@ -9,7 +9,7 @@ import { checkSpike } from './guard'
 import { longestRecentKm } from './history'
 import { baselineEstimate, bestEstimate } from './levels'
 import { paceFromTime } from './pace'
-import { bucketStart, periodEnd, periodStarts, type Bucket } from './range'
+import { bucketStart, periodEnd, periodStarts, type Bucket, type Period } from './range'
 import type { Profile, Run } from './types'
 
 const pace = (r: Run) => paceFromTime(r.durationSec, r.distanceKm)
@@ -222,17 +222,18 @@ export interface WeekKm {
   label: string
   km: number
   month?: true
+  year?: true
 }
 
 /** First day of the last `weeks` weeks (Mon–Sun) up to today. */
 const weeksBack = (today: string, weeks: number) => addDays(mondayOf(today), -7 * (weeks - 1))
 
-/** Total km per week (Mon–Sun) or calendar month from `start` to today, including empty ones. */
+/** Total km per week (Mon–Sun), calendar month or year from `start` to today, empty ones too. */
 export function kmByPeriod(
   runs: readonly Run[],
   start: string,
   today: string,
-  unit: 'week' | 'month',
+  unit: Period,
 ): WeekKm[] {
   return periodStarts(start, today, unit).map((weekStart) => {
     const end = periodEnd(weekStart, unit)
@@ -241,9 +242,15 @@ export function kmByPeriod(
       .reduce((sum, r) => sum + r.distanceKm, 0)
     return {
       weekStart,
-      label: unit === 'week' ? dayMonth(weekStart) : monthYear(weekStart),
+      label:
+        unit === 'week'
+          ? dayMonth(weekStart)
+          : unit === 'year'
+            ? weekStart.slice(0, 4)
+            : monthYear(weekStart),
       km: Math.round(km * 10) / 10,
       ...(unit === 'month' ? { month: true as const } : {}),
+      ...(unit === 'year' ? { year: true as const } : {}),
     }
   })
 }
