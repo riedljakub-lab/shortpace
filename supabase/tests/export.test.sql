@@ -29,10 +29,11 @@ insert into coaching (id,coach_id,trainee_id,status) values
 insert into invitation (coach_id,code_hash,expires_at,label) values
  ('00000000-0000-0000-0000-0000000000c1','SECRETHASH',now()+interval '1 day','for Sam');
 insert into conversation values ('00000000-0000-0000-0000-000000009001','00000000-0000-0000-0000-00000000f001');
-insert into message (id,conversation_id,sender_id,kind,body) values
- ('00000000-0000-0000-0000-00000000c001','00000000-0000-0000-0000-000000009001','00000000-0000-0000-0000-0000000000c1','text','hello runner');
-insert into message (id,conversation_id,sender_id,kind,voice_path,voice_seconds) values
- ('00000000-0000-0000-0000-00000000c002','00000000-0000-0000-0000-000000009001','00000000-0000-0000-0000-0000000000a1','voice','SECRETPATH',12);
+-- Distinct times: inside one transaction now() is the same for both, and the order would be luck.
+insert into message (id,conversation_id,sender_id,kind,body,created_at) values
+ ('00000000-0000-0000-0000-00000000c001','00000000-0000-0000-0000-000000009001','00000000-0000-0000-0000-0000000000c1','text','hello runner',now() - interval '1 hour');
+insert into message (id,conversation_id,sender_id,kind,voice_path,voice_seconds,created_at) values
+ ('00000000-0000-0000-0000-00000000c002','00000000-0000-0000-0000-000000009001','00000000-0000-0000-0000-0000000000a1','voice','SECRETPATH',12,now());
 
 create function pg_temp.login(who text) returns void language sql as $$
  select set_config('request.jwt.claims', json_build_object('sub','00000000-0000-0000-0000-0000000000'||who,'role','authenticated')::text, true) $$;

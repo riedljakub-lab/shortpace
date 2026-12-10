@@ -31,3 +31,22 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  # The access rules live in the database, so they get their own tests (pgTAP). This job starts a
+  # throwaway local Supabase on the runner; it never touches a real project. Not a required check
+  # (yet): it takes a few minutes, and a ruleset change decides that.
+  db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # The Supabase CLI comes from package.json (devDependency), the same version as locally.
+      - run: npx supabase start -x imgproxy,edge-runtime,logflare,vector,supavisor,studio
+      - run: npm run db:test
+      - if: always()
+        run: npx supabase stop --no-backup

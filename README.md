@@ -24,7 +24,7 @@ Live: https://riedljakub-lab.github.io/shortpace/
 | **Browser only**         | The live site and `npm run dev`     | Stays in your browser. Nothing is sent anywhere. | Not available                                           |
 | **With a local backend** | `npm run dev` plus a local Supabase | In a local database                              | Accounts, coaches, invitations, chat and voice messages |
 
-The live site is browser-only for now. Coach features exist in the code and work against a local Supabase; a hosted backend is a later step.
+The live site is browser-only until accounts are switched on. Turning them on (hosted Supabase, email, bot check) and off again is described step by step in [docs/hosted-setup.md](docs/hosted-setup.md).
 
 ## Run it
 

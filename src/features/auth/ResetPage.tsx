@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../../auth/authContext'
+import { CAPTCHA_WAIT, useCaptcha } from '../../auth/captcha'
 import { passwordError } from '../../auth/password'
 import { Button } from '../../ui/Button'
 import { TextField } from '../../ui/form'
@@ -16,6 +17,7 @@ function AskForLink() {
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
+  const captcha = useCaptcha()
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -23,8 +25,13 @@ function AskForLink() {
       setError('Enter your email address.')
       return
     }
+    if (!captcha.ready) {
+      setError(CAPTCHA_WAIT)
+      return
+    }
     setBusy(true)
-    const problem = await sendReset(email)
+    const problem = await sendReset(email, captcha.token)
+    captcha.reset()
     setError(problem)
     setSent(!problem)
     setBusy(false)
@@ -59,6 +66,7 @@ function AskForLink() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
+          {captcha.widget}
           <div>
             <Button type="submit" variant="cta" disabled={busy}>
               {busy ? 'Sending…' : 'Send me a link'}

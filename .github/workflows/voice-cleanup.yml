@@ -1,0 +1,39 @@
+# Deletes voice recordings after 90 days, and recordings left behind by deleted accounts, on the
+# hosted database. Listening already stops at 90 days by a database rule; this removes the files.
+name: Voice cleanup
+
+on:
+  schedule:
+    - cron: '17 * * * *' # every hour, at a quiet minute
+  # "Run workflow" button in the Actions tab; tick dry run to only count.
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only count, delete nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Never two at once.
+concurrency:
+  group: voice-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Without these secrets (before the hosted project exists) the script says so and stops.
+      - run: node scripts/expire-voice-hosted.mjs ${{ inputs.dry_run && '--dry-run' || '' }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
