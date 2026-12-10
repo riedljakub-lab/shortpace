@@ -6,7 +6,10 @@
 // either. --dry-run lists how many would go and deletes nothing.
 import { createClient } from '@supabase/supabase-js'
 
-const url = process.env.SUPABASE_URL
+// The project's base address. Accept a copied API address too (…supabase.co/rest/v1/).
+const url = process.env.SUPABASE_URL?.trim()
+  .replace(/\/rest\/v1\/?$/, '')
+  .replace(/\/+$/, '')
 const key = process.env.SUPABASE_SECRET_KEY
 const dryRun = process.argv.includes('--dry-run')
 
