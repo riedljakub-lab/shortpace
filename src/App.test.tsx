@@ -46,9 +46,7 @@ function goToRealityCheck({
 
   expect(heading('Your goal')).toBeInTheDocument()
   expect(screen.queryByRole('group', { name: 'Race category' })).not.toBeInTheDocument() // asked once
-  expect(screen.getByText(/hold for your race, like 5:30/)).toBeInTheDocument()
   pickIn('Your distance', distance)
-  expect(screen.getByText(/hold for the .+, like 5:30/)).toBeInTheDocument()
   fireEvent.change(screen.getByRole('textbox', { name: /Goal pace/ }), { target: { value: goal } })
   // No backend here, so no real name and no coach box: they belong to accounts.
   expect(screen.queryByLabelText('Real name')).not.toBeInTheDocument()
@@ -101,8 +99,15 @@ describe('App', () => {
   it('sends a new visitor straight to the avatar screen', () => {
     render(<App />)
     expect(heading('Your runner')).toBeInTheDocument()
+    expect(screen.getByText('Choose Women or Men to see the runners.')).toBeInTheDocument()
+    pickIn('Race category', 'Women')
     expect(screen.getByRole('radio', { name: /^Marathoner/ })).toBeChecked()
-    expect(screen.getAllByRole('radio', { name: /^(?!Women|Men)/ })).toHaveLength(7) // the free runners
+    expect(screen.getAllByRole('radio', { name: /^(?!Women|Men)/ })).toHaveLength(6) // the free runners
+    expect(screen.getByRole('radio', { name: /^Gym girlie/ })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /^Gym bro/ })).toBeNull()
+    pickIn('Race category', 'Men')
+    expect(screen.getByRole('radio', { name: /^Gym bro/ })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /^Gym girlie/ })).toBeNull()
   })
 
   it('has no color theme switch (one brand palette, light only)', () => {
@@ -143,9 +148,10 @@ describe('Onboarding', () => {
       expect(screen.getByRole('radio', { name })).not.toBeChecked()
     next()
     expect(screen.getByText('Choose your race category.')).toBeInTheDocument()
+    pickIn('Race category', 'Women')
     pickIn('Your runner', /^Gym girlie/)
     pickIn('Race category', 'Men')
-    expect(screen.getByRole('radio', { name: /^Gym girlie/ })).toBeChecked()
+    expect(screen.getByRole('radio', { name: /^Gym bro/ })).toBeChecked() // same runner, men's variant
   })
 
   it('walks every step and saves the profile', async () => {

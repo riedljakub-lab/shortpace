@@ -195,6 +195,7 @@ export function DashboardView({
           >
             <RunnerAvatar
               runner={profile.look.runner}
+              sex={profile.sex}
               level={progress.level}
               size={64}
               decorative

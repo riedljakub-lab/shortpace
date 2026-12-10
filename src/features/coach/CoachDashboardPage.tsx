@@ -141,7 +141,14 @@ function RunnerCard({ trainee, overview }: Card) {
       className="flex h-full flex-col gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card transition-colors hover:border-accent"
     >
       <span className="flex items-center gap-3">
-        <RunnerAvatar runner={trainee.look.runner} level={1} crop="square" size={48} decorative />
+        <RunnerAvatar
+          runner={trainee.look.runner}
+          sex={trainee.sex}
+          level={1}
+          crop="square"
+          size={44}
+          decorative
+        />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-lg font-semibold">{trainee.nickname}</span>{' '}
           <span className="block truncate text-sm text-muted">{trainee.realName}</span>{' '}

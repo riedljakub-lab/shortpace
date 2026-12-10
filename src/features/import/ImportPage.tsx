@@ -16,6 +16,7 @@ import { useRuns } from '../../runs/runsContext'
 import { CsvReview, type Mapping } from './CsvReview'
 import { plural, SkippedList } from './SkippedList'
 import { Button } from '../../ui/Button'
+import { GarminExport } from '../../ui/GarminExport'
 import { Notice } from '../../ui/Notice'
 import { newRunId } from '../log/runDraft'
 
@@ -145,9 +146,10 @@ export function ImportPage() {
             Export your activities
           </h2>
           <ol className="flex list-decimal flex-col gap-1 pl-5">
-            <li>Open Garmin Connect on the web.</li>
-            <li>Go to Activities → All Activities.</li>
-            <li>Scroll down to load the runs you want, then choose “Export CSV”.</li>
+            <li>
+              <GarminExport />
+            </li>
+            <li>Scroll down on that page first, to load all the runs you want.</li>
             <li>Pick that file here.</li>
           </ol>
           <div>{chooseButton('Choose CSV file')}</div>

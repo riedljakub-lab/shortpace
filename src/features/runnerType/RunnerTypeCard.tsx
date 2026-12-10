@@ -23,10 +23,13 @@ const howWeDecide = (heart: boolean) => [
 export function RunnerTypeCard({
   runs,
   look,
+  sex,
   heart = true,
 }: {
   runs: readonly Run[]
   look: Look
+  /** Names the women's or men's runner. */
+  sex?: string
   /** false in accounts: heart rate isn't kept, so it can't count. */
   heart?: boolean
 }) {
@@ -39,7 +42,7 @@ export function RunnerTypeCard({
     if (revealed) resultRef.current?.focus()
   }, [revealed])
 
-  const picked = runnerName(look)
+  const picked = runnerName(look, sex)
 
   return (
     <section

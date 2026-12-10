@@ -25,6 +25,8 @@ export interface PixelLook {
   shoeT?: 'road' | 'trail' | 'spike' | 'old' | 'bare' | 'super'
   sole?: string
   wide?: boolean
+  /** Shoulders 1 px in each side: the women's body. */
+  narrow?: boolean
   tights?: string
   socks?: string
   sockTop?: number
@@ -304,7 +306,7 @@ function drawRunner(c: PixelLook, len: number): [Grid, Grid] {
   const sk = SKIN[c.skin]
   const hc = HAIR[c.hairC ?? 'black']
   const t = c.shirt
-  const wide = c.wide ? 1 : 0
+  const wide = (c.wide ? 1 : 0) - (c.narrow ? 1 : 0)
   const tl = 11 - wide
   const tr = 20 + wide
   const top = c.top ?? 'tee'

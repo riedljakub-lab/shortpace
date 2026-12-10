@@ -1,4 +1,5 @@
-import type { SVGProps } from 'react'
+import type { ReactNode, SVGProps } from 'react'
+import type { Category } from '../config/terrain'
 
 // Simple line icons. Decorative by default (aria-hidden); the text next to them is the label.
 type IconProps = SVGProps<SVGSVGElement>
@@ -151,6 +152,55 @@ export function RouteIcon(props: IconProps) {
       <circle cx="6" cy="18" r="2.5" />
       <circle cx="18" cy="6" r="2.5" />
       <path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5" />
+    </Icon>
+  )
+}
+
+/** What you run. Same line style as the nav icons. */
+export function CategoryIcon({ category, ...props }: IconProps & { category: Category }) {
+  return <Icon {...props}>{CATEGORY_PATHS[category]}</Icon>
+}
+const CATEGORY_PATHS: Record<Category, ReactNode> = {
+  // A pine and a winding path.
+  trail: (
+    <>
+      <path d="M7 3 3.5 9.5H6L3 15h8L8 9.5h2.5ZM7 15v3" />
+      <path d="M13 21c0-3 5-3 5-6s-3-3-2-6" />
+    </>
+  ),
+  // Two peaks, snow, a flag on the summit.
+  'ultra-trail': (
+    <>
+      <path d="M2 20 9 7l4 6 2.5-3.5L22 20Z" />
+      <path d="m7.1 10.5 1.2 1.1 1.3-1 1 .9.7-1M15.5 9.5V4L19 5.3l-3.5 1.3" />
+    </>
+  ),
+  // A compass: any direction, any ground.
+  universal: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 6.5 14 12l-2 5.5-2-5.5Z" />
+    </>
+  ),
+  // A road into the distance, with its middle line.
+  asphalt: <path d="M9 3 5 21M15 3l4 18M12 4v2.5M12 10.5v3M12 17.5v3" />,
+}
+
+/** The race distance as a share of a marathon: a ring that fills up, starting at the top. */
+export function DistanceIcon({ km, ...props }: IconProps & { km: number }) {
+  const f = Math.min(1, km / 42.195)
+  const a = f * 2 * Math.PI
+  const r = 8.5
+  const end = `${(12 + r * Math.sin(a)).toFixed(2)} ${(12 - r * Math.cos(a)).toFixed(2)}`
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r={r} opacity="0.25" />
+      {f >= 1 ? (
+        <circle cx="12" cy="12" r={r} />
+      ) : (
+        <path d={`M12 ${12 - r}A${r} ${r} 0 ${f > 0.5 ? 1 : 0} 1 ${end}`} />
+      )}
+      <path d="M12 1.5v4" />
     </Icon>
   )
 }

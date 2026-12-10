@@ -112,6 +112,7 @@ export function RadioCards<T extends string>({
   className = 'grid-cols-1 sm:grid-cols-2',
   compact = false,
   scrollRef,
+  tile = false,
 }: {
   scrollRef?: Ref<HTMLDivElement>
   name: string
@@ -123,6 +124,8 @@ export function RadioCards<T extends string>({
   error?: string
   className?: string
   compact?: boolean
+  /** Picture on top, everything centred, with room to breathe. */
+  tile?: boolean
 }) {
   const errorId = error ? `${name}-error` : undefined
   return (
@@ -137,7 +140,7 @@ export function RadioCards<T extends string>({
           <label
             key={option.value}
             className={`group relative flex cursor-pointer flex-col gap-1 rounded-lg border border-control bg-paper transition-colors hover:border-ink has-checked:border-2 has-checked:border-accent has-checked:bg-accent-soft has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-highlight ${
-              compact ? 'px-4 py-2.5' : 'p-4'
+              tile ? 'items-center gap-2 p-4 text-center' : compact ? 'px-4 py-2.5' : 'p-4'
             }`}
           >
             <input
@@ -156,7 +159,7 @@ export function RadioCards<T extends string>({
               ✓
             </span>
             {option.visual}
-            <span className="pr-6 font-semibold">{option.label}</span>
+            <span className={`font-semibold ${tile ? '' : 'pr-6'}`}>{option.label}</span>
             {option.description ? (
               <span className="text-sm text-muted">{option.description}</span>
             ) : null}

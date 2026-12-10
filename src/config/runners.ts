@@ -1,7 +1,16 @@
-// The 21 pixel runners from the ShortPace design system. Ids are stored: never rename one.
+// The pixel runners from the ShortPace design system, each with a women's and a men's variant.
+// Ids are stored: never rename one. `gym-girlie` is now the women's variant of `gym-bro` (see look.ts).
+// The base `look` is one variant; `women` or `men` lists only what the other variant changes.
 // Prices and families are PLACEHOLDER (coins, no real money). `runsLike` is the runner type the reveal card compares with.
 import type { PixelLook } from '../ui/pixelRunner'
 import type { FamilyId } from './familyVoice'
+
+export type RunnerSex = 'women' | 'men'
+interface Variant {
+  name?: string
+  tagline?: string
+  look: Partial<PixelLook>
+}
 
 export const RUNNERS = [
   {
@@ -11,6 +20,7 @@ export const RUNNERS = [
     price: 0,
     family: 'road',
     runsLike: 'diesel',
+    women: { look: { hair: 'ponytail' } },
     look: {
       bg: 'race',
       skin: 'light',
@@ -31,6 +41,7 @@ export const RUNNERS = [
     price: 0,
     family: 'trail',
     runsLike: 'trail-goat',
+    men: { look: { hair: 'short', beard: 'stubble' } },
     look: {
       bg: 'trail',
       skin: 'tan',
@@ -52,6 +63,7 @@ export const RUNNERS = [
     price: 300,
     family: 'trail',
     runsLike: 'trail-goat',
+    women: { look: { hair: 'long' } },
     look: {
       bg: 'trail',
       skin: 'fair',
@@ -75,6 +87,7 @@ export const RUNNERS = [
     price: 150,
     family: 'gym',
     runsLike: 'sprinter',
+    women: { look: { hair: 'bun' } },
     look: {
       bg: 'track',
       skin: 'deep',
@@ -95,6 +108,20 @@ export const RUNNERS = [
     price: 0,
     family: 'gym',
     runsLike: 'sprinter',
+    women: {
+      name: 'Gym girlie',
+      tagline: 'Lifts first, runs second.',
+      look: {
+        skin: 'light',
+        hair: 'ponytail',
+        wide: false,
+        shirt: '#e84393',
+        band: '#f7f2ea',
+        wrist: '#f7f2ea',
+        shorts: '#1b1b1b',
+        shoe: '#f8fafc',
+      },
+    },
     look: {
       bg: 'gym',
       skin: 'brown',
@@ -109,32 +136,13 @@ export const RUNNERS = [
     },
   },
   {
-    id: 'gym-girlie',
-    name: 'Gym girlie',
-    tagline: 'Lifts first, runs second.',
-    price: 0,
-    family: 'gym',
-    runsLike: 'sprinter',
-    look: {
-      bg: 'gym',
-      skin: 'light',
-      hair: 'ponytail',
-      hairC: 'black',
-      top: 'singlet',
-      shirt: '#e84393',
-      band: '#f7f2ea',
-      wrist: '#f7f2ea',
-      shorts: '#1b1b1b',
-      shoe: '#f8fafc',
-    },
-  },
-  {
     id: 'street',
     name: 'Street runner',
     tagline: 'Headphones on, no plan B.',
     price: 0,
     family: 'road',
     runsLike: 'weekend-warrior',
+    women: { look: { hair: 'long' } },
     look: {
       bg: 'city',
       skin: 'dark',
@@ -155,6 +163,8 @@ export const RUNNERS = [
     price: 0,
     family: 'fun',
     runsLike: 'comeback-kid',
+    women: { name: 'Old shirt girlie', look: { hair: 'bun' } },
+    men: { name: 'Old shirt guy', look: {} },
     look: {
       bg: 'park',
       skin: 'fair',
@@ -175,6 +185,7 @@ export const RUNNERS = [
     price: 150,
     family: 'road',
     runsLike: 'data-goblin',
+    women: { look: { hair: 'ponytail' } },
     look: {
       bg: 'park',
       skin: 'light',
@@ -197,6 +208,7 @@ export const RUNNERS = [
     price: 150,
     family: 'fun',
     runsLike: 'weekend-warrior',
+    women: { look: { hair: 'long' } },
     look: {
       bg: 'city',
       skin: 'tan',
@@ -219,6 +231,7 @@ export const RUNNERS = [
     price: 0,
     family: 'fun',
     runsLike: 'comeback-kid',
+    men: { look: { hair: 'short', beard: 'stubble' } },
     look: {
       bg: 'home',
       skin: 'brown',
@@ -238,6 +251,7 @@ export const RUNNERS = [
     price: 150,
     family: 'road',
     runsLike: 'diesel',
+    women: { look: { hair: 'bun' } },
     look: {
       bg: 'dawn',
       skin: 'deep',
@@ -260,6 +274,7 @@ export const RUNNERS = [
     price: 150,
     family: 'trail',
     runsLike: 'trail-goat',
+    women: { look: { hair: 'long' } },
     look: {
       bg: 'beach',
       skin: 'fair',
@@ -279,6 +294,7 @@ export const RUNNERS = [
     price: 150,
     family: 'gym',
     runsLike: 'sprinter',
+    women: { look: { hair: 'long' } },
     look: {
       bg: 'track',
       skin: 'light',
@@ -304,6 +320,7 @@ export const RUNNERS = [
     price: 300,
     family: 'road',
     runsLike: 'sprinter',
+    women: { look: { hair: 'ponytail' } },
     look: {
       bg: 'race',
       skin: 'tan',
@@ -326,6 +343,7 @@ export const RUNNERS = [
     price: 300,
     family: 'fun',
     runsLike: 'weekend-warrior',
+    men: { look: { hair: 'short' } },
     look: {
       bg: 'dawn',
       skin: 'light',
@@ -346,6 +364,7 @@ export const RUNNERS = [
     price: 300,
     family: 'fun',
     runsLike: 'weekend-warrior',
+    women: { look: { hair: 'ponytail' } },
     look: {
       bg: 'race',
       skin: 'brown',
@@ -366,6 +385,7 @@ export const RUNNERS = [
     price: 150,
     family: 'fun',
     runsLike: 'weekend-warrior',
+    men: { look: { hair: 'short', beard: 'full' } },
     look: {
       bg: 'park',
       skin: 'dark',
@@ -385,6 +405,7 @@ export const RUNNERS = [
     price: 150,
     family: 'road',
     runsLike: 'diesel',
+    women: { look: { hair: 'ponytail' } },
     look: {
       bg: 'beach',
       skin: 'fair',
@@ -408,6 +429,7 @@ export const RUNNERS = [
     price: 150,
     family: 'trail',
     runsLike: 'diesel',
+    women: { look: { hair: 'long' } },
     look: {
       bg: 'snow',
       skin: 'tan',
@@ -431,6 +453,7 @@ export const RUNNERS = [
     price: 300,
     family: 'road',
     runsLike: 'diesel',
+    women: { look: { hair: 'bun' } },
     look: {
       bg: 'race',
       skin: 'deep',
@@ -451,6 +474,8 @@ export const RUNNERS = [
   family: FamilyId
   runsLike: string
   look: PixelLook
+  women?: Variant
+  men?: Variant
 }[]
 
 export type RunnerId = (typeof RUNNERS)[number]['id']
@@ -462,3 +487,23 @@ export function runnerOf(id: RunnerId): Runner {
   return RUNNERS.find((r) => r.id === id) ?? RUNNERS[0]
 }
 export const isRunnerId = (v: unknown): v is RunnerId => RUNNER_IDS.some((id) => id === v)
+
+/** Women and men see their own variant; anything else (unknown, unspecified) gets the men's. */
+export const variantSex = (sex: unknown): RunnerSex => (sex === 'women' ? 'women' : 'men')
+
+/** The name, tagline and look for this runner in this variant. */
+export function runnerLook(
+  id: RunnerId,
+  sex: unknown,
+): { name: string; tagline: string; look: PixelLook } {
+  const r: (typeof RUNNERS)[number] & { women?: Variant; men?: Variant } = runnerOf(id)
+  const v = variantSex(sex)
+  const o = r[v]
+  const look: PixelLook = { ...r.look, ...o?.look }
+  if (v === 'women') {
+    look.narrow = true
+    delete look.beard
+    delete look.stache
+  }
+  return { name: o?.name ?? r.name, tagline: o?.tagline ?? r.tagline, look }
+}

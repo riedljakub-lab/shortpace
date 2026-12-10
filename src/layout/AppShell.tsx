@@ -145,9 +145,10 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
               {profile ? (
                 <RunnerAvatar
                   runner={profile.look.runner}
+                  sex={profile.sex}
                   level={1}
                   crop="square"
-                  size={48}
+                  size={44}
                   decorative
                 />
               ) : (

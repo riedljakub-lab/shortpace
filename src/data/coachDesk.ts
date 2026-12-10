@@ -4,7 +4,7 @@ import { COACH_DASHBOARD } from '../config/coachDashboard'
 import { addDays, mondayOf, todayIso } from '../domain/dates'
 import type { OverviewInput } from '../domain/coachOverview'
 import type { PlannedSession, WeekPlan } from '../domain/plan'
-import type { Profile, Run } from '../domain/types'
+import type { Profile, Run, Sex } from '../domain/types'
 import { lookFromRow, readAll, readPages, rowsToProfile, rowToRun } from './rows'
 import { loadWeeks, rowsToWeek, weekToRow } from './ledger'
 
@@ -15,6 +15,8 @@ export interface Trainee {
   nickname: string
   realName: string
   look: Look
+  /** Picks the women's or men's runner. Missing when their profile can't be read. */
+  sex?: Sex
 }
 
 export interface TraineePlan {
@@ -59,21 +61,24 @@ const groupBy = (rows: Row[], key: string) => {
   return groups
 }
 
-function toTrainee(account: Row, avatar: Row | undefined): Trainee {
+function toTrainee(account: Row, avatar: Row | undefined, sex: unknown): Trainee {
   return {
     id: String(account.id),
     nickname: String(account.nickname),
     realName: String(account.real_name ?? ''),
     look: avatar ? lookFromRow(avatar) : toLook({}),
+    ...(sex === 'women' || sex === 'men' ? { sex } : {}),
   }
 }
 
 export function createCoachDesk(db: SupabaseClient, coachId: string): CoachDesk {
   const people = async (ids: string[]): Promise<Trainee[]> => {
     if (!ids.length) return []
-    const [accounts, avatars] = await Promise.all([
+    const [accounts, avatars, profiles] = await Promise.all([
       db.from('account').select('id, nickname, real_name').in('id', ids),
       db.from('avatar').select('*').in('account_id', ids),
+      // Only for which runner variant to draw: a failure here must not hide the trainees.
+      db.from('runner_profile').select('account_id, sex').in('account_id', ids),
     ])
     if (accounts.error) throw new Error(accounts.error.message)
     if (avatars.error) throw new Error(avatars.error.message)
@@ -82,6 +87,7 @@ export function createCoachDesk(db: SupabaseClient, coachId: string): CoachDesk 
         toTrainee(
           a,
           (avatars.data as Row[]).find((v) => v.account_id === a.id),
+          ((profiles.data ?? []) as Row[]).find((p) => p.account_id === a.id)?.sex,
         ),
       )
       .sort((a, b) => a.nickname.localeCompare(b.nickname))

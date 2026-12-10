@@ -1,15 +1,13 @@
-import { DISTANCE_CLASSES, distanceClass } from '../../../config/distances'
+import { DISTANCE_CLASSES } from '../../../config/distances'
 import { CLASS_LOCK_DAYS } from '../../../config/profileRules'
 import { RadioCards } from '../../../ui/form'
 import { PaceField } from '../../../ui/PaceField'
+import { DistanceIcon } from '../../../ui/icons'
 import type { StepProps } from '../stepProps'
 
 export function GoalStep({ draft, update, errors }: StepProps) {
-  const target = draft.distanceClass
-    ? `the ${distanceClass(draft.distanceClass).label}`
-    : 'your race'
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
         <RadioCards
           name="distanceClass"
@@ -18,6 +16,7 @@ export function GoalStep({ draft, update, errors }: StepProps) {
             value: d.id,
             label: d.label,
             description: d.blurb,
+            visual: <DistanceIcon km={d.km} width={28} height={28} className="text-accent" />,
           }))}
           value={draft.distanceClass}
           onChange={(distanceClass) => update({ distanceClass })}
@@ -32,7 +31,6 @@ export function GoalStep({ draft, update, errors }: StepProps) {
       <PaceField
         id="goalPace"
         label="Goal pace (min:sec per km)"
-        hint={`The speed you want to hold for ${target}, like 5:30.`}
         value={draft.goalPace}
         onChange={(goalPace) => update({ goalPace })}
         error={errors.goalPace}
