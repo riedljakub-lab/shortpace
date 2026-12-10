@@ -164,145 +164,148 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="flex max-w-2xl flex-col gap-10">
+    <div className="flex max-w-6xl flex-col gap-6">
       <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Settings</h1>
 
-      <AccountCard />
+      {/* Two columns on wide screens, so the page isn't one long scroll. */}
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <AccountCard />
 
-      <section
-        aria-labelledby="data-heading"
-        className="flex flex-col gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-6"
-      >
-        <h2 id="data-heading" className="text-xl font-bold tracking-tight">
-          Your data
-        </h2>
-        <p className="text-muted">
-          {inAccount
-            ? 'Your profile, runs, plan, XP and coins are saved in your account. “Download all my data” gives you everything we hold, including chats. “Export backup” is the file for moving to another device.'
-            : 'Everything stays in this browser. Nothing is sent anywhere. Export a backup to keep it safe or to move to another device.'}
-        </p>
-        <p>
-          <Link
-            to="/profile"
-            className="font-semibold text-accent underline-offset-4 hover:underline"
-          >
-            Edit your profile and runner
-          </Link>
-        </p>
-        {accountsExist ? (
-          <p>
-            <Link
-              to="/privacy"
-              className="font-semibold text-accent underline-offset-4 hover:underline"
-            >
-              Privacy notice
-            </Link>
-            {' · '}
-            <Link
-              to="/terms"
-              className="font-semibold text-accent underline-offset-4 hover:underline"
-            >
-              Terms
-            </Link>
-          </p>
-        ) : null}
-        <p>
-          Runs in Garmin Connect?{' '}
-          <Link
-            to="/import"
-            className="font-semibold text-accent underline-offset-4 hover:underline"
-          >
-            Import them from a CSV export
-          </Link>
-          .
-        </p>
-
-        <div className="flex flex-wrap gap-3">
-          <Button onClick={handleExport}>Export backup</Button>
-          <Button variant="secondary" onClick={() => fileRef.current?.click()}>
-            Import backup
-          </Button>
-          {inAccount ? (
-            <Button variant="secondary" onClick={() => void handleExportAll()} disabled={busy}>
-              Download all my data
-            </Button>
-          ) : null}
-          <input
-            ref={fileRef}
-            type="file"
-            accept="application/json,.json"
-            aria-label="Choose a ShortPace backup file"
-            className="sr-only"
-            tabIndex={-1}
-            onChange={handleFile}
-          />
-        </div>
-
-        {pending ? (
-          <Notice tone="warning">
-            <div className="flex flex-col gap-3">
-              <p>
-                <strong>Replace your data?</strong> This backup from{' '}
-                {formatExportDate(pending.exportedAt)} has{' '}
-                {pending.data.profile ? 'a profile' : 'no profile'} and{' '}
-                {plural(pending.data.runs.length, 'run')}.{' '}
-                {inAccount
-                  ? 'Importing replaces all runs in your account, and your profile if the backup has one. Distance, start date, XP, coins and purchases stay as they are'
-                  : 'Importing replaces everything in this browser'}{' '}
-                ({plural(runs.length, 'run')} now).
-                {pending.skippedRuns
-                  ? ` ${plural(pending.skippedRuns, 'damaged run')} will be skipped.`
-                  : ''}
-              </p>
-              <div className="flex flex-wrap gap-3">
-                <Button onClick={applyImport} disabled={busy}>
-                  {busy ? 'Importing…' : 'Replace my data'}
-                </Button>
-                <Button variant="secondary" onClick={() => setPending(null)}>
-                  Cancel
-                </Button>
-              </div>
-            </div>
-          </Notice>
-        ) : null}
-
-        <div role="status">
-          {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
-        </div>
-      </section>
-
-      {source.invites ? (
         <section
-          aria-labelledby="coach-heading"
+          aria-labelledby="data-heading"
           className="flex flex-col gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-6"
         >
-          <h2 id="coach-heading" className="text-xl font-bold tracking-tight">
-            Your coach
+          <h2 id="data-heading" className="text-xl font-bold tracking-tight">
+            Your data
           </h2>
-          <YourCoach desk={source.invites} />
+          <p className="text-muted">
+            {inAccount
+              ? 'Your profile, runs, plan, XP and coins are saved in your account. “Download all my data” gives you everything we hold, including chats. “Export backup” is the file for moving to another device.'
+              : 'Everything stays in this browser. Nothing is sent anywhere. Export a backup to keep it safe or to move to another device.'}
+          </p>
+          <p>
+            <Link
+              to="/profile"
+              className="font-semibold text-accent underline-offset-4 hover:underline"
+            >
+              Edit your profile and runner
+            </Link>
+          </p>
+          {accountsExist ? (
+            <p>
+              <Link
+                to="/privacy"
+                className="font-semibold text-accent underline-offset-4 hover:underline"
+              >
+                Privacy notice
+              </Link>
+              {' · '}
+              <Link
+                to="/terms"
+                className="font-semibold text-accent underline-offset-4 hover:underline"
+              >
+                Terms
+              </Link>
+            </p>
+          ) : null}
+          <p>
+            Runs in Garmin Connect?{' '}
+            <Link
+              to="/import"
+              className="font-semibold text-accent underline-offset-4 hover:underline"
+            >
+              Import them from a CSV export
+            </Link>
+            .
+          </p>
+
+          <div className="flex flex-wrap gap-3">
+            <Button onClick={handleExport}>Export backup</Button>
+            <Button variant="secondary" onClick={() => fileRef.current?.click()}>
+              Import backup
+            </Button>
+            {inAccount ? (
+              <Button variant="secondary" onClick={() => void handleExportAll()} disabled={busy}>
+                Download all my data
+              </Button>
+            ) : null}
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/json,.json"
+              aria-label="Choose a ShortPace backup file"
+              className="sr-only"
+              tabIndex={-1}
+              onChange={handleFile}
+            />
+          </div>
+
+          {pending ? (
+            <Notice tone="warning">
+              <div className="flex flex-col gap-3">
+                <p>
+                  <strong>Replace your data?</strong> This backup from{' '}
+                  {formatExportDate(pending.exportedAt)} has{' '}
+                  {pending.data.profile ? 'a profile' : 'no profile'} and{' '}
+                  {plural(pending.data.runs.length, 'run')}.{' '}
+                  {inAccount
+                    ? 'Importing replaces all runs in your account, and your profile if the backup has one. Distance, start date, XP, coins and purchases stay as they are'
+                    : 'Importing replaces everything in this browser'}{' '}
+                  ({plural(runs.length, 'run')} now).
+                  {pending.skippedRuns
+                    ? ` ${plural(pending.skippedRuns, 'damaged run')} will be skipped.`
+                    : ''}
+                </p>
+                <div className="flex flex-wrap gap-3">
+                  <Button onClick={applyImport} disabled={busy}>
+                    {busy ? 'Importing…' : 'Replace my data'}
+                  </Button>
+                  <Button variant="secondary" onClick={() => setPending(null)}>
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            </Notice>
+          ) : null}
+
+          <div role="status">
+            {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
+          </div>
         </section>
-      ) : null}
 
-      <section
-        aria-labelledby="danger-heading"
-        className="flex flex-col gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-6"
-      >
-        <h2 id="danger-heading" className="text-xl font-bold tracking-tight">
-          Start over
-        </h2>
-        <p className="text-muted">
-          {inAccount
-            ? 'Deletes all runs in your account. Your profile, login, XP and coins stay.'
-            : 'Deletes your profile, all runs and shop purchases from this browser.'}
-        </p>
-        <div>
-          <Button variant="secondary" className="border-danger text-danger" onClick={deleteAll}>
-            {inAccount ? 'Delete all my runs' : 'Delete all data'}
-          </Button>
-        </div>
-      </section>
+        {source.invites ? (
+          <section
+            aria-labelledby="coach-heading"
+            className="flex flex-col gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-6"
+          >
+            <h2 id="coach-heading" className="text-xl font-bold tracking-tight">
+              Your coach
+            </h2>
+            <YourCoach desk={source.invites} />
+          </section>
+        ) : null}
 
-      <DeleteAccount />
+        <section
+          aria-labelledby="danger-heading"
+          className="flex flex-col gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-6"
+        >
+          <h2 id="danger-heading" className="text-xl font-bold tracking-tight">
+            Start over
+          </h2>
+          <p className="text-muted">
+            {inAccount
+              ? 'Deletes all runs in your account. Your profile, login, XP and coins stay.'
+              : 'Deletes your profile, all runs and shop purchases from this browser.'}
+          </p>
+          <div>
+            <Button variant="secondary" className="border-danger text-danger" onClick={deleteAll}>
+              {inAccount ? 'Delete all my runs' : 'Delete all data'}
+            </Button>
+          </div>
+        </section>
+
+        <DeleteAccount />
+      </div>
     </div>
   )
 }

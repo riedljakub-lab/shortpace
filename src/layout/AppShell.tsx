@@ -84,7 +84,7 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
 
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 pt-4 sm:px-8 sm:pt-6">
         <Link
-          to={coachMode ? '/coach' : '/'}
+          to={status === 'out' ? '/login' : coachMode ? '/coach' : '/'}
           aria-label="ShortPace home"
           className="shrink-0 rounded-md"
         >
@@ -153,15 +153,18 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
               )}
             </NavLink>
           ) : null}
-          {/* Settings is always reachable, even during onboarding (e.g. to import a backup). */}
-          <NavLink
-            to="/settings"
-            aria-label="Settings"
-            title="Settings"
-            className={({ isActive }) => `${ROUND} ${isActive ? 'bg-accent-soft' : ''}`}
-          >
-            <GearIcon width={18} height={18} />
-          </NavLink>
+          {/* Settings is reachable even during onboarding (e.g. to import a backup); logged out
+              where accounts exist, it would only lead back to Log in. */}
+          {status === 'out' ? null : (
+            <NavLink
+              to="/settings"
+              aria-label="Settings"
+              title="Settings"
+              className={({ isActive }) => `${ROUND} ${isActive ? 'bg-accent-soft' : ''}`}
+            >
+              <GearIcon width={18} height={18} />
+            </NavLink>
+          )}
         </div>
       </header>
 

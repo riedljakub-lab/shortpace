@@ -43,8 +43,12 @@ export function CheckEmail({ email, onChangeEmail }: { email: string; onChangeEm
         </a>{' '}
         instead.
       </p>
-      <div role="status">{sent ? <Notice>We sent it again.</Notice> : null}</div>
-      <div role="alert">{problem ? <Notice tone="warning">{problem}</Notice> : null}</div>
+      <div role="status" className="empty:absolute">
+        {sent ? <Notice>We sent it again.</Notice> : null}
+      </div>
+      <div role="alert" className="empty:absolute">
+        {problem ? <Notice tone="warning">{problem}</Notice> : null}
+      </div>
       {captcha.widget}
       <div className="flex flex-wrap gap-3">
         <Button variant="secondary" onClick={() => void resend()} disabled={busy}>
