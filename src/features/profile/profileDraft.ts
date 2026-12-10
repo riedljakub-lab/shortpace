@@ -7,7 +7,7 @@ import { GOAL_STATUS, profileGoalCheck } from '../../domain/goalCheck'
 import { suggestLongRunDay } from '../../domain/longRunDay'
 import { formatPace, parsePace } from '../../domain/pace'
 import type { Profile, Run } from '../../domain/types'
-import { paceError } from '../onboarding/draft'
+import { paceError, realNameError } from '../onboarding/draft'
 
 export interface ProfileDraft {
   nickname: string
@@ -45,11 +45,9 @@ export function draftFrom(p: Profile, account: AccountNames | null): ProfileDraf
 export function validateProfile(d: ProfileDraft, withAccount: boolean): ProfileErrors {
   const e: ProfileErrors = {}
   const nick = d.nickname.trim().length
-  const name = d.realName.trim().length
+  const name = withAccount ? realNameError(d.realName) : undefined
   if (withAccount && (nick < 2 || nick > 24)) e.nickname = 'Enter a nickname of 2 to 24 characters.'
-  if (withAccount && (name < 2 || name > 80)) {
-    e.realName = 'Enter your real name (2 to 80 characters).'
-  }
+  if (name) e.realName = name
   if (!d.sex) e.sex = 'Choose your race category.'
   if (!birthYears(new Date().getFullYear()).includes(d.birthYear)) {
     e.birthYear = 'Choose your birth year.'

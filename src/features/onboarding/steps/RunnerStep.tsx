@@ -3,11 +3,13 @@ import { RunnerAvatar } from '../../../ui/RunnerAvatar'
 import { RaceCategoryField } from '../../profile/RaceCategoryField'
 import { RadioCards, TextField } from '../../../ui/form'
 import type { StepProps } from '../stepProps'
+import { useDragScroll } from '../../../ui/useDragScroll'
 
 const FREE = RUNNERS.filter((r) => r.price === 0)
 const FOR_COINS = RUNNERS.length - FREE.length
 
 export function RunnerStep({ draft, update, errors }: StepProps) {
+  const slider = useDragScroll()
   return (
     <div className="flex flex-col gap-8">
       <TextField
@@ -23,10 +25,12 @@ export function RunnerStep({ draft, update, errors }: StepProps) {
       <RaceCategoryField value={draft.sex} onChange={(sex) => update({ sex })} error={errors.sex} />
       <div className="flex flex-col gap-2">
         <RadioCards
+          scrollRef={slider}
           name="runner"
           legend="Your runner"
           compact
-          className="grid-cols-2 sm:grid-cols-3 lg:grid-cols-4"
+          // One swipeable row: about 2½ runners show on a phone, 4½ on a wide screen.
+          className="snap-x snap-mandatory auto-cols-[37%] grid-flow-col overflow-x-auto overscroll-x-contain p-1 pb-3 sm:auto-cols-[20.5%] [&>label]:snap-start [&>label]:px-2.5 [&>label>span]:pr-0"
           options={FREE.map((r) => ({
             value: r.id,
             label: r.name,

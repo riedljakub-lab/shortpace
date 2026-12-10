@@ -150,7 +150,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
             />
             <TextField
               id="realName"
-              label="Real name"
+              label="Real name (optional)"
               hint="Only you and your coach see it."
               autoComplete="name"
               maxLength={100}

@@ -4,7 +4,6 @@ import { Navigate, useNavigate } from 'react-router'
 import { useAuth } from '../../auth/authContext'
 import { EMPTY_WALLET } from '../../domain/wallet'
 import { useWallet } from '../../wallet/walletContext'
-import { LogoTile, Slogan } from '../../ui/Logo'
 import { Notice } from '../../ui/Notice'
 import { afterSave } from '../../data/dataSource'
 import { useRuns } from '../../runs/runsContext'
@@ -66,7 +65,7 @@ const STEPS: Record<
   },
   confirm: {
     title: 'Almost there',
-    intro: 'Last step. One thing to confirm, then your account is made.',
+    intro: 'Last step. Then your account is made.',
     Component: ConfirmStep,
   },
 }
@@ -138,7 +137,7 @@ export function OnboardingPage() {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (working.current) return // a ref: a fast double press comes before the re-render
-    const found = validateStep(stepId, draft, online)
+    const found = validateStep(stepId, draft)
     if (Object.keys(found).length > 0) return showErrors(found)
     setErrors({})
     setProblem(null)
@@ -207,12 +206,6 @@ export function OnboardingPage() {
       noValidate
       className="mx-auto flex max-w-2xl flex-col gap-6 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-8"
     >
-      {stepIndex === 0 ? (
-        <div className="flex items-center gap-4">
-          <LogoTile size="lg" />
-          <Slogan />
-        </div>
-      ) : null}
       <div>
         <p className="text-xs font-semibold tracking-[0.08em] text-muted uppercase">
           Step {stepIndex + 1} of {steps.length}

@@ -84,7 +84,7 @@ export function createInviteDesk(db: SupabaseClient, me: string): InviteDesk {
       return {
         status: toStatus(row?.status),
         coach: row?.coach_nickname
-          ? { nickname: String(row.coach_nickname), realName: String(row.coach_real_name) }
+          ? { nickname: String(row.coach_nickname), realName: String(row.coach_real_name ?? '') }
           : null,
       }
     },

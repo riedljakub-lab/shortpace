@@ -96,6 +96,7 @@ export function DataStep({
         value={draft.category}
         onChange={(category) => update({ category })}
         error={errors.category}
+        className="grid-cols-2"
       />
       {saved.length && !draft.runs.length ? (
         <div className="flex flex-col gap-3 rounded-lg border border-hairline bg-canvas p-4">
@@ -124,8 +125,16 @@ export function DataStep({
       {draft.hasData ? (
         <div data-invalid={errors.runs ? true : undefined} className="flex flex-col gap-4">
           <p className="text-muted">
-            In Garmin Connect on the web: Activities → All Activities → Export CSV. The file is read
-            here in your browser; only your runs are saved, when you create your account.
+            <a
+              href="https://connect.garmin.com/modern/activities"
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-accent underline"
+            >
+              Open your Garmin activities
+            </a>{' '}
+            and press Export CSV, top right. The file is read here in your browser; only your runs
+            are saved, when you create your account.
           </p>
           <input
             ref={fileRef}
@@ -183,7 +192,7 @@ export function DataStep({
           value={draft.terrain}
           onChange={(terrain) => update({ terrain })}
           error={errors.terrain}
-          className="grid-cols-1 sm:grid-cols-2"
+          className="grid-cols-2"
           compact
         />
       ) : null}

@@ -1,6 +1,7 @@
 import type {
   InputHTMLAttributes,
   ReactNode,
+  Ref,
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from 'react'
@@ -110,7 +111,9 @@ export function RadioCards<T extends string>({
   error,
   className = 'grid-cols-1 sm:grid-cols-2',
   compact = false,
+  scrollRef,
 }: {
+  scrollRef?: Ref<HTMLDivElement>
   name: string
   legend: string
   hideLegend?: boolean
@@ -124,12 +127,12 @@ export function RadioCards<T extends string>({
   const errorId = error ? `${name}-error` : undefined
   return (
     <fieldset
-      className="flex flex-col gap-2"
+      className="flex min-w-0 flex-col gap-2"
       data-invalid={error ? true : undefined}
       aria-describedby={errorId}
     >
       <legend className={hideLegend ? 'sr-only' : 'mb-2 text-sm font-semibold'}>{legend}</legend>
-      <div className={`grid gap-3 ${className}`}>
+      <div ref={scrollRef} className={`grid gap-3 ${className}`}>
         {options.map((option) => (
           <label
             key={option.value}
