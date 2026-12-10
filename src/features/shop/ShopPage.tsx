@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Navigate } from 'react-router'
-import { RUNNERS, runnerOf, type RunnerId } from '../../config/runners'
+import { RUNNERS, runnerLook, type RunnerId } from '../../config/runners'
 import { DISTANCE_CLASSES, distanceClass, type DistanceClassId } from '../../config/distances'
 import { CLASS_SWITCH_COST } from '../../config/economy'
 import { SAFETY_LINE } from '../../config/safety'
@@ -71,7 +71,7 @@ export function ShopPage() {
       setMessage({ tone: 'warning', text: check.message })
       return
     }
-    const done = `${runnerOf(id).name} unlocked. You’re running as them now.`
+    const done = `${runnerLook(id, profile?.sex).name} unlocked. You’re running as them now.`
     if (bank) {
       ask(
         () => changeRunner(id, true),
@@ -88,7 +88,7 @@ export function ShopPage() {
 
   function wear(id: RunnerId) {
     if (busy || !profile) return
-    const done = `You’re running as the ${runnerOf(id).name} now.`
+    const done = `You’re running as the ${runnerLook(id, profile?.sex).name} now.`
     if (bank) {
       ask(() => changeRunner(id, false), done, 'We couldn’t change your runner. Please try again.')
       return
@@ -174,16 +174,24 @@ export function ShopPage() {
             const owned = ownsRunner(wallet, r.id)
             const wearing = profile.look.runner === r.id
             const short = !owned && balance < r.price
+            const { name, tagline } = runnerLook(r.id, profile.sex)
             return (
               <li
                 key={r.id}
-                className={`flex flex-col items-center gap-2 rounded-lg border p-3 text-center ${
+                className={`flex flex-col items-center gap-2 rounded-lg border p-4 text-center ${
                   wearing ? 'border-2 border-accent bg-accent-soft' : 'border-hairline bg-paper'
                 }`}
               >
-                <RunnerAvatar runner={r.id} level={progress.level} size={64} decorative />
-                <p className="font-semibold">{r.name}</p>
-                <p className="text-sm text-muted">{r.tagline}</p>
+                <RunnerAvatar
+                  runner={r.id}
+                  sex={profile.sex}
+                  level={progress.level}
+                  crop="tile"
+                  size={104}
+                  decorative
+                />
+                <p className="font-semibold">{name}</p>
+                <p className="text-sm text-muted">{tagline}</p>
                 <p className="text-sm font-semibold tabular-nums">
                   {r.price === 0 ? 'Free' : owned ? 'Yours' : `${r.price} coins`}
                 </p>
@@ -194,7 +202,7 @@ export function ShopPage() {
                     variant="secondary"
                     size="sm"
                     onClick={() => wear(r.id)}
-                    aria-label={`Pick the ${r.name} to run as`}
+                    aria-label={`Pick the ${name} to run as`}
                   >
                     Pick
                   </Button>
@@ -204,7 +212,7 @@ export function ShopPage() {
                       variant={short ? 'secondary' : 'primary'}
                       size="sm"
                       onClick={() => buy(r.id)}
-                      aria-label={`Unlock the ${r.name} for ${r.price} coins`}
+                      aria-label={`Unlock the ${name} for ${r.price} coins`}
                     >
                       Unlock
                     </Button>

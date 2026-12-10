@@ -1,4 +1,5 @@
 import type { SVGProps } from 'react'
+import slogan from '../assets/shortpace-slogan.svg'
 
 /*
  * The ShortPace mark "Unravel": solid shorts whose hem comes apart into three threads,
@@ -60,12 +61,18 @@ export function Logo({ sub }: { sub?: string }) {
   )
 }
 
-/** Only under the logo lockup: on the cover, sign-in and onboarding. Never on working screens. */
+/**
+ * The secondary logo from the design system: the slogan in three lines over the mark's three
+ * shrinking threads. For sign-in and covers, never beside the icon or on working screens.
+ */
 export function Slogan() {
   return (
-    <p className="font-display text-lg leading-snug font-semibold text-muted">
-      The shorter the shorts,
-      <br /> the faster the pace.
-    </p>
+    <img
+      src={slogan}
+      alt="The shorter the shorts, the faster the pace."
+      width={242}
+      height={100}
+      className="max-w-full"
+    />
   )
 }

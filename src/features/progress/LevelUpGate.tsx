@@ -8,7 +8,15 @@ import { LevelUpMoment } from './LevelUpMoment'
  * First visit: remembers the current level quietly (nothing to celebrate yet).
  * Level went down (regress): remembers quietly too, so coming back up is celebrated again.
  */
-export function LevelUpGate({ level, runner }: { level: number; runner?: RunnerId }) {
+export function LevelUpGate({
+  level,
+  runner,
+  sex,
+}: {
+  level: number
+  runner?: RunnerId
+  sex?: string
+}) {
   const { source } = useData()
   const [lastSeen, setLastSeen] = useState(() => source.lastSeenLevel())
 
@@ -23,6 +31,7 @@ export function LevelUpGate({ level, runner }: { level: number; runner?: RunnerI
       from={lastSeen}
       to={level}
       runner={runner}
+      sex={sex}
       onDone={() => {
         source.setLastSeenLevel(level)
         setLastSeen(level)

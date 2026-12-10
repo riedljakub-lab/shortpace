@@ -33,12 +33,15 @@ export function LevelUpMoment({
   from,
   to,
   runner,
+  sex,
   onDone,
 }: {
   from: number
   to: number
   /** Your runner, drawn before and after. */
   runner?: RunnerId
+  /** Picks the women's or men's runner. */
+  sex?: string
   onDone: () => void
 }) {
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -77,9 +80,16 @@ export function LevelUpMoment({
       </p>
       {runner ? (
         <div aria-hidden="true" className="flex items-end gap-3">
-          <RunnerAvatar runner={runner} level={from} size={64} decorative className="opacity-60" />
+          <RunnerAvatar
+            runner={runner}
+            sex={sex}
+            level={from}
+            size={64}
+            decorative
+            className="opacity-60"
+          />
           <span className="pb-10 text-2xl text-muted">→</span>
-          <RunnerAvatar runner={runner} level={to} size={96} decorative />
+          <RunnerAvatar runner={runner} sex={sex} level={to} size={96} decorative />
         </div>
       ) : null}
       <p>{runner ? familyLine(runner, 'levelUp', to) : 'Snip. Your shorts just got shorter.'}</p>

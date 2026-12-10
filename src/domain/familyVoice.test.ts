@@ -13,7 +13,7 @@ describe('family voice', () => {
     for (const f of FAMILIES) expect(RUNNERS.some((r) => r.family === f.id)).toBe(true)
     expect(familyOf('trail-runner')).toBe('trail')
     expect(familyOf('marathon')).toBe('road')
-    expect(familyOf('gym-girlie')).toBe('gym')
+    expect(familyOf('gym-bro')).toBe('gym')
     expect(familyOf('dog-runner')).toBe('fun')
   })
 

@@ -41,7 +41,14 @@ export function TraineesPage() {
                 to={`/coach/plan/${t.id}`}
                 className="flex items-center gap-4 rounded-xl border border-hairline bg-surface p-4 shadow-card transition-colors hover:border-accent"
               >
-                <RunnerAvatar runner={t.look.runner} level={1} crop="square" size={48} decorative />
+                <RunnerAvatar
+                  runner={t.look.runner}
+                  sex={t.sex}
+                  level={1}
+                  crop="square"
+                  size={44}
+                  decorative
+                />
                 <span className="min-w-0">
                   <span className="block truncate text-lg font-semibold">{t.nickname}</span>{' '}
                   <span className="block truncate text-muted">{t.realName}</span>

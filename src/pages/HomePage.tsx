@@ -53,10 +53,10 @@ export function HomePage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <LevelUpGate level={progress.level} runner={profile.look.runner} />
+      <LevelUpGate level={progress.level} runner={profile.look.runner} sex={profile.sex} />
 
       <PageHead
-        eyebrow={runnerName(profile.look)}
+        eyebrow={runnerName(profile.look, profile.sex)}
         title={`Training for the ${cls.label}`}
         intro={
           <p>
@@ -82,7 +82,14 @@ export function HomePage() {
         coinBalance={coinBalance(progress.coins, wallet)}
         goal={goalProgress(profile, runs, today)}
         goalPaceSec={profile.goalPaceSecPerKm}
-        art={<RunnerAvatar runner={profile.look.runner} level={progress.level} size={96} />}
+        art={
+          <RunnerAvatar
+            runner={profile.look.runner}
+            sex={profile.sex}
+            level={progress.level}
+            size={96}
+          />
+        }
       />
 
       {todaysSession ? (
@@ -118,6 +125,7 @@ export function HomePage() {
       <RunnerTypeCard
         runs={runs}
         look={profile.look}
+        sex={profile.sex}
         heart={heartRateShown(source.kind === 'account')}
       />
 

@@ -1,3 +1,4 @@
+import { GarminExport } from '../../../ui/GarminExport'
 import { useRef, useState, type ChangeEvent } from 'react'
 import { REQUIRED_FIELDS } from '../../../config/importRules'
 import { CATEGORIES, TERRAINS } from '../../../config/terrain'
@@ -10,6 +11,7 @@ import { guessMapping, parseCsvText, type ParsedCsv } from '../../../import/csv'
 import { Button } from '../../../ui/Button'
 import { FieldError, RadioCards } from '../../../ui/form'
 import { Notice } from '../../../ui/Notice'
+import { CategoryIcon } from '../../../ui/icons'
 import { CsvReview, type Mapping } from '../../import/CsvReview'
 import { plural } from '../../import/SkippedList'
 import { newRunId } from '../../log/runDraft'
@@ -92,7 +94,12 @@ export function DataStep({
       <RadioCards
         name="category"
         legend="What do you run?"
-        options={CATEGORIES.map((c) => ({ value: c.id, label: c.name, description: c.tagline }))}
+        options={CATEGORIES.map((c) => ({
+          value: c.id,
+          label: c.name,
+          description: c.tagline,
+          visual: <CategoryIcon category={c.id} width={28} height={28} className="text-accent" />,
+        }))}
         value={draft.category}
         onChange={(category) => update({ category })}
         error={errors.category}
@@ -125,16 +132,8 @@ export function DataStep({
       {draft.hasData ? (
         <div data-invalid={errors.runs ? true : undefined} className="flex flex-col gap-4">
           <p className="text-muted">
-            <a
-              href="https://connect.garmin.com/modern/activities"
-              target="_blank"
-              rel="noreferrer"
-              className="font-semibold text-accent underline"
-            >
-              Open your Garmin activities
-            </a>{' '}
-            and press Export CSV, top right. The file is read here in your browser; only your runs
-            are saved, when you create your account.
+            <GarminExport /> The file is read here in your browser; only your runs are saved, when
+            you create your account.
           </p>
           <input
             ref={fileRef}

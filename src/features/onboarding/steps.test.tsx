@@ -11,7 +11,8 @@ const props = { draft: INITIAL_DRAFT, update: () => undefined, errors: {} }
 
 describe('the phone-friendly steps', () => {
   it('your runner: every free runner is in the row', () => {
-    render(<RunnerStep {...props} />)
+    // Runners show once the race category is chosen: it decides which variant.
+    render(<RunnerStep {...props} draft={{ ...INITIAL_DRAFT, sex: 'women' }} />)
     const row = screen.getByRole('group', { name: 'Your runner' })
     const free = RUNNERS.filter((r) => r.price === 0)
     expect(within(row).getAllByRole('radio')).toHaveLength(free.length)
@@ -32,9 +33,8 @@ describe('the phone-friendly steps', () => {
 
   it('your running: a link straight to the Garmin activities', () => {
     render(<DataStep {...props} draft={{ ...INITIAL_DRAFT, hasData: true }} />)
-    expect(screen.getByRole('link', { name: 'Open your Garmin activities' })).toHaveAttribute(
-      'href',
-      'https://connect.garmin.com/modern/activities',
-    )
+    expect(
+      screen.getByRole('link', { name: 'Open your activities on the Garmin website' }),
+    ).toHaveAttribute('href', 'https://connect.garmin.com/modern/activities')
   })
 })

@@ -35,7 +35,7 @@ export default function DashboardPage() {
           close the tab.
         </Notice>
       ) : null}
-      <LevelUpGate level={progress.level} runner={profile.look.runner} />
+      <LevelUpGate level={progress.level} runner={profile.look.runner} sex={profile.sex} />
     </DashboardView>
   )
 }

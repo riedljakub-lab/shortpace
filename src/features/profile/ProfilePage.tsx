@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../../auth/authContext'
-import { runnerOf } from '../../config/runners'
+import { runnerLook } from '../../config/runners'
 import { distanceClass } from '../../config/distances'
 import { CATEGORIES } from '../../config/terrain'
 import { useData } from '../../data/dataContext'
@@ -14,6 +14,7 @@ import type { Profile } from '../../domain/types'
 import { useProfile } from '../../profile/profileContext'
 import { useRuns } from '../../runs/runsContext'
 import { RunnerAvatar } from '../../ui/RunnerAvatar'
+import { CategoryIcon } from '../../ui/icons'
 import { Button } from '../../ui/Button'
 import { CheckboxChips, RadioCards, TextField } from '../../ui/form'
 import { Notice } from '../../ui/Notice'
@@ -203,7 +204,12 @@ function ProfileForm({ profile }: { profile: Profile }) {
         <RadioCards
           name="category"
           legend="What do you run?"
-          options={CATEGORIES.map((c) => ({ value: c.id, label: c.name, description: c.tagline }))}
+          options={CATEGORIES.map((c) => ({
+            value: c.id,
+            label: c.name,
+            description: c.tagline,
+            visual: <CategoryIcon category={c.id} width={28} height={28} className="text-accent" />,
+          }))}
           value={draft.category}
           onChange={(category) => update({ category })}
         />
@@ -237,10 +243,17 @@ function ProfileForm({ profile }: { profile: Profile }) {
         aria-labelledby="look-heading"
         className="flex items-center gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-6"
       >
-        <RunnerAvatar runner={draft.look.runner} level={1} crop="square" size={72} decorative />
+        <RunnerAvatar
+          runner={draft.look.runner}
+          sex={draft.sex}
+          level={1}
+          crop="square"
+          size={66}
+          decorative
+        />
         <div className="flex min-w-0 flex-col gap-1">
           <h2 id="look-heading" className="text-xl font-bold tracking-tight">
-            Your runner: {runnerOf(draft.look.runner).name}
+            Your runner: {runnerLook(draft.look.runner, draft.sex).name}
           </h2>
           <p className="text-sm text-muted">
             Pick another one, or unlock more with coins, in the{' '}
