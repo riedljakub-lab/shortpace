@@ -63,8 +63,9 @@ export function Logo({ sub }: { sub?: string }) {
 /** Only under the logo lockup: on the cover, sign-in and onboarding. Never on working screens. */
 export function Slogan() {
   return (
-    <p className="font-display text-lg font-semibold text-muted">
-      The shorter the shorts, the faster the pace.
+    <p className="font-display text-lg leading-snug font-semibold text-muted">
+      The shorter the shorts,
+      <br /> the faster the pace.
     </p>
   )
 }

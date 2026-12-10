@@ -54,7 +54,8 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
   // Optional: the app bar also stands alone (before any data is loaded, and in tests).
   const profile = useContext(ProfileContext)?.profile ?? null
   // The mode is in the address, so refresh and Back just work.
-  const coachMode = useLocation().pathname.split('/')[1] === 'coach'
+  const { pathname } = useLocation()
+  const coachMode = pathname.split('/')[1] === 'coach'
   const items = navItemsFor(coachMode, account?.isCoach === true, status !== 'unavailable')
   const { chats } = useChat()
   const unread = unreadIn(chats, coachMode)
@@ -121,12 +122,13 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
         ) : null}
 
         <div className="flex min-w-0 items-center gap-2">
+          {/* Logged out: the other way in. On Log in that's a new account, anywhere else Log in. */}
           {status === 'out' ? (
             <NavLink
-              to="/login"
+              to={pathname === '/login' ? '/onboarding' : '/login'}
               className="rounded-md px-2 py-2 text-sm font-semibold whitespace-nowrap text-accent hover:underline"
             >
-              Log in
+              {pathname === '/login' ? 'New account' : 'Log in'}
             </NavLink>
           ) : null}
           {/* Your runner opens Home, logged in or not. */}

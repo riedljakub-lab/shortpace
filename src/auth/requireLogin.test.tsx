@@ -59,6 +59,26 @@ describe('logged out, where accounts exist', () => {
   })
 })
 
+describe('the header offers the other way in', () => {
+  const at = (path: string) => (
+    <AuthContext value={{ status: 'out', account: null } as unknown as AuthContextValue}>
+      <MemoryRouter initialEntries={[path]}>
+        <AppShell />
+      </MemoryRouter>
+    </AuthContext>
+  )
+  it('on Log in: New account', () => {
+    render(at('/login'))
+    expect(screen.getByRole('link', { name: 'New account' })).toHaveAttribute('href', '/onboarding')
+    expect(screen.queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument()
+  })
+  it.each(['/onboarding', '/reset', '/privacy'])('on %s: Log in', (path) => {
+    render(at(path))
+    expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login')
+    expect(screen.queryByRole('link', { name: 'New account' })).not.toBeInTheDocument()
+  })
+})
+
 describe('runs saved in this browser before accounts', () => {
   const login = () =>
     render(

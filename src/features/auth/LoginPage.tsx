@@ -41,8 +41,8 @@ export function LoginPage() {
   if (status === 'in') return <Navigate to="/" replace />
 
   return (
-    <section className="mx-auto flex max-w-md flex-col gap-6 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-8">
-      <div className="flex flex-col gap-3">
+    <section className="mx-auto flex max-w-md flex-col gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:gap-6 sm:p-8">
+      <div className="flex items-center gap-4">
         <LogoTile size="lg" />
         <Slogan />
       </div>
