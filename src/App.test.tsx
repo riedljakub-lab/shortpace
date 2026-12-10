@@ -55,7 +55,7 @@ function goToRealityCheck({
 
   expect(heading('Age and schedule')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /^Birth year/ }))
-  fireEvent.click(screen.getByRole('option', { name: String(new Date().getFullYear() - 37) }))
+  fireEvent.click(screen.getByRole('button', { name: String(new Date().getFullYear() - 37) }))
   expect(screen.getByRole('status')).toHaveTextContent('Your age category: M35')
   for (const day of ['Tuesday', 'Thursday', 'Saturday']) {
     fireEvent.click(screen.getByRole('checkbox', { name: day }))

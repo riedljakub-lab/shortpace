@@ -2,14 +2,24 @@ import { RUNNERS, runnerLook } from '../../../config/runners'
 import { RunnerAvatar } from '../../../ui/RunnerAvatar'
 import { RaceCategoryField } from '../../profile/RaceCategoryField'
 import { RadioCards, TextField } from '../../../ui/form'
-import { useDragScroll } from '../../../ui/useDragScroll'
+import { isTouch } from '../../../ui/touch'
 import type { RunnerId } from '../../../config/runners'
 import type { StepProps } from '../stepProps'
 
 const FREE = RUNNERS.filter((r) => r.price === 0)
 
-/** One swipeable row: about 2½ runners show on a phone, 4½ on a wide screen. */
-function RunnerRow({
+const SWIPE_ROW =
+  'snap-x snap-mandatory auto-cols-[37%] grid-flow-col overflow-x-auto overscroll-x-contain p-1 pb-3 sm:auto-cols-[20.5%] [&>label]:snap-start [&>label]:px-0.5'
+const GRID = 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'
+
+/** Coming back to the step, the chosen runner is on screen, not off the end of the row. */
+function showChosen(row: HTMLDivElement | null) {
+  const card = row?.querySelector<HTMLElement>('input:checked')?.closest('label')
+  if (row && card) row.scrollLeft = card.offsetLeft - row.offsetLeft
+}
+
+/** A swipeable row for fingers (about 2½ runners on a phone), a plain grid for a mouse. */
+function Runners({
   sex,
   value,
   onChange,
@@ -18,14 +28,14 @@ function RunnerRow({
   value: RunnerId
   onChange: (runner: RunnerId) => void
 }) {
-  const slider = useDragScroll()
+  const swipe = isTouch()
   return (
     <RadioCards
-      scrollRef={slider}
+      scrollRef={swipe ? showChosen : undefined}
       name="runner"
       legend="Your runner"
       tile
-      className="snap-x snap-mandatory auto-cols-[37%] grid-flow-col overflow-x-auto overscroll-x-contain p-1 pb-3 sm:auto-cols-[20.5%] [&>label]:snap-start [&>label]:px-0.5"
+      className={swipe ? SWIPE_ROW : GRID}
       options={FREE.map((r) => {
         const v = runnerLook(r.id, sex)
         return {
@@ -76,7 +86,7 @@ export function RunnerStep({ draft, update, errors }: StepProps) {
               <p className="text-muted">{picked.tagline}</p>
             </div>
           </div>
-          <RunnerRow
+          <Runners
             sex={sex}
             value={draft.look.runner}
             onChange={(runner) => update({ look: { runner } })}

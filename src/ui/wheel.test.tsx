@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PaceField } from './PaceField'
 
 function Pace({ start = '' }: { start?: string }) {
@@ -16,7 +16,18 @@ function Pace({ start = '' }: { start?: string }) {
 const input = () => screen.getByRole('textbox', { name: 'Goal pace' })
 const wheel = (name: string) => screen.getByRole('listbox', { name })
 
+/** A phone (finger) or a laptop (mouse). */
+function pointer(coarse: boolean) {
+  window.matchMedia = (() => ({ matches: coarse })) as unknown as typeof window.matchMedia
+}
+const original = window.matchMedia
+afterEach(() => {
+  window.matchMedia = original
+})
+
 describe('the pace wheel', () => {
+  beforeEach(() => pointer(true))
+
   it('opens on a tap instead of the phone keyboard', () => {
     render(<Pace />)
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
@@ -62,5 +73,27 @@ describe('the pace wheel', () => {
     render(<Pace />)
     fireEvent.change(input(), { target: { value: '5:15' } })
     expect(screen.getByRole('status')).toHaveTextContent('5:15')
+  })
+})
+
+describe('the pace with a mouse', () => {
+  beforeEach(() => pointer(false))
+
+  it('has no wheel: type it, or nudge it five seconds at a time', () => {
+    render(<Pace />)
+    fireEvent.click(input())
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '5 s faster' }))
+    expect(screen.getByRole('status')).toHaveTextContent('5:30') // empty: start there
+    fireEvent.click(screen.getByRole('button', { name: '5 s faster' }))
+    expect(screen.getByRole('status')).toHaveTextContent('5:25')
+    fireEvent.click(screen.getByRole('button', { name: '5 s slower' }))
+    expect(screen.getByRole('status')).toHaveTextContent('5:30')
+  })
+
+  it('stays inside the limits', () => {
+    render(<Pace start="15:00" />)
+    fireEvent.click(screen.getByRole('button', { name: '5 s slower' }))
+    expect(screen.getByRole('status')).toHaveTextContent('15:00')
   })
 })
