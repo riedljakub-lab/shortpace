@@ -102,6 +102,8 @@ export function VoiceComposer({
           <p className="font-semibold">
             Your voice message ({voiceLength(state.recording.seconds)})
           </p>
+          {/* A recording of your own voice, no transcript to caption. */}
+          {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
           <audio
             controls
             src={state.recording.url}

@@ -9,6 +9,8 @@ import { guessMapping, parseCsvText, type ParsedCsv } from '../../import/csv'
 import { useData } from '../../data/dataContext'
 import { afterSave } from '../../data/dataSource'
 import { useProfile } from '../../profile/profileContext'
+import { heartRateShown } from '../../config/privacy'
+import { heartRateLeftOut, withoutHeartRate } from '../../domain/heartRate'
 import { personalMaxHr } from '../../domain/intensity'
 import { useRuns } from '../../runs/runsContext'
 import { CsvReview, type Mapping } from './CsvReview'
@@ -20,7 +22,13 @@ import { newRunId } from '../log/runDraft'
 type Stage =
   | { kind: 'choose' }
   | { kind: 'map'; id: string; csv: ParsedCsv }
-  | { kind: 'done'; imported: number; skipped: SkippedRow[]; saved: boolean }
+  | {
+      kind: 'done'
+      imported: number
+      skipped: SkippedRow[]
+      saved: boolean
+      leftOut: string | null
+    }
 
 export function ImportPage() {
   const { runs, addRuns } = useRuns()
@@ -68,6 +76,7 @@ export function ImportPage() {
         })
       : null
 
+  const heart = heartRateShown(source.kind === 'account')
   const now = useAchievements(source.weeks)
   const [before, setBefore] = useState<Achievements | null>(null)
 
@@ -85,9 +94,10 @@ export function ImportPage() {
             age: profile?.age,
           })
     attempt.current = { key, plan: final }
+    const kept = heart ? { runs: final.runs, stripped: 0 } : withoutHeartRate(final.runs)
     setBusy(true)
     setBefore(now)
-    afterSave(addRuns(final.runs), (saved) => {
+    afterSave(addRuns(kept.runs), (saved) => {
       setBusy(false)
       if (!saved && source.kind === 'account') {
         setError('We couldn’t save these runs. Nothing was lost; please try again.')
@@ -95,7 +105,13 @@ export function ImportPage() {
       }
       attempt.current = null
       setError(null)
-      setStage({ kind: 'done', imported: final.runs.length, skipped: final.skipped, saved })
+      setStage({
+        kind: 'done',
+        imported: final.runs.length,
+        skipped: final.skipped,
+        saved,
+        leftOut: heartRateLeftOut(kept.stripped),
+      })
     })
   }
 
@@ -148,14 +164,18 @@ export function ImportPage() {
             unit={unit}
             setUnit={setUnit}
             plan={plan}
-            maxHr={profile && plan ? personalMaxHr(profile.age, [...runs, ...plan.runs]) : null}
+            maxHr={
+              heart && profile && plan ? personalMaxHr(profile.age, [...runs, ...plan.runs]) : null
+            }
+            heart={heart}
             verb="import"
             busy={busy}
             onAccept={handleImport}
           >
             <p className="text-sm text-muted">
-              Type and effort are estimated from the title, distance and heart rate. Imported runs
-              count for your charts and levels; only runs since you started earn XP and coins.
+              Type and effort are estimated from the title, distance{heart ? ' and heart rate' : ''}
+              . Imported runs count for your charts and levels; only runs since you started earn XP
+              and coins.
             </p>
             <div>{chooseButton('Choose another file', 'secondary')}</div>
           </CsvReview>
@@ -167,6 +187,7 @@ export function ImportPage() {
           <h2 id="done-heading" className="text-xl font-bold tracking-tight">
             Imported {plural(stage.imported, 'run')}
           </h2>
+          {stage.leftOut ? <Notice>{stage.leftOut}</Notice> : null}
           {!stage.saved ? (
             <Notice tone="warning">
               This browser didn’t let us save them (private mode?). They’ll be gone when you close

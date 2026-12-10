@@ -88,7 +88,13 @@ const auth = (userId: string | null, over: Partial<AuthContextValue> = {}): Auth
   retry: () => undefined,
   logIn: async () => null,
   logOut: async () => null,
-  createAccount: async () => ({ error: null, loginExists: true }),
+  deleteAccount: async () => null,
+  createAccount: async () => ({ error: null }),
+  signUp: async () => ({ error: null, needsConfirmation: false }),
+  resendConfirmation: async () => null,
+  sendReset: async () => null,
+  recovering: false,
+  setNewPassword: async () => null,
   leaveOnboarding: () => undefined,
   nicknameFree: async () => true,
   ...over,
@@ -222,10 +228,12 @@ describe('account data', () => {
     expect(runToRow(sampleRun()).elevation_gain_m).toBeNull()
   })
 
-  it('carries max beats both ways, and old rows have none', () => {
+  it('reads beats from old rows, and never sends any', () => {
     expect(rowToRun(runRow(1, 'a', { avg_hr: 150, max_hr: 180 }))?.maxHeartRate).toBe(180)
     expect(rowToRun(runRow(1, 'a', { max_hr: null }))).not.toHaveProperty('maxHeartRate')
-    expect(runToRow(sampleRun({ maxHeartRate: 180 })).max_hr).toBe(180)
+    // Beta without health data: reading still works, but nothing is sent.
+    expect(runToRow(sampleRun({ avgHeartRate: 150, maxHeartRate: 180 })).max_hr).toBeNull()
+    expect(runToRow(sampleRun({ avgHeartRate: 150, maxHeartRate: 180 })).avg_hr).toBeNull()
     expect(runToRow(sampleRun()).max_hr).toBeNull()
   })
 

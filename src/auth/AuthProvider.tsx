@@ -1,8 +1,25 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AuthContext, type Account, type AuthContextValue, type CreateResult } from './authContext'
+import {
+  AuthContext,
+  type Account,
+  type AuthContextValue,
+  type CreateResult,
+  type SignUpResult,
+} from './authContext'
 import { todayIso } from '../domain/dates'
 import { supabase } from './supabase'
+
+/** Where emailed links lead back to: the app's front door (the router reads what follows `#`). */
+function appUrl(): string {
+  return `${window.location.origin}${import.meta.env.BASE_URL}`
+}
+
+function passwordMessage(code: string | undefined): string {
+  if (code === 'same_password') return 'Choose a password you haven’t used for this login.'
+  if (code === 'weak_password') return 'That password is too weak. Please choose a longer one.'
+  return 'We couldn’t change your password. Please try again.'
+}
 
 function signUpMessage(code: string | undefined): string {
   if (code === 'user_already_exists' || code === 'email_exists') {
@@ -31,6 +48,7 @@ export function AuthProvider({
     failed: boolean
   } | null>(null)
   const [attempt, setAttempt] = useState(0)
+  const [recovering, setRecovering] = useState(false)
 
   // While creating an account, the new login stays hidden until the account exists. Otherwise
   // the whole app would switch person half-way and the onboarding answers would be gone.
@@ -40,9 +58,11 @@ export function AuthProvider({
   useEffect(() => {
     if (!client) return
     // Fires once with the saved session, then on every login and logout (other tabs too).
-    const { data } = client.auth.onAuthStateChange((_event, session) => {
+    const { data } = client.auth.onAuthStateChange((event, session) => {
       sessionUser.current = session?.user.id ?? null
       if (!creating.current) setUserId(sessionUser.current)
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true)
+      if (event === 'SIGNED_OUT') setRecovering(false)
     })
     return () => data.subscription.unsubscribe()
   }, [client])
@@ -93,26 +113,72 @@ export function AuthProvider({
     [client],
   )
 
-  const createAccount = useCallback(
-    async (
-      details: object,
-      login: { email: string; password: string } | null,
-    ): Promise<CreateResult> => {
-      if (!client) {
-        return { error: 'Accounts aren’t available in this build.', loginExists: false }
-      }
+  const signUp = useCallback(
+    async (email: string, password: string): Promise<SignUpResult> => {
+      if (!client)
+        return { error: 'Accounts aren’t available in this build.', needsConfirmation: false }
+      // Set before asking: a server without email checks answers with a session straight away,
+      // and that new login must stay hidden until the account exists.
       creating.current = true
-      if (login && !sessionUser.current) {
-        const { data, error } = await client.auth.signUp({
-          email: login.email.trim(),
-          password: login.password,
-        })
-        if (error || !data.session) {
-          creating.current = false
-          return { error: signUpMessage(error?.code), loginExists: false }
-        }
-        sessionUser.current = data.session.user.id
+      const { data, error } = await client.auth.signUp({
+        email: email.trim(),
+        password,
+        options: { emailRedirectTo: appUrl() },
+      })
+      if (error) {
+        creating.current = false
+        return { error: signUpMessage(error.code), needsConfirmation: false }
       }
+      if (data.session) {
+        sessionUser.current = data.session.user.id
+        return { error: null, needsConfirmation: false }
+      }
+      creating.current = false
+      // Also the answer for an address that already has a login: nobody can probe who does.
+      return { error: null, needsConfirmation: true }
+    },
+    [client],
+  )
+
+  const resendConfirmation = useCallback(
+    async (email: string) => {
+      if (!client) return 'Accounts aren’t available in this build.'
+      const { error } = await client.auth.resend({
+        type: 'signup',
+        email: email.trim(),
+        options: { emailRedirectTo: appUrl() },
+      })
+      return error ? 'We couldn’t send the email. Please try again in a minute.' : null
+    },
+    [client],
+  )
+
+  const sendReset = useCallback(
+    async (email: string) => {
+      if (!client) return 'Login isn’t available in this build.'
+      const { error } = await client.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: appUrl(),
+      })
+      return error ? 'We couldn’t send the email. Please try again in a minute.' : null
+    },
+    [client],
+  )
+
+  const setNewPassword = useCallback(
+    async (password: string) => {
+      if (!client) return 'Login isn’t available in this build.'
+      const { error } = await client.auth.updateUser({ password })
+      if (error) return passwordMessage(error.code)
+      setRecovering(false)
+      return null
+    },
+    [client],
+  )
+
+  const createAccount = useCallback(
+    async (details: object): Promise<CreateResult> => {
+      if (!client) return { error: 'Accounts aren’t available in this build.' }
+      creating.current = true
       const { error } = await client.rpc('create_account', {
         p: details,
         p_today: todayIso(),
@@ -124,7 +190,6 @@ export function AuthProvider({
           error: nicknameTaken
             ? 'That nickname was just taken. Please choose another.'
             : 'We couldn’t create your account. Your answers are still here; please try again.',
-          loginExists: true,
           nicknameTaken,
         }
       }
@@ -132,7 +197,7 @@ export function AuthProvider({
       setLoaded(null)
       setAttempt((a) => a + 1)
       setUserId(sessionUser.current)
-      return { error: null, loginExists: true }
+      return { error: null }
     },
     [client],
   )
@@ -158,6 +223,22 @@ export function AuthProvider({
     return error ? 'We couldn’t log you out. Please try again.' : null
   }, [client])
 
+  const deleteAccount = useCallback(
+    async (nickname: string) => {
+      if (!client) return 'Accounts aren’t available here.'
+      const { error } = await client.rpc('delete_my_account', { p_nickname: nickname })
+      if (error) {
+        return error.code === '22023'
+          ? 'That isn’t your nickname. Nothing was deleted.'
+          : 'We couldn’t delete your account. Nothing was deleted. Please try again.'
+      }
+      // The login is gone on the server; forget the session here too.
+      await client.auth.signOut({ scope: 'local' })
+      return null
+    },
+    [client],
+  )
+
   // Never show the previous user's account while the next one loads.
   const ready = Boolean(userId) && loaded?.userId === userId
   let status: AuthContextValue['status'] = 'loading'
@@ -173,12 +254,34 @@ export function AuthProvider({
       account,
       retry,
       logIn,
+      signUp,
+      resendConfirmation,
       createAccount,
+      sendReset,
+      recovering,
+      setNewPassword,
       leaveOnboarding,
       nicknameFree,
       logOut,
+      deleteAccount,
     }),
-    [status, userId, account, retry, logIn, createAccount, leaveOnboarding, nicknameFree, logOut],
+    [
+      status,
+      userId,
+      account,
+      retry,
+      logIn,
+      signUp,
+      resendConfirmation,
+      createAccount,
+      sendReset,
+      recovering,
+      setNewPassword,
+      leaveOnboarding,
+      nicknameFree,
+      logOut,
+      deleteAccount,
+    ],
   )
   return <AuthContext value={value}>{children}</AuthContext>
 }

@@ -9,6 +9,7 @@ import { longestRecentKm } from '../../domain/history'
 import { formatDuration, formatKm, formatPace, paceFromTime, parseKm } from '../../domain/pace'
 import type { Run } from '../../domain/types'
 import { useProfile } from '../../profile/profileContext'
+import { heartRateShown } from '../../config/privacy'
 import { useData } from '../../data/dataContext'
 import { afterSave } from '../../data/dataSource'
 import { useRuns } from '../../runs/runsContext'
@@ -82,7 +83,8 @@ export function LogPage() {
   const paidNow =
     reward && now && (source.kind === 'browser' || now.events !== reward.before.events)
   const pace = livePace(draft)
-  const maxHr = profile ? personalMaxHr(profile.age, runs) : null
+  const showHr = heartRateShown(source.kind === 'account')
+  const maxHr = showHr && profile ? personalMaxHr(profile.age, runs) : null
   const intensity = profile ? liveIntensity(draft, profile.age, runs, today) : null
 
   /** Spike guard: compares a distance with the longest run in the 30 days before `date`. */
@@ -301,26 +303,30 @@ export function LogPage() {
                 error={errors.climbM}
                 className="max-w-40"
               />
-              <TextField
-                id="run-hr"
-                label="Average heart rate (bpm)"
-                inputMode="numeric"
-                autoComplete="off"
-                value={draft.avgHeartRate}
-                onChange={(e) => update({ avgHeartRate: e.target.value })}
-                error={errors.avgHeartRate}
-                className="max-w-40"
-              />
-              <TextField
-                id="run-max-hr"
-                label="Highest heart rate (bpm)"
-                inputMode="numeric"
-                autoComplete="off"
-                value={draft.maxHeartRate}
-                onChange={(e) => update({ maxHeartRate: e.target.value })}
-                error={errors.maxHeartRate}
-                className="max-w-40"
-              />
+              {showHr ? (
+                <>
+                  <TextField
+                    id="run-hr"
+                    label="Average heart rate (bpm)"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={draft.avgHeartRate}
+                    onChange={(e) => update({ avgHeartRate: e.target.value })}
+                    error={errors.avgHeartRate}
+                    className="max-w-40"
+                  />
+                  <TextField
+                    id="run-max-hr"
+                    label="Highest heart rate (bpm)"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={draft.maxHeartRate}
+                    onChange={(e) => update({ maxHeartRate: e.target.value })}
+                    error={errors.maxHeartRate}
+                    className="max-w-40"
+                  />
+                </>
+              ) : null}
               <p aria-live="polite" className="text-sm empty:hidden">
                 {intensity ? (
                   <>
@@ -384,7 +390,13 @@ export function LogPage() {
         <h2 id="runs-heading" className="text-xl font-bold">
           Your runs {runs.length ? <span className="text-muted">({runs.length})</span> : null}
         </h2>
-        <RunList runs={runs} maxHr={maxHr} spikeRunIds={spikeRunIds} onDelete={handleDelete} />
+        <RunList
+          runs={runs}
+          maxHr={maxHr}
+          showHeartRate={showHr}
+          spikeRunIds={spikeRunIds}
+          onDelete={handleDelete}
+        />
       </section>
     </div>
   )

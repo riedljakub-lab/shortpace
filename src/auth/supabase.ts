@@ -17,5 +17,10 @@ function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit) {
 /** Null when no backend is configured (tests, or the old single-user build). */
 export const supabase =
   typeof url === 'string' && url && typeof key === 'string' && key
-    ? createClient(url, key, { global: { fetch: fetchWithTimeout } })
+    ? createClient(url, key, {
+        // PKCE: emailed links come back as `?code=…`. The default puts the tokens after a `#`,
+        // which the hash router would read as a page address.
+        auth: { flowType: 'pkce' },
+        global: { fetch: fetchWithTimeout },
+      })
     : null

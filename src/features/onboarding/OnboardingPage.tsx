@@ -22,7 +22,9 @@ import {
   type StepId,
 } from './draft'
 import type { StepProps } from './stepProps'
+import { CheckEmail } from './CheckEmail'
 import { CheckStep } from './steps/CheckStep'
+import { ConfirmStep } from './steps/ConfirmStep'
 import { DataStep } from './steps/DataStep'
 import { FitnessStep } from './steps/FitnessStep'
 import { GoalStep } from './steps/GoalStep'
@@ -35,7 +37,7 @@ const STEPS: Record<
   {
     title: string
     intro?: string
-    Component: ComponentType<StepProps & { loginExists: boolean; online: boolean }>
+    Component: ComponentType<StepProps & { online: boolean }>
   }
 > = {
   runner: {
@@ -58,8 +60,13 @@ const STEPS: Record<
   },
   login: {
     title: 'Create your login',
-    intro: 'Last step. After this, your runner is yours on any device.',
+    intro: 'First, your login. After this, your runner is yours on any device.',
     Component: LoginStep,
+  },
+  confirm: {
+    title: 'Almost there',
+    intro: 'Last step. One thing to confirm, then your account is made.',
+    Component: ConfirmStep,
   },
 }
 
@@ -67,17 +74,22 @@ export function OnboardingPage() {
   const { profile, saveProfile } = useProfile()
   const { addRuns } = useRuns()
   const { saveWallet } = useWallet()
-  const { status, createAccount, leaveOnboarding, nicknameFree } = useAuth()
+  const { status, signUp, createAccount, leaveOnboarding, nicknameFree } = useAuth()
   // Without a backend (tests, the public demo) answers stay in this browser and there's no login.
   const online = status === 'out' || status === 'in'
   const [busy, setBusy] = useState(false)
   const working = useRef(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [saveFailed, setSaveFailed] = useState(false)
-  const [loginExists, setLoginExists] = useState(status === 'in')
+  // Made a login here without email checks, or logged in already (maybe by the emailed link,
+  // opened in another tab). Either way there is no login left to make.
+  const [loginMade, setLoginMade] = useState(false)
+  const loginExists = loginMade || status === 'in'
+  // The address a confirmation link was sent to, while we wait for it to be clicked.
+  const [waitingFor, setWaitingFor] = useState<string | null>(null)
   const navigate = useNavigate()
   const [draft, setDraft] = useState<OnboardingDraft>(INITIAL_DRAFT)
-  const steps = stepsFor(draft, online)
+  const steps = stepsFor(draft, online, loginExists)
   const [stepIndex, setStepIndex] = useState(0)
   const [errors, setErrors] = useState<DraftErrors>({})
   const formRef = useRef<HTMLFormElement>(null)
@@ -98,6 +110,9 @@ export function OnboardingPage() {
   // Already onboarded (e.g. typed the URL): no second chance to change class during the lock.
   // Logged out with a backend, old data in this browser doesn't stop you making an account.
   if (profile && status !== 'out') return <Navigate to="/" replace state={{ saveFailed }} />
+  if (waitingFor && !loginExists) {
+    return <CheckEmail email={waitingFor} onChangeEmail={() => setWaitingFor(null)} />
+  }
 
   const stepId = steps[stepIndex] ?? 'runner'
   const { title, intro, Component } = STEPS[stepId]
@@ -121,10 +136,6 @@ export function OnboardingPage() {
     event.preventDefault()
     if (working.current) return // a ref: a fast double press comes before the re-render
     const found = validateStep(stepId, draft, online)
-    if (loginExists) {
-      delete found.email
-      delete found.password
-    }
     if (Object.keys(found).length > 0) return showErrors(found)
     setErrors({})
     setProblem(null)
@@ -137,6 +148,7 @@ export function OnboardingPage() {
     setBusy(true)
     try {
       if (isLast) await finishOnline()
+      else if (stepId === 'login') await makeLogin()
       else if (stepId === 'runner' && !(await nicknameFree(draft.nickname.trim()))) {
         setBusy(false)
         showErrors({ nickname: 'That nickname is taken. Please choose another.' })
@@ -149,15 +161,21 @@ export function OnboardingPage() {
     }
   }
 
+  /** Step one. The steps list shrinks once the login exists, so the index stays at 0. */
+  async function makeLogin() {
+    const result = await signUp(draft.email, draft.password)
+    if (result.error) return setProblem(result.error)
+    update({ password: '' }) // never keep a password around
+    if (result.needsConfirmation) setWaitingFor(draft.email.trim())
+    else setLoginMade(true)
+  }
+
   async function finishOnline() {
-    const login = loginExists ? null : { email: draft.email, password: draft.password }
-    const result = await createAccount(draftToAccount(draft), login)
-    setLoginExists(result.loginExists)
-    if (result.loginExists) update({ password: '' }) // never keep a password around
+    const result = await createAccount(draftToAccount(draft))
     if (!result.error) {
       void navigate('/', { replace: true })
     } else if (result.nicknameTaken) {
-      setStepIndex(0)
+      setStepIndex(steps.indexOf('runner'))
       setErrors({ nickname: result.error })
     } else setProblem(result.error)
   }
@@ -213,13 +231,7 @@ export function OnboardingPage() {
         {intro ? <p className="mt-2 text-muted">{intro}</p> : null}
       </header>
 
-      <Component
-        draft={draft}
-        update={update}
-        errors={errors}
-        loginExists={loginExists}
-        online={online}
-      />
+      <Component draft={draft} update={update} errors={errors} online={online} />
 
       <div role="alert">{problem ? <Notice tone="warning">{problem}</Notice> : null}</div>
 

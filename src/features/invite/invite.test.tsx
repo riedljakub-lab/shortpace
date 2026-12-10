@@ -95,7 +95,7 @@ describe('the accept screen', () => {
     expect(desk.preview).toHaveBeenCalledWith(CODE)
     expect(screen.getByText(/wants to coach you/)).toHaveTextContent('Cora (Cora Real)')
     for (const text of [
-      /heart rate, climbing and notes/,
+      /distance, time, climbing and notes/,
       /birth year and goal/,
       /email and password/,
       /XP, coins/,
@@ -103,6 +103,7 @@ describe('the accept screen', () => {
     ]) {
       expect(screen.getByText(text)).toBeInTheDocument()
     }
+    expect(screen.queryByText(/heart rate/i)).not.toBeInTheDocument()
     expect(screen.getByRole('checkbox')).not.toBeChecked()
     expect(desk.accept).not.toHaveBeenCalled()
   })

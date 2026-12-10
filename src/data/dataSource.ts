@@ -36,6 +36,8 @@ export interface Bank {
   switchDistance(to: DistanceClassId): Promise<boolean>
   /** Account, avatar and profile together, or nothing. */
   updateProfile(changes: object): Promise<ProfileSaved>
+  /** Everything held about this person, as one JSON-able object. null = couldn't reach it. */
+  exportAll(): Promise<object | null>
 }
 
 /** One person's data, wherever it lives. Screens never know which kind they use. */

@@ -1,12 +1,22 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useContext, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
+import { heartRateShown } from '../../config/privacy'
+import { heartRateLeftOut, withoutHeartRate } from '../../domain/heartRate'
+import { AuthContext } from '../../auth/authContext'
 import { useData } from '../../data/dataContext'
 import { afterSave } from '../../data/dataSource'
 import { YourCoach } from '../invite/YourCoach'
 import { AccountCard } from '../auth/AccountCard'
+import { DeleteAccount } from '../auth/DeleteAccount'
 import { useProfile } from '../../profile/profileContext'
 import { useRuns } from '../../runs/runsContext'
-import { backupFileName, buildBackup, parseBackup, type ImportResult } from '../../storage/backup'
+import {
+  backupFileName,
+  exportFileName,
+  buildBackup,
+  parseBackup,
+  type ImportResult,
+} from '../../storage/backup'
 import { EMPTY_WALLET } from '../../domain/wallet'
 import { useWallet } from '../../wallet/walletContext'
 import { Button } from '../../ui/Button'
@@ -29,6 +39,9 @@ function formatExportDate(iso: string): string {
 export function SettingsPage() {
   const { source, reload } = useData()
   const inAccount = source.kind === 'account'
+  // The privacy notice and terms exist only where there are accounts.
+  const authStatus = useContext(AuthContext)?.status
+  const accountsExist = authStatus !== undefined && authStatus !== 'unavailable'
   const [busy, setBusy] = useState(false)
   const { profile, saveProfile, deleteProfile } = useProfile()
   const { runs, replaceAll } = useRuns()
@@ -46,9 +59,11 @@ export function SettingsPage() {
   const [pending, setPending] = useState<ReadyImport | null>(null)
   const [message, setMessage] = useState<{ tone: 'info' | 'warning'; text: string } | null>(() => {
     // Account data reloads after an import, so the confirmation travels with the page.
-    const imported = (location.state as { imported?: unknown } | null)?.imported
+    const state = location.state as { imported?: unknown; leftOut?: unknown } | null
+    const imported = state?.imported
+    const leftOut = typeof state?.leftOut === 'string' ? ` ${state.leftOut}` : ''
     return typeof imported === 'number'
-      ? { tone: 'info', text: `Imported ${plural(imported, 'run')}.` }
+      ? { tone: 'info', text: `Imported ${plural(imported, 'run')}.${leftOut}` }
       : null
   })
 
@@ -56,6 +71,20 @@ export function SettingsPage() {
     const backup = buildBackup({ profile, runs, wallet })
     downloadTextFile(backupFileName(), JSON.stringify(backup, null, 2))
     setMessage({ tone: 'info', text: `Backup downloaded with ${plural(runs.length, 'run')}.` })
+  }
+
+  async function handleExportAll() {
+    if (busy || !source.bank) return
+    setBusy(true)
+    const all = await source.bank.exportAll().catch(() => null)
+    if (!mounted.current) return
+    setBusy(false)
+    if (!all) {
+      setMessage({ tone: 'warning', text: 'We couldn’t get your data. Please try again.' })
+      return
+    }
+    downloadTextFile(exportFileName(), JSON.stringify(all, null, 2))
+    setMessage({ tone: 'info', text: 'Everything we hold about you was downloaded.' })
   }
 
   async function handleFile(event: ChangeEvent<HTMLInputElement>) {
@@ -77,8 +106,12 @@ export function SettingsPage() {
       })
       return
     }
+    const kept =
+      inAccount && !heartRateShown(true)
+        ? withoutHeartRate(importedRuns)
+        : { runs: importedRuns, stripped: 0 }
     setBusy(true)
-    afterSave(replaceAll(importedProfile, importedRuns), (saved) => {
+    afterSave(replaceAll(importedProfile, kept.runs), (saved) => {
       setBusy(false)
       if (!saved && inAccount) {
         setMessage({
@@ -91,7 +124,10 @@ export function SettingsPage() {
       setPending(null)
       if (inAccount) {
         if (!mounted.current) return // someone left or logged out meanwhile
-        void navigate('/settings', { replace: true, state: { imported: importedRuns.length } })
+        void navigate('/settings', {
+          replace: true,
+          state: { imported: importedRuns.length, leftOut: heartRateLeftOut(kept.stripped) },
+        })
         reload() // the account gave the runs new ids: load them fresh
         return
       }
@@ -142,7 +178,7 @@ export function SettingsPage() {
         </h2>
         <p className="text-muted">
           {inAccount
-            ? 'Your profile, runs, plan, XP and coins are saved in your account.'
+            ? 'Your profile, runs, plan, XP and coins are saved in your account. “Download all my data” gives you everything we hold, including chats. “Export backup” is the file for moving to another device.'
             : 'Everything stays in this browser. Nothing is sent anywhere. Export a backup to keep it safe or to move to another device.'}
         </p>
         <p>
@@ -153,6 +189,23 @@ export function SettingsPage() {
             Edit your profile and runner
           </Link>
         </p>
+        {accountsExist ? (
+          <p>
+            <Link
+              to="/privacy"
+              className="font-semibold text-accent underline-offset-4 hover:underline"
+            >
+              Privacy notice
+            </Link>
+            {' · '}
+            <Link
+              to="/terms"
+              className="font-semibold text-accent underline-offset-4 hover:underline"
+            >
+              Terms
+            </Link>
+          </p>
+        ) : null}
         <p>
           Runs in Garmin Connect?{' '}
           <Link
@@ -169,6 +222,11 @@ export function SettingsPage() {
           <Button variant="secondary" onClick={() => fileRef.current?.click()}>
             Import backup
           </Button>
+          {inAccount ? (
+            <Button variant="secondary" onClick={() => void handleExportAll()} disabled={busy}>
+              Download all my data
+            </Button>
+          ) : null}
           <input
             ref={fileRef}
             type="file"
@@ -243,6 +301,8 @@ export function SettingsPage() {
           </Button>
         </div>
       </section>
+
+      <DeleteAccount />
     </div>
   )
 }

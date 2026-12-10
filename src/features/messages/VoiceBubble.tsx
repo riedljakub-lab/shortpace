@@ -44,6 +44,8 @@ export function VoiceBubble({ message, desk }: { message: Message; desk: ChatDes
 
   if (state.kind === 'open') {
     return (
+      // No captions yet: voice messages have no transcript. Listed as a known gap in the notice.
+      // eslint-disable-next-line jsx-a11y/media-has-caption
       <audio
         controls
         autoPlay

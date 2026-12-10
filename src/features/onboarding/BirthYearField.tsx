@@ -63,6 +63,8 @@ export function BirthYearField({
         </span>
       </button>
       {open ? (
+        // The arrow keys of the year buttons inside bubble up to this group.
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
         <div
           ref={grid}
           role="group"

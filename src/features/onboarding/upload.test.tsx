@@ -144,10 +144,28 @@ describe('draft with runs', () => {
     runDays: ['tue' as const, 'sat' as const],
     runs: [sampleRun({ date: '2026-11-20', elevationGainM: 80 })],
   }
-  it('skips fitness only with data, and login only without a backend', () => {
-    expect(stepsFor(draft, true)).toEqual(['runner', 'goal', 'schedule', 'data', 'check', 'login'])
+  it('skips fitness only with data, and login and confirm only without a backend', () => {
+    expect(stepsFor(draft, true)).toEqual([
+      'login',
+      'runner',
+      'goal',
+      'schedule',
+      'data',
+      'check',
+      'confirm',
+    ])
     expect(stepsFor({ ...draft, hasData: false }, false)).toContain('fitness')
     expect(stepsFor(draft, false)).not.toContain('login')
+    expect(stepsFor(draft, false)).not.toContain('confirm')
+    // Already logged in (say, by the emailed link): no login to make, but still the last step.
+    expect(stepsFor(draft, true, true)).toEqual([
+      'runner',
+      'goal',
+      'schedule',
+      'data',
+      'check',
+      'confirm',
+    ])
     expect(validateStep('fitness', draft)).toEqual({})
   })
   it('sends runs, climbing and the goal’s hills; leaves fitness to be worked out', () => {

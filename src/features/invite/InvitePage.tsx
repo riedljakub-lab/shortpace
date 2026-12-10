@@ -1,3 +1,4 @@
+import { ACCOUNTS_KEEP_HEART_RATE } from '../../config/privacy'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useAuth } from '../../auth/authContext'
@@ -185,7 +186,10 @@ function Accept({ code, desk }: { code: string; desk: InviteDesk }) {
           <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
             <li>Your real name, nickname and runner</li>
             <li>Race category, birth year and goal</li>
-            <li>All your runs, old ones too: heart rate, climbing and notes</li>
+            <li>
+              All your runs, old ones too: distance, time, climbing and notes
+              {ACCOUNTS_KEEP_HEART_RATE ? ', heart rate' : ''}
+            </li>
             <li>Your plan</li>
           </ul>
           <h2 className="mt-4 font-bold">Your coach can</h2>
@@ -220,7 +224,8 @@ function Accept({ code, desk }: { code: string; desk: InviteDesk }) {
             className="mt-1 size-5 shrink-0 accent-accent"
           />
           <span className="min-w-0 font-medium wrap-anywhere">
-            I agree that {name} sees this data, including my heart rate, to coach me.
+            I agree that {name} sees this data
+            {ACCOUNTS_KEEP_HEART_RATE ? ', including my heart rate,' : ''} to coach me.
           </span>
         </label>
         {consentError ? (

@@ -1,7 +1,12 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { HashRouter, Navigate, Route, Routes } from 'react-router'
+import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { LoginPage } from './features/auth/LoginPage'
+import { AccountsOnly } from './features/legal/AccountsOnly'
+import { PrivacyPage } from './features/legal/PrivacyPage'
+import { TermsPage } from './features/legal/TermsPage'
+import { RecoveryRedirect } from './features/auth/RecoveryRedirect'
+import { ResetPage } from './features/auth/ResetPage'
 import { DataGate } from './data/DataGate'
 import { CoachOnly } from './features/coach/CoachOnly'
 import { CoachDashboardPage } from './features/coach/CoachDashboardPage'
@@ -29,6 +34,12 @@ const charts = (page: ReactNode) => (
   <Suspense fallback={<p className="text-muted">Loading charts…</p>}>{page}</Suspense>
 )
 
+/** An old address that moved: keeps `?range=…` and the like, so old bookmarks still work. */
+function RedirectKeepingQuery({ to }: { to: string }) {
+  const { search } = useLocation()
+  return <Navigate to={{ pathname: to, search }} replace />
+}
+
 /** No profile yet: straight to onboarding, without waiting for the chart library. */
 function StartPage() {
   const { profile } = useProfile()
@@ -42,11 +53,29 @@ export default function App() {
     <AuthProvider>
       <DataGate>
         <HashRouter>
+          <RecoveryRedirect />
           <Routes>
             {/* Onboarding: focused flow without the main navigation. */}
             <Route element={<AppShell showNav={false} />}>
               <Route path="onboarding" element={<OnboardingPage />} />
               <Route path="login" element={<LoginPage />} />
+              <Route path="reset" element={<ResetPage />} />
+              <Route
+                path="privacy"
+                element={
+                  <AccountsOnly>
+                    <PrivacyPage />
+                  </AccountsOnly>
+                }
+              />
+              <Route
+                path="terms"
+                element={
+                  <AccountsOnly>
+                    <TermsPage />
+                  </AccountsOnly>
+                }
+              />
               <Route path="invite" element={<InvitePage />} />
               <Route path="invite/:code" element={<InvitePage />} />
             </Route>
@@ -55,7 +84,7 @@ export default function App() {
               <Route path="home" element={<HomePage />} />
               <Route path="plan" element={<PlanPage />} />
               {/* The old address of the dashboard. */}
-              <Route path="dashboard" element={<Navigate to="/" replace />} />
+              <Route path="dashboard" element={<RedirectKeepingQuery to="/" />} />
               <Route path="messages" element={<MessagesPage />} />
               <Route path="messages/:chatId" element={<ChatPage />} />
               <Route path="profile" element={<ProfilePage />} />

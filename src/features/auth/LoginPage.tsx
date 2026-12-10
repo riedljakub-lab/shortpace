@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate } from 'react-router'
+import { Navigate, useLocation } from 'react-router'
 import { useAuth } from '../../auth/authContext'
 import { Button } from '../../ui/Button'
 import { TextField } from '../../ui/form'
@@ -8,6 +8,7 @@ import { Notice } from '../../ui/Notice'
 
 export function LoginPage() {
   const { status, logIn } = useAuth()
+  const deleted = (useLocation().state as { deleted?: boolean } | null)?.deleted === true
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -35,6 +36,9 @@ export function LoginPage() {
         <Slogan />
       </div>
       <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Log in</h1>
+      <div role="status">
+        {deleted ? <Notice tone="info">Your account is deleted.</Notice> : null}
+      </div>
       <div role="alert">{error ? <Notice tone="warning">{error}</Notice> : null}</div>
 
       {status === 'loading' ? <p className="text-muted">Checking your login…</p> : null}
@@ -63,6 +67,11 @@ export function LoginPage() {
               {busy ? 'Logging in…' : 'Log in'}
             </Button>
           </div>
+          <p>
+            <a href="#/reset" className="font-semibold text-accent underline">
+              Forgot your password?
+            </a>
+          </p>
           <p>
             New here?{' '}
             <a href="#/onboarding" className="font-semibold text-accent underline">
