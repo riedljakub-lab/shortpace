@@ -148,7 +148,8 @@ export function DashboardView({
 
   return (
     <div className="flex flex-col gap-4 lg:gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      {/* Sticky, so the range stays in reach while you scroll the charts. */}
+      <div className="sticky top-0 z-20 -mx-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 bg-canvas/90 px-4 py-2 backdrop-blur sm:-mx-8 sm:px-8">
         <div className={`flex min-w-0 flex-col gap-1.5 ${titleOnPhone ? '' : 'max-lg:sr-only'}`}>
           {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
           <h1

@@ -131,16 +131,6 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
               {pathname === '/login' ? 'New account' : 'Log in'}
             </NavLink>
           ) : null}
-          {profile && !coachMode ? (
-            <NavLink
-              to="/shop"
-              aria-label="Shop"
-              title="Shop"
-              className={({ isActive }) => `${ROUND} ${isActive ? 'bg-accent-soft' : ''}`}
-            >
-              <ShopIcon width={18} height={18} />
-            </NavLink>
-          ) : null}
           {/* Your runner opens Home, logged in or not. */}
           {status === 'in' || profile ? (
             <NavLink
@@ -158,12 +148,23 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
                   sex={profile.sex}
                   level={1}
                   crop="square"
-                  size={44}
+                  size={33}
                   decorative
+                  className="rounded-full"
                 />
               ) : (
                 (account?.nickname ?? 'A').slice(0, 1).toUpperCase()
               )}
+            </NavLink>
+          ) : null}
+          {profile && !coachMode && status !== 'out' ? (
+            <NavLink
+              to="/shop"
+              aria-label="Shop"
+              title="Shop"
+              className={({ isActive }) => `${ROUND} ${isActive ? 'bg-accent-soft' : ''}`}
+            >
+              <ShopIcon width={18} height={18} />
             </NavLink>
           ) : null}
           {/* Settings is reachable even during onboarding (e.g. to import a backup); logged out
