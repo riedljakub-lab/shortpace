@@ -10,18 +10,29 @@ import { useCaptcha } from './captcha'
 vi.mock('../config/turnstile', () => ({ TURNSTILE_SITE_KEY: 'site-key' }))
 const { LoginPage } = await import('../features/auth/LoginPage')
 
-/** A stand-in for Cloudflare's script: every new box hands out the next token. */
-function fakeTurnstile() {
+/** A stand-in for Cloudflare's script: every new box hands out the next token, unless told to fail. */
+function fakeTurnstile({ failFirst = false } = {}) {
   let n = 0
   const removed: string[] = []
+  let last: { callback: (t: string) => void; 'error-callback': () => void } | null = null
   window.turnstile = {
-    render: vi.fn((_el, options: { callback: (t: string) => void }) => {
+    render: vi.fn(
+      (_el, options: { callback: (t: string) => void; 'error-callback': () => void }) => {
+        n += 1
+        last = options
+        const token = `token-${n}`
+        queueMicrotask(() =>
+          failFirst && n === 1 ? options['error-callback']() : options.callback(token),
+        )
+        return `w${n}`
+      },
+    ),
+    remove: (id: string) => void removed.push(id),
+    reset: () => {
       n += 1
       const token = `token-${n}`
-      queueMicrotask(() => options.callback(token))
-      return `w${n}`
-    }),
-    remove: (id: string) => void removed.push(id),
+      queueMicrotask(() => last?.callback(token))
+    },
   }
   return { removed }
 }
@@ -57,6 +68,27 @@ describe('useCaptcha', () => {
     expect(screen.getByText('ready: true')).toBeInTheDocument()
     await act(async () => fireEvent.click(screen.getByText('reset')))
     expect(await screen.findByText('token: token-2')).toBeInTheDocument()
+  })
+
+  it('a failed check says so and offers another go', async () => {
+    fakeTurnstile({ failFirst: true })
+    render(<Probe siteKey="site-key" />)
+    expect(await screen.findByText(/didn’t go through/)).toBeInTheDocument()
+    expect(screen.queryByText(/didn’t load/)).not.toBeInTheDocument()
+    expect(screen.getByText('ready: false')).toBeInTheDocument()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try again' })))
+    expect(await screen.findByText('token: token-2')).toBeInTheDocument()
+    expect(screen.queryByText(/didn’t go through/)).not.toBeInTheDocument()
+  })
+
+  it('a blocked script says how to fix it', async () => {
+    delete window.turnstile
+    const add = vi.spyOn(document.head, 'append').mockImplementation((node) => {
+      queueMicrotask(() => (node as HTMLScriptElement).onerror?.(new Event('error')))
+    })
+    render(<Probe siteKey="site-key" />)
+    expect(await screen.findByText(/didn’t load/)).toBeInTheDocument()
+    add.mockRestore()
   })
 })
 

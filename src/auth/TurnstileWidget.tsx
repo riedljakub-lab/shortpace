@@ -12,6 +12,7 @@ interface TurnstileApi {
     },
   ) => string
   remove: (id: string) => void
+  reset: (id: string) => void
 }
 declare global {
   interface Window {
@@ -49,7 +50,9 @@ export function TurnstileWidget({
   onToken: (t: string | null) => void
 }) {
   const box = useRef<HTMLDivElement>(null)
-  const [failed, setFailed] = useState(false)
+  // blocked: the script never arrived. failed: it ran, but the check didn't pass.
+  const [problem, setProblem] = useState<'blocked' | 'failed' | null>(null)
+  const again = useRef<(() => void) | null>(null)
   useEffect(() => {
     let id: string | null = null
     let api: TurnstileApi | null = null
@@ -60,12 +63,23 @@ export function TurnstileWidget({
         api = t
         id = t.render(box.current, {
           sitekey: siteKey,
-          callback: (token) => onToken(token),
+          callback: (token) => {
+            setProblem(null)
+            onToken(token)
+          },
           'expired-callback': () => onToken(null),
-          'error-callback': () => setFailed(true),
+          'error-callback': () => {
+            onToken(null)
+            setProblem('failed')
+          },
         })
+        const widget = id
+        again.current = () => {
+          setProblem(null)
+          t.reset(widget)
+        }
       })
-      .catch(() => live && setFailed(true))
+      .catch(() => live && setProblem('blocked'))
     return () => {
       live = false
       if (api && id) api.remove(id)
@@ -74,12 +88,25 @@ export function TurnstileWidget({
   return (
     <div className="flex flex-col gap-1">
       <div ref={box} />
-      {failed ? (
-        <p role="alert" className="text-sm font-medium text-danger">
-          The check that you’re a person didn’t load. Turn off any blocker for
-          challenges.cloudflare.com and reload the page.
-        </p>
-      ) : null}
+      <div role="alert">
+        {problem === 'blocked' ? (
+          <p className="text-sm font-medium text-danger">
+            The check that you’re a person didn’t load. Turn off any blocker for
+            challenges.cloudflare.com and reload the page.
+          </p>
+        ) : problem === 'failed' ? (
+          <p className="text-sm font-medium text-danger">
+            The check that you’re a person didn’t go through.{' '}
+            <button
+              type="button"
+              className="font-semibold underline"
+              onClick={() => again.current?.()}
+            >
+              Try again
+            </button>
+          </p>
+        ) : null}
+      </div>
     </div>
   )
 }
