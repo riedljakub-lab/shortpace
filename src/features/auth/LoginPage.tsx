@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { useAuth } from '../../auth/authContext'
+import { CAPTCHA_WAIT, useCaptcha } from '../../auth/captcha'
 import { Button } from '../../ui/Button'
 import { TextField } from '../../ui/form'
 import { LogoTile, Slogan } from '../../ui/Logo'
@@ -13,6 +14,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const captcha = useCaptcha()
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -20,9 +22,14 @@ export function LoginPage() {
       setError('Enter your email and password.')
       return
     }
+    if (!captcha.ready) {
+      setError(CAPTCHA_WAIT)
+      return
+    }
     setBusy(true)
-    setError(await logIn(email, password))
+    setError(await logIn(email, password, captcha.token))
     setPassword('') // never keep a password around
+    captcha.reset() // a check is good for one try
     setBusy(false)
   }
 
@@ -62,6 +69,7 @@ export function LoginPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
+          {captcha.widget}
           <div>
             <Button type="submit" variant="cta" disabled={busy}>
               {busy ? 'Logging in…' : 'Log in'}

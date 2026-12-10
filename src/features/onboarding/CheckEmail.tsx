@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useAuth } from '../../auth/authContext'
+import { CAPTCHA_WAIT, useCaptcha } from '../../auth/captcha'
 import { Button } from '../../ui/Button'
 import { Notice } from '../../ui/Notice'
 
@@ -9,11 +10,17 @@ export function CheckEmail({ email, onChangeEmail }: { email: string; onChangeEm
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  const captcha = useCaptcha()
 
   async function resend() {
+    if (!captcha.ready) {
+      setProblem(CAPTCHA_WAIT)
+      return
+    }
     setBusy(true)
     setSent(false)
-    const error = await resendConfirmation(email)
+    const error = await resendConfirmation(email, captcha.token)
+    captcha.reset()
     setProblem(error)
     setSent(!error)
     setBusy(false)
@@ -38,6 +45,7 @@ export function CheckEmail({ email, onChangeEmail }: { email: string; onChangeEm
       </p>
       <div role="status">{sent ? <Notice>We sent it again.</Notice> : null}</div>
       <div role="alert">{problem ? <Notice tone="warning">{problem}</Notice> : null}</div>
+      {captcha.widget}
       <div className="flex flex-wrap gap-3">
         <Button variant="secondary" onClick={() => void resend()} disabled={busy}>
           {busy ? 'Sending…' : 'Send it again'}

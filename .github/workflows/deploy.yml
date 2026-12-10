@@ -29,7 +29,14 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Accounts turn on only when these repository variables exist (Settings > Variables).
+      # Unset, they are empty and the site is browser-only, exactly as before. They are public
+      # by design: the URL and the publishable key ship in the page anyway. Never a secret here.
       - run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_KEY: ${{ vars.VITE_SUPABASE_KEY }}
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
       # Tells GitHub this repo publishes to Pages.
       - uses: actions/configure-pages@v6
       # Packs the built dist/ folder as the site to publish.

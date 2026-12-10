@@ -21,7 +21,11 @@ function passwordMessage(code: string | undefined): string {
   return 'We couldn’t change your password. Please try again.'
 }
 
+/** The server didn't accept the bot check (expired, or blocked). */
+const CAPTCHA_FAILED = 'The check that you’re a person didn’t go through. Please try again.'
+
 function signUpMessage(code: string | undefined): string {
+  if (code === 'captcha_failed') return CAPTCHA_FAILED
   if (code === 'user_already_exists' || code === 'email_exists') {
     return 'There’s already a login with this email. Log in instead.'
   }
@@ -101,11 +105,16 @@ export function AuthProvider({
   }, [])
 
   const logIn = useCallback(
-    async (email: string, password: string) => {
+    async (email: string, password: string, captchaToken?: string) => {
       if (!client) return 'Login isn’t available in this build.'
-      const { error } = await client.auth.signInWithPassword({ email: email.trim(), password })
+      const { error } = await client.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+        ...(captchaToken ? { options: { captchaToken } } : {}),
+      })
       if (!error) return null
       // Same words for a wrong email and a wrong password, so nobody can probe who has an account.
+      if (error.code === 'captcha_failed') return CAPTCHA_FAILED
       return error.code === 'invalid_credentials'
         ? 'Wrong email or password.'
         : 'We couldn’t log you in. Is the server running? Please try again.'
@@ -114,7 +123,7 @@ export function AuthProvider({
   )
 
   const signUp = useCallback(
-    async (email: string, password: string): Promise<SignUpResult> => {
+    async (email: string, password: string, captchaToken?: string): Promise<SignUpResult> => {
       if (!client)
         return { error: 'Accounts aren’t available in this build.', needsConfirmation: false }
       // Set before asking: a server without email checks answers with a session straight away,
@@ -123,7 +132,7 @@ export function AuthProvider({
       const { data, error } = await client.auth.signUp({
         email: email.trim(),
         password,
-        options: { emailRedirectTo: appUrl() },
+        options: { emailRedirectTo: appUrl(), captchaToken },
       })
       if (error) {
         creating.current = false
@@ -141,24 +150,27 @@ export function AuthProvider({
   )
 
   const resendConfirmation = useCallback(
-    async (email: string) => {
+    async (email: string, captchaToken?: string) => {
       if (!client) return 'Accounts aren’t available in this build.'
       const { error } = await client.auth.resend({
         type: 'signup',
         email: email.trim(),
-        options: { emailRedirectTo: appUrl() },
+        options: { emailRedirectTo: appUrl(), captchaToken },
       })
+      if (error?.code === 'captcha_failed') return CAPTCHA_FAILED
       return error ? 'We couldn’t send the email. Please try again in a minute.' : null
     },
     [client],
   )
 
   const sendReset = useCallback(
-    async (email: string) => {
+    async (email: string, captchaToken?: string) => {
       if (!client) return 'Login isn’t available in this build.'
       const { error } = await client.auth.resetPasswordForEmail(email.trim(), {
         redirectTo: appUrl(),
+        captchaToken,
       })
+      if (error?.code === 'captcha_failed') return CAPTCHA_FAILED
       return error ? 'We couldn’t send the email. Please try again in a minute.' : null
     },
     [client],

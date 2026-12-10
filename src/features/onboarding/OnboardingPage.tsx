@@ -22,6 +22,7 @@ import {
   type StepId,
 } from './draft'
 import type { StepProps } from './stepProps'
+import { CAPTCHA_WAIT, useCaptcha } from '../../auth/captcha'
 import { CheckEmail } from './CheckEmail'
 import { CheckStep } from './steps/CheckStep'
 import { ConfirmStep } from './steps/ConfirmStep'
@@ -87,6 +88,8 @@ export function OnboardingPage() {
   const loginExists = loginMade || status === 'in'
   // The address a confirmation link was sent to, while we wait for it to be clicked.
   const [waitingFor, setWaitingFor] = useState<string | null>(null)
+  // The bot check on the login step (nothing without a site key).
+  const captcha = useCaptcha()
   const navigate = useNavigate()
   const [draft, setDraft] = useState<OnboardingDraft>(INITIAL_DRAFT)
   const steps = stepsFor(draft, online, loginExists)
@@ -163,7 +166,9 @@ export function OnboardingPage() {
 
   /** Step one. The steps list shrinks once the login exists, so the index stays at 0. */
   async function makeLogin() {
-    const result = await signUp(draft.email, draft.password)
+    if (!captcha.ready) return setProblem(CAPTCHA_WAIT)
+    const result = await signUp(draft.email, draft.password, captcha.token)
+    captcha.reset() // a check is good for one try
     if (result.error) return setProblem(result.error)
     update({ password: '' }) // never keep a password around
     if (result.needsConfirmation) setWaitingFor(draft.email.trim())
@@ -232,6 +237,7 @@ export function OnboardingPage() {
       </header>
 
       <Component draft={draft} update={update} errors={errors} online={online} />
+      {stepId === 'login' ? captcha.widget : null}
 
       <div role="alert">{problem ? <Notice tone="warning">{problem}</Notice> : null}</div>
 
