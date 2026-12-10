@@ -105,11 +105,16 @@ export function paceError(text: string, what: string): string | undefined {
   return undefined
 }
 
+/** The real name may be left empty; if given, it has the database's limits. */
+export function realNameError(text: string): string | undefined {
+  const n = text.trim().length
+  return n === 1 || n > 80 ? 'Enter 2 to 80 characters, or leave it empty.' : undefined
+}
+
 /**
  * Returns an error message per field that blocks the step. Empty object = good to go.
- * `online`: accounts exist, so the real name (an account detail) is asked for and checked.
  */
-export function validateStep(step: StepId, d: OnboardingDraft, online = true): DraftErrors {
+export function validateStep(step: StepId, d: OnboardingDraft): DraftErrors {
   const e: DraftErrors = {}
   switch (step) {
     case 'runner': {
@@ -158,8 +163,6 @@ export function validateStep(step: StepId, d: OnboardingDraft, online = true): D
       if (!d.distanceClass) e.distanceClass = 'Pick a distance to continue.'
       const err = paceError(d.goalPace, 'your goal pace')
       if (err) e.goalPace = err
-      const n = d.realName.trim().length
-      if (online && (n < 2 || n > 80)) e.realName = 'Enter your real name (2 to 80 characters).'
       break
     }
     case 'check':
@@ -171,21 +174,23 @@ export function validateStep(step: StepId, d: OnboardingDraft, online = true): D
       if (problem) e.password = problem // a key with no problem would still count as an error
       break
     }
-    case 'confirm':
-      if (!d.adult) e.adult = 'Accounts are for people who are 18 or older.'
-      if (!d.consent) e.consent = 'Please agree to the privacy notice to make an account.'
+    case 'confirm': {
+      const name = realNameError(d.realName)
+      if (name) e.realName = name
+      if (!d.adult || !d.consent) {
+        e.consent = 'Please tick the box: accounts are for people 18 or older who agree.'
+      }
       break
+    }
   }
   return e
 }
 
 /** True when every question passes (the login and the final confirmations are not questions). */
-export function isComplete(d: OnboardingDraft, online = true): boolean {
+export function isComplete(d: OnboardingDraft): boolean {
   return STEP_IDS.every(
     (step) =>
-      step === 'login' ||
-      step === 'confirm' ||
-      Object.keys(validateStep(step, d, online)).length === 0,
+      step === 'login' || step === 'confirm' || Object.keys(validateStep(step, d)).length === 0,
   )
 }
 
@@ -225,7 +230,7 @@ export function draftToProfile(d: OnboardingDraft, now: Date = new Date()): Prof
   const km = d.hasData ? Math.max(0, ...recent.map((r) => r.distanceKm)) : parseKm(d.longestRunKm)
   const goal = parsePace(d.goalPace)
   if (
-    !isComplete(d, false) || // a Profile holds no real name, so it never needs one
+    !isComplete(d) ||
     !d.distanceClass ||
     !d.category ||
     !d.sex ||

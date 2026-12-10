@@ -178,7 +178,8 @@ function Accept({ code, desk }: { code: string; desk: InviteDesk }) {
   return (
     <div className="flex flex-col gap-6">
       <p className="text-lg wrap-anywhere">
-        <strong>{name}</strong> ({invite.coach?.realName}) wants to coach you.
+        <strong>{name}</strong> {invite.coach?.realName ? `(${invite.coach.realName}) ` : ''}wants
+        to coach you.
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="rounded-xl border border-hairline bg-surface shadow-card p-5">

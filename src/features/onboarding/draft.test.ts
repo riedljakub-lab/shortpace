@@ -66,9 +66,13 @@ describe('validateStep', () => {
   it('checks names, the login and the 18+ box', () => {
     expect(validateStep('runner', { ...COMPLETE, nickname: ' x ' }).nickname).toBeDefined()
     expect(validateStep('runner', { ...COMPLETE, nickname: 'x'.repeat(25) }).nickname).toBeDefined()
-    expect(validateStep('goal', { ...COMPLETE, realName: ' ' }).realName).toBeDefined()
     // Without accounts the real name isn't asked, so it can't block anything.
-    expect(validateStep('goal', { ...COMPLETE, realName: '' }, false)).toEqual({})
+    // The real name is optional; if given, it has the database's limits.
+    expect(validateStep('confirm', { ...COMPLETE, realName: '' })).toEqual({})
+    expect(validateStep('confirm', { ...COMPLETE, realName: 'A' }).realName).toBeDefined()
+    expect(
+      validateStep('confirm', { ...COMPLETE, realName: 'x'.repeat(81) }).realName,
+    ).toBeDefined()
     const login = (over: object) => validateStep('login', { ...COMPLETE, ...over })
     for (const password of ['short1', 'onlyletters', '1234567890']) {
       expect(login({ password }).password, password).toBeDefined()
@@ -77,7 +81,7 @@ describe('validateStep', () => {
     expect(login({ email: 'a@b.co', password: 'valid-pass-12' })).toEqual({})
     // The 18+ box belongs to the last step, not to the login.
     expect(login({ adult: false })).toEqual({})
-    expect(validateStep('confirm', { ...COMPLETE, adult: false }).adult).toBeDefined()
+    expect(validateStep('confirm', { ...COMPLETE, adult: false }).consent).toBeDefined()
     expect(validateStep('confirm', { ...COMPLETE, consent: false }).consent).toBeDefined()
     expect(validateStep('confirm', COMPLETE)).toEqual({})
   })
@@ -154,7 +158,7 @@ describe('draftToProfile', () => {
 
   it('needs no real name: a profile never holds one, only an account does', () => {
     expect(() => draftToProfile({ ...COMPLETE, realName: '' }, now)).not.toThrow()
-    expect(() => draftToAccount({ ...COMPLETE, realName: '' })).toThrow()
+    expect(draftToAccount({ ...COMPLETE, realName: '  ' }).real_name).toBe('')
   })
 })
 

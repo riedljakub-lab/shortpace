@@ -172,7 +172,7 @@ describe('editing the profile in an account', () => {
   it('sends nothing while something is missing', async () => {
     const s = show(async () => 'saved')
     type('Nickname', 'x')
-    type('Real name', ' ')
+    type('Real name (optional)', 'A') // one letter: neither empty nor a name
     type(/Goal pace/, 'fast')
     for (const day of ['Tuesday', 'Thursday']) {
       fireEvent.click(screen.getByRole('checkbox', { name: day }))

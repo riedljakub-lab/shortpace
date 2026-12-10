@@ -4,7 +4,7 @@ import { useAuth } from '../../auth/authContext'
 import { CAPTCHA_WAIT, useCaptcha } from '../../auth/captcha'
 import { Button } from '../../ui/Button'
 import { TextField } from '../../ui/form'
-import { LogoTile, Slogan } from '../../ui/Logo'
+import { Slogan } from '../../ui/Logo'
 import { Notice } from '../../ui/Notice'
 import { plural } from '../import/SkippedList'
 import { runLog } from '../../storage/storage'
@@ -42,10 +42,7 @@ export function LoginPage() {
 
   return (
     <section className="mx-auto flex max-w-md flex-col gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:gap-6 sm:p-8">
-      <div className="flex items-center gap-4">
-        <LogoTile size="lg" />
-        <Slogan />
-      </div>
+      <Slogan />
       <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Log in</h1>
       <div role="status" className="empty:absolute">
         {deleted ? <Notice tone="info">Your account is deleted.</Notice> : null}

@@ -63,7 +63,7 @@ function toTrainee(account: Row, avatar: Row | undefined): Trainee {
   return {
     id: String(account.id),
     nickname: String(account.nickname),
-    realName: String(account.real_name),
+    realName: String(account.real_name ?? ''),
     look: avatar ? lookFromRow(avatar) : toLook({}),
   }
 }

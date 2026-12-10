@@ -1,10 +1,10 @@
 import { DISTANCE_CLASSES, distanceClass } from '../../../config/distances'
 import { CLASS_LOCK_DAYS } from '../../../config/profileRules'
-import { RadioCards, TextField } from '../../../ui/form'
+import { RadioCards } from '../../../ui/form'
+import { PaceField } from '../../../ui/PaceField'
 import type { StepProps } from '../stepProps'
 
-/** `online`: the real name and the coach box belong to accounts, so a build without them hides both. */
-export function GoalStep({ draft, update, errors, online }: StepProps & { online: boolean }) {
+export function GoalStep({ draft, update, errors }: StepProps) {
   const target = draft.distanceClass
     ? `the ${distanceClass(draft.distanceClass).label}`
     : 'your race'
@@ -22,51 +22,21 @@ export function GoalStep({ draft, update, errors, online }: StepProps & { online
           value={draft.distanceClass}
           onChange={(distanceClass) => update({ distanceClass })}
           error={errors.distanceClass}
+          className="grid-cols-2"
         />
         <p className="text-sm text-muted">
           Your first {CLASS_LOCK_DAYS} days stay on this distance. After that you can switch, for a
           few coins.
         </p>
       </div>
-      <TextField
+      <PaceField
         id="goalPace"
         label="Goal pace (min:sec per km)"
         hint={`The speed you want to hold for ${target}, like 5:30.`}
-        placeholder="5:30"
-        autoComplete="off"
         value={draft.goalPace}
-        onChange={(e) => update({ goalPace: e.target.value })}
+        onChange={(goalPace) => update({ goalPace })}
         error={errors.goalPace}
-        className="max-w-56"
       />
-      {online ? (
-        <>
-          <TextField
-            id="realName"
-            label="Real name"
-            hint="Only you and your coach see it."
-            autoComplete="name"
-            maxLength={100}
-            value={draft.realName}
-            onChange={(e) => update({ realName: e.target.value })}
-            error={errors.realName}
-          />
-          <label className="flex min-h-11 cursor-pointer items-start gap-3">
-            <input
-              type="checkbox"
-              checked={draft.isCoach}
-              onChange={(e) => update({ isCoach: e.target.checked })}
-              className="mt-1 size-5 accent-accent"
-            />
-            <span>
-              <span className="font-medium">I am also a coach</span>
-              <span className="block text-sm text-muted">
-                Opens the coach screens. You only see a runner’s data after they accept you.
-              </span>
-            </span>
-          </label>
-        </>
-      ) : null}
     </div>
   )
 }

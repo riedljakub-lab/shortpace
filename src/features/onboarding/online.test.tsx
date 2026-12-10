@@ -138,10 +138,9 @@ async function answerQuestions() {
   await press('Next')
   choose(/^10K/)
   type(/Goal pace/, '5:40')
-  type('Real name', 'Test Person')
   await press('Next')
   fireEvent.click(screen.getByRole('button', { name: /^Birth year/ }))
-  fireEvent.click(screen.getByRole('button', { name: '1990' }))
+  fireEvent.click(screen.getByRole('option', { name: '1990' }))
   for (const d of ['Tuesday', 'Saturday'])
     fireEvent.click(screen.getByRole('checkbox', { name: d }))
   await press('Next')
@@ -155,13 +154,8 @@ async function answerQuestions() {
   await press('Next') // reality check
   await screen.findByRole('heading', { name: 'Almost there' })
 }
-const tickAdult = () => fireEvent.click(screen.getByRole('checkbox', { name: 'I’m 18 or older' }))
-const tickConsent = () =>
-  fireEvent.click(screen.getByRole('checkbox', { name: /I agree to the privacy notice/ }))
-const tickBoth = () => {
-  tickAdult()
-  tickConsent()
-}
+const tickBoth = () =>
+  fireEvent.click(screen.getByRole('checkbox', { name: /I’m 18 or older and I agree/ }))
 
 beforeEach(() => localStorage.clear())
 
@@ -175,10 +169,9 @@ describe('a Garmin file while making an account', () => {
     await press('Next')
     choose(/^10K/)
     type(/Goal pace/, '5:40')
-    type('Real name', 'Test Person')
     await press('Next')
     fireEvent.click(screen.getByRole('button', { name: /^Birth year/ }))
-    fireEvent.click(screen.getByRole('button', { name: '1990' }))
+    fireEvent.click(screen.getByRole('option', { name: '1990' }))
     for (const d of ['Tuesday', 'Saturday'])
       fireEvent.click(screen.getByRole('checkbox', { name: d }))
     await press('Next')
@@ -237,28 +230,19 @@ describe('creating an account', () => {
     expect(b.signUp).not.toHaveBeenCalled()
   })
 
-  it('needs the 18+ box, and sends nothing without it', async () => {
+  it('needs the one box, and sends nothing without it', async () => {
     const b = backend()
     await open(b)
     await makeLogin()
     await answerQuestions()
     await press('Create account')
-    expect(screen.getByText(/18 or older\./)).toBeInTheDocument()
+    expect(screen.getByText(/accounts are for people 18 or older/)).toBeInTheDocument()
     expect(b.created()).toHaveLength(0)
-  })
-
-  it('needs the privacy box too, and sends nothing without it', async () => {
-    const b = backend()
-    await open(b)
-    await makeLogin()
-    await answerQuestions()
-    tickAdult()
-    await press('Create account')
-    expect(screen.getByText(/agree to the privacy notice to make an account/)).toBeInTheDocument()
-    expect(b.created()).toHaveLength(0)
-    tickConsent()
+    tickBoth()
     await press('Create account')
     expect(b.created()).toHaveLength(1)
+    // No real name given: sent empty, and the one tick records age and consent.
+    expect(b.created()[0]?.[1]).toMatchObject({ p: { real_name: '', adult: true, consent: 1 } })
   })
 
   it('a double press on the last step creates once', async () => {
@@ -267,7 +251,7 @@ describe('creating an account', () => {
     await makeLogin()
     await answerQuestions()
     tickBoth()
-    const form = screen.getByRole('checkbox', { name: 'I’m 18 or older' }).closest('form')
+    const form = screen.getByRole('checkbox', { name: /18 or older and I agree/ }).closest('form')
     await act(async () => {
       fireEvent.submit(form as HTMLFormElement)
       fireEvent.submit(form as HTMLFormElement)

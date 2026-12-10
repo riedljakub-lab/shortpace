@@ -37,7 +37,7 @@ async function upload(text: string) {
 }
 function schedule() {
   press(/^Birth year/)
-  press('1990')
+  fireEvent.click(screen.getByRole('option', { name: '1990' }))
   for (const d of ['Tuesday', 'Saturday'])
     fireEvent.click(screen.getByRole('checkbox', { name: d }))
   press('Next')

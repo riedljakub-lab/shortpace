@@ -88,7 +88,7 @@ export function AuthProvider({
             ? {
                 id: data.id,
                 nickname: data.nickname,
-                realName: data.real_name,
+                realName: data.real_name ?? '',
                 isCoach: data.is_coach,
               }
             : null,

@@ -1,5 +1,5 @@
 import { distanceClass } from '../../../config/distances'
-import { NOVICE_MARATHON_PATH, SAFETY_LINE } from '../../../config/safety'
+import { NOVICE_MARATHON_PATH } from '../../../config/safety'
 import { isNovice, needsMarathonWarning } from '../../../domain/novice'
 import { formatDuration, formatKm, formatPace } from '../../../domain/pace'
 import { suggestedPace } from '../../../domain/goalCheck'
@@ -28,7 +28,6 @@ export function CheckStep({ draft, update }: StepProps) {
   const suggestion = suggestedPace(check)
   const novice = isNovice(profile)
   const marathonWarning = needsMarathonWarning(profile)
-  const showSafetyLine = novice || profile.distanceClass === 'marathon'
 
   return (
     <div className="flex flex-col gap-6">
@@ -146,8 +145,6 @@ export function CheckStep({ draft, update }: StepProps) {
           </div>
         </Notice>
       ) : null}
-
-      {showSafetyLine ? <p className="text-sm font-medium text-ink">{SAFETY_LINE}</p> : null}
     </div>
   )
 }

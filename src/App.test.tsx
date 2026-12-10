@@ -57,7 +57,7 @@ function goToRealityCheck({
 
   expect(heading('Age and schedule')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /^Birth year/ }))
-  fireEvent.click(screen.getByRole('button', { name: String(new Date().getFullYear() - 37) }))
+  fireEvent.click(screen.getByRole('option', { name: String(new Date().getFullYear() - 37) }))
   expect(screen.getByRole('status')).toHaveTextContent('Your age category: M35')
   for (const day of ['Tuesday', 'Thursday', 'Saturday']) {
     fireEvent.click(screen.getByRole('checkbox', { name: day }))
@@ -210,7 +210,7 @@ describe('Onboarding', () => {
 
     expect(screen.getByText('A marathon is a big first goal.')).toBeInTheDocument()
     expect(screen.getByText('Base phase first.')).toBeInTheDocument()
-    expect(screen.getByText(SAFETY_LINE)).toBeInTheDocument()
+    expect(screen.queryByText(SAFETY_LINE)).not.toBeInTheDocument()
     const path = screen.getByRole('list')
     expect(
       within(path)
@@ -222,7 +222,7 @@ describe('Onboarding', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Switch to 5K instead' }))
     expect(screen.queryByText('A marathon is a big first goal.')).not.toBeInTheDocument()
     expect(screen.getByText('Your goal for the 5K')).toBeInTheDocument()
-    expect(screen.getByText(SAFETY_LINE)).toBeInTheDocument()
+    expect(screen.queryByText(SAFETY_LINE)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
     expect(await landing()).toBeInTheDocument()
     goHome()
