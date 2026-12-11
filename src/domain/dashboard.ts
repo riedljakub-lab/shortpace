@@ -383,3 +383,20 @@ export const REGRESS_REASON_TEXT: Record<RegressReason, string> = {
   unclear:
     'No clear pattern in your log. Heat, sleep, stress or a cold can all slow Zone 2 runs for a few weeks.',
 }
+
+export interface SessionShare {
+  id: LabelId
+  name: string
+  runs: number
+  km: number
+}
+
+/** How the runs split by session, in the usual order; sessions never run are left out. */
+export function sessionMix(runs: readonly Run[]): SessionShare[] {
+  return SESSION_LABELS.flatMap(({ id, name }) => {
+    const of = runs.filter((r) => labelOf(r) === id)
+    if (!of.length) return []
+    const km = Math.round(of.reduce((sum, r) => sum + r.distanceKm, 0) * 10) / 10
+    return [{ id, name, runs: of.length, km }]
+  })
+}

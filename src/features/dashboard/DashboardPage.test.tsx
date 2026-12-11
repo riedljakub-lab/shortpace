@@ -157,6 +157,11 @@ describe('Dashboard', () => {
       expect(hero()).toHaveTextContent('Average of 20 runs')
       expect(hero()).toHaveTextContent('2 years')
       expect(hero()).toHaveTextContent('30 s/km closer than at the start of this range.')
+      // The hero draws the gap over the range, against the goal line.
+      expect(
+        within(hero()).getByRole('img', { name: /^Gap to goal pace, 5-run average/ }),
+      ).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'What you ran: by session' })).toBeInTheDocument()
       // Two years: one bar per week.
       expect(screen.getByRole('region', { name: 'Weekly km' })).toBeInTheDocument()
     })

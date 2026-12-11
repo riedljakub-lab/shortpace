@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { SAMPLE_PROFILE, sampleRun } from '../test/fixtures'
 import {
   bucketPacePoints,
+  sessionMix,
   gapByType,
   gapSummary,
   ghostGap,
@@ -208,5 +209,21 @@ describe('time ranges on the dashboard', () => {
     const last90 = ghostGap(SAMPLE_PROFILE, [old, recent], '2026-11-21')
     const year = ghostGap(SAMPLE_PROFILE, [old, recent], '2026-11-21', '2025-11-22')
     expect(year?.yourSec).toBeLessThan(last90?.yourSec ?? 0)
+  })
+})
+
+describe('sessionMix', () => {
+  it('counts runs and km per session in the usual order, leaving out what was never run', () => {
+    const runs = [
+      sampleRun({ id: 'a', type: 'long', distanceKm: 15 }),
+      sampleRun({ id: 'b', type: 'easy', distanceKm: 6 }),
+      sampleRun({ id: 'c', type: 'easy', distanceKm: 6.5 }),
+      sampleRun({ id: 'd', type: 'fast', focus: 'hills', distanceKm: 8 }),
+    ]
+    expect(sessionMix(runs)).toEqual([
+      { id: 'zone2', name: 'Zone 2', runs: 2, km: 12.5 },
+      { id: 'long', name: 'Long', runs: 1, km: 15 },
+      { id: 'hills', name: 'Hills', runs: 1, km: 8 },
+    ])
   })
 })

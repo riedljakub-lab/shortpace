@@ -5,6 +5,7 @@ import {
   bucketPacePoints,
   comparablePace,
   gapByType,
+  sessionMix,
   ghostGap,
   kmByPeriod,
   longestByPeriod,
@@ -34,6 +35,8 @@ import { familyLine } from '../../domain/familyVoice'
 import { Heatmap } from '../../ui/Heatmap'
 import { heatmapWeeks } from '../../domain/heatmap'
 import { ChartCard, Legend, LegendItem } from './ChartCard'
+import { SessionMix } from './SessionMix'
+import { TrendLine } from '../../ui/charts'
 import { GapTrendChart, LongestChart, PaceChart, TypeGapChart, WeeklyKmChart } from './charts'
 import { CHART_COLORS } from './chartTheme'
 import { signedSec } from './format'
@@ -114,6 +117,7 @@ export function DashboardView({
     bucket,
   )
   const byType = gapByType(inRange, goal, paceOf)
+  const mix = sessionMix(inRange)
   const isAdjusted = (r: Run) => Math.round(paceOf(r)) !== plainPace(r)
   const trendNote = inRange.some(isAdjusted) ? ADJUSTED : ''
   const typeNote = trendNote
@@ -228,7 +232,28 @@ export function DashboardView({
                 )}
               </section>
             }
-          />
+          >
+            {points.length > 1 ? (
+              <TrendLine
+                label={`Gap to goal pace, 5-run average: ${points
+                  .map(
+                    (p) =>
+                      `${per ? p.label : formatShortDate(p.date)} ${signedSec(p.rollingGapSec)}`,
+                  )
+                  .join(', ')}`}
+                values={points.map((p) => p.rollingGapSec)}
+                plan={points.map(() => 0)}
+                planAll
+                labels={points.map((p) => (per ? p.label : formatShortDate(p.date)))}
+                today={points.length - 1}
+                now={false}
+                format={(v) => signedSec(v)}
+                doneLabel="Gap, 5-run average"
+                planLabel="Goal pace"
+                height={190}
+              />
+            ) : null}
+          </HeroCard>
         </div>
         <div className="min-w-0 lg:col-span-5">
           <Heatmap
@@ -431,6 +456,23 @@ export function DashboardView({
             }}
           >
             <GapTrendChart data={points} colors={colors} />
+          </ChartCard>
+
+          <ChartCard
+            id="sessions"
+            title="What you ran: by session"
+            description="Share of your runs in this range, with their km."
+            table={{
+              columns: ['Session', 'Runs', 'Share', 'Km'],
+              rows: mix.map((m) => [
+                m.name,
+                m.runs,
+                `${Math.round((m.runs / Math.max(1, inRange.length)) * 100)} %`,
+                formatKm(m.km),
+              ]),
+            }}
+          >
+            <SessionMix data={mix} />
           </ChartCard>
 
           <ChartCard

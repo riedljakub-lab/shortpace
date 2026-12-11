@@ -126,6 +126,7 @@ export function TrendLine({
   today,
   now = true,
   planAll = false,
+  format = String,
   label,
   height = 180,
   doneLabel = 'Logged',
@@ -139,6 +140,8 @@ export function TrendLine({
   now?: boolean
   /** Draw the plan as its own line over every day, not only the days ahead. */
   planAll?: boolean
+  /** How a value is written over its dot, e.g. with a sign. */
+  format?: (v: number) => string
   label: string
   height?: number
   doneLabel?: string
@@ -162,8 +165,14 @@ export function TrendLine({
   const n = values.length
   const all = [...values, ...plan].filter((v): v is number => v != null)
   const max = Math.max(...all, 1)
+  // Below zero too (a gap faster than goal), so the scale runs from the lowest value up.
+  const min = Math.min(0, ...all)
+  // Many points: every few labels and only the latest number, so nothing overlaps.
+  const step = n > 8 ? Math.ceil(n / 7) : 1
+  const shown = (i: number) => step === 1 || i === n - 1 || (n - 1 - i) % step === 0
   const x = (i: number) => padX + (i * (width - padX * 2)) / Math.max(1, n - 1)
-  const y = (v: number) => padTop + (1 - v / max) * (height - padTop - padBottom)
+  const y = (v: number) =>
+    padTop + (1 - (v - min) / (max - min || 1)) * (height - padTop - padBottom)
   const done: string[] = []
   const ahead: string[] = []
   values.forEach((v, i) => {
@@ -237,19 +246,21 @@ export function TrendLine({
                 className={i === today && now ? 'fill-highlight' : 'fill-hero stroke-highlight'}
               />
               <text
+                visibility={step === 1 || i === n - 1 ? undefined : 'hidden'}
                 x={x(i)}
                 y={y(v) - 14}
                 textAnchor="middle"
                 className="fill-on-hero text-xs font-semibold"
               >
-                {v}
+                {format(v)}
               </text>
             </g>
           ) : null,
         )}
         {labels.map((l, i) => (
           <text
-            key={l}
+            key={i}
+            visibility={shown(i) ? undefined : 'hidden'}
             x={x(i)}
             y={height - 6}
             textAnchor="middle"
