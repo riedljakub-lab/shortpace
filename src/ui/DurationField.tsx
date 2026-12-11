@@ -1,0 +1,72 @@
+import { useRef, useState } from 'react'
+import { formatDuration, parseDuration } from '../domain/pace'
+import { TextField } from './form'
+import { WheelPanel } from './WheelPicker'
+
+const upTo = (n: number) => Array.from({ length: n }, (_, i) => i)
+const HOURS = upTo(24)
+const SIXTY = upTo(60)
+const two = (n: number) => String(n).padStart(2, '0')
+
+/** A run's time on a touch screen: tapping the field opens clock drums instead of the keyboard. */
+export function DurationField({
+  value,
+  onChange,
+  ...field
+}: {
+  id: string
+  label: string
+  error?: string
+  value: string
+  onChange: (value: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const total = parseDuration(value) ?? 0
+  const [h, m, s] = [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60]
+  // All drums at zero is no time yet, not a time of 0:00.
+  const set = (hours: number, min: number, sec: number) => {
+    const next = hours * 3600 + min * 60 + sec
+    onChange(next ? formatDuration(next) : '')
+  }
+
+  return (
+    <div ref={box} className="flex flex-col gap-3">
+      <TextField
+        {...field}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onClick={() => setOpen(true)}
+        inputMode="none"
+        autoComplete="off"
+        placeholder="47:00"
+        className="w-full"
+      />
+      {open ? (
+        <WheelPanel
+          onDone={() => {
+            setOpen(false)
+            box.current?.querySelector('input')?.focus()
+          }}
+          columns={[
+            { label: 'Hours', values: HOURS, value: h, onChange: (v) => set(v, m, s) },
+            {
+              label: 'Minutes',
+              values: SIXTY,
+              value: m,
+              format: two,
+              onChange: (v) => set(h, v, s),
+            },
+            {
+              label: 'Seconds',
+              values: SIXTY,
+              value: s,
+              format: two,
+              onChange: (v) => set(h, m, v),
+            },
+          ]}
+        />
+      ) : null}
+    </div>
+  )
+}

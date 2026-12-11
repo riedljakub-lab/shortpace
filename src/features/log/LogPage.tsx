@@ -16,6 +16,9 @@ import { useRuns } from '../../runs/runsContext'
 import { Button } from '../../ui/Button'
 import { RadioChips, TextArea, TextField } from '../../ui/form'
 import { DayPick } from '../../ui/DayPick'
+import { DurationField } from '../../ui/DurationField'
+import { Slider } from '../../ui/Slider'
+import { isTouch } from '../../ui/touch'
 import { RunTagPicker } from '../../ui/RunTag'
 import { SessionCard } from '../../ui/SessionCard'
 import { weekPlanFor } from '../../data/ledger'
@@ -108,6 +111,7 @@ export function LogPage() {
   const paidNow =
     reward && now && (source.kind === 'browser' || now.events !== reward.before.events)
   const pace = livePace(draft)
+  const touch = isTouch()
   const showHr = heartRateShown(source.kind === 'account')
   const maxHr = showHr && profile ? personalMaxHr(profile.age, runs) : null
   const intensity = profile ? liveIntensity(draft, profile.age, runs, today) : null
@@ -319,29 +323,52 @@ export function LogPage() {
           />
 
           <div className="flex flex-col gap-1">
-            <div className="grid grid-cols-2 items-start gap-3">
-              <TextField
-                id="run-distance"
-                label="Distance (km)"
-                inputMode="decimal"
-                placeholder="8.5"
-                autoComplete="off"
-                value={draft.distanceKm}
-                onChange={(e) => update({ distanceKm: e.target.value })}
-                error={errors.distanceKm}
-                className="w-full"
-              />
-              <TextField
-                id="run-duration"
-                label="Time"
-                placeholder="47:00"
-                autoComplete="off"
-                value={draft.duration}
-                onChange={(e) => update({ duration: e.target.value })}
-                error={errors.duration}
-                className="w-full"
-              />
-            </div>
+            {touch ? (
+              // A finger gets a slider and clock drums; no keyboard pops up.
+              <div className="flex flex-col gap-5">
+                <Slider
+                  id="run-distance"
+                  label="Distance"
+                  unit="km"
+                  max={50}
+                  step={0.1}
+                  value={draft.distanceKm}
+                  onChange={(distanceKm) => update({ distanceKm })}
+                  error={errors.distanceKm}
+                />
+                <DurationField
+                  id="run-duration"
+                  label="Time"
+                  value={draft.duration}
+                  onChange={(duration) => update({ duration })}
+                  error={errors.duration}
+                />
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 items-start gap-3">
+                <TextField
+                  id="run-distance"
+                  label="Distance (km)"
+                  inputMode="decimal"
+                  placeholder="8.5"
+                  autoComplete="off"
+                  value={draft.distanceKm}
+                  onChange={(e) => update({ distanceKm: e.target.value })}
+                  error={errors.distanceKm}
+                  className="w-full"
+                />
+                <TextField
+                  id="run-duration"
+                  label="Time"
+                  placeholder="47:00"
+                  autoComplete="off"
+                  value={draft.duration}
+                  onChange={(e) => update({ duration: e.target.value })}
+                  error={errors.duration}
+                  className="w-full"
+                />
+              </div>
+            )}
             <p className="text-right text-sm text-muted empty:hidden" aria-live="polite">
               {pace ? (
                 <span className="font-semibold text-ink tabular-nums">{formatPace(pace)} /km</span>
@@ -352,6 +379,20 @@ export function LogPage() {
           <div aria-live="polite" className="-mt-2 empty:hidden">
             {draftWarning ? <GuardNotice message={draftWarning} /> : null}
           </div>
+
+          {touch ? (
+            <Slider
+              id="run-climb"
+              label="Elevation"
+              unit="m"
+              max={2000}
+              step={10}
+              hint="Metres up. Leave it unset if you don’t know."
+              value={draft.climbM}
+              onChange={(climbM) => update({ climbM })}
+              error={errors.climbM}
+            />
+          ) : null}
 
           <RunTagPicker
             label="Session"
@@ -378,17 +419,19 @@ export function LogPage() {
           >
             <summary className="cursor-pointer font-medium">More details (optional)</summary>
             <div className="mt-4 flex flex-col gap-6">
-              <TextField
-                id="run-climb"
-                label="Climbing (m)"
-                hint="Total metres up. Leave empty if you don’t know; 0 means flat."
-                inputMode="numeric"
-                autoComplete="off"
-                value={draft.climbM}
-                onChange={(e) => update({ climbM: e.target.value })}
-                error={errors.climbM}
-                className="max-w-40"
-              />
+              {touch ? null : (
+                <TextField
+                  id="run-climb"
+                  label="Climbing (m)"
+                  hint="Total metres up. Leave empty if you don’t know; 0 means flat."
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={draft.climbM}
+                  onChange={(e) => update({ climbM: e.target.value })}
+                  error={errors.climbM}
+                  className="max-w-40"
+                />
+              )}
               {showHr ? (
                 <>
                   <TextField

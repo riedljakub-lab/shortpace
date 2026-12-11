@@ -150,6 +150,48 @@ describe('Log a run', () => {
     expect(screen.getByText(/Intensity 5 Extreme.*max 176 bpm/)).toBeInTheDocument()
   })
 
+  describe('on a touch screen', () => {
+    const original = window.matchMedia
+    beforeEach(() => {
+      window.matchMedia = (() => ({ matches: true })) as unknown as typeof window.matchMedia
+    })
+    afterEach(() => {
+      window.matchMedia = original
+    })
+
+    it('logs a run with sliders and clock drums, without typing', () => {
+      openLog()
+      fireEvent.change(screen.getByLabelText('Distance'), { target: { value: '8.5' } })
+      fireEvent.click(screen.getByRole('button', { name: 'More distance' }))
+      expect(screen.getByLabelText('Distance')).toHaveAttribute('aria-valuetext', '8.6 km')
+
+      const time = screen.getByLabelText('Time')
+      expect(time).toHaveAttribute('inputmode', 'none')
+      fireEvent.click(time)
+      fireEvent.keyDown(screen.getByRole('listbox', { name: 'Minutes' }), { key: 'ArrowDown' })
+      expect(time).not.toHaveValue('')
+      type('Time', '47:00')
+
+      fireEvent.change(screen.getByLabelText('Elevation'), { target: { value: '120' } })
+      fireEvent.click(screen.getByRole('radio', { name: /Effort 3 of 5/ }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
+      expect(savedRuns()[0]).toMatchObject({
+        distanceKm: 8.6,
+        durationSec: 2820,
+        elevationGainM: 120,
+      })
+    })
+
+    it('can take the elevation back to not set', () => {
+      openLog()
+      fireEvent.click(screen.getByRole('button', { name: 'More elevation' }))
+      const less = screen.getByRole('button', { name: 'Less elevation' })
+      fireEvent.click(less)
+      fireEvent.click(less)
+      expect(screen.getByLabelText('Elevation')).toHaveAttribute('aria-valuetext', 'Not set')
+    })
+  })
+
   describe('the quick form', () => {
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ['Date'] })
