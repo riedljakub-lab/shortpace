@@ -139,8 +139,9 @@ function Squad({ data }: { data: RunnerData[] }) {
                 <>
                   <HeroBar value={squad.km} goal={squad.plannedKm} label="Km against plan" />
                   <span>
-                    {formatKm(Math.max(0, Math.round((squad.plannedKm - squad.km) * 10) / 10))} km
-                    to plan
+                    {squad.km >= squad.plannedKm
+                      ? 'Plan reached'
+                      : `${formatKm(Math.round((squad.plannedKm - squad.km) * 10) / 10)} km to plan`}
                   </span>
                 </>
               ) : undefined
