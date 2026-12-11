@@ -90,16 +90,30 @@ describe('Log a run', () => {
     expect(savedRuns()).toEqual([])
   })
 
-  it('opens "More details" when an optional field has a problem', () => {
+  it('opens the heart rate box when a beat has a problem', () => {
     openLog()
     type('Distance (km)', '5')
     type(/^Time/, '25:00')
     fireEvent.click(screen.getByRole('radio', { name: /^Effort 4 of 5/ }))
-    fireEvent.click(screen.getByText('More details (optional)'))
-    type(/^Climbing/, 'quick')
-    fireEvent.click(screen.getByText('More details (optional)')) // close it again
+    fireEvent.click(screen.getByText('Heart rate (optional)'))
+    type(/^Average heart rate/, 'quick')
+    fireEvent.click(screen.getByText('Heart rate (optional)')) // close it again
     fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
-    expect(screen.getByLabelText(/^Climbing/)).toHaveFocus()
+    expect(screen.getByLabelText(/^Average heart rate/)).toHaveFocus()
+  })
+
+  it('nudges distance, time and elevation with − and +, or picks a distance in one click', () => {
+    openLog()
+    fireEvent.click(screen.getByRole('button', { name: '10' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More distance' }))
+    expect(screen.getByLabelText('Distance (km)')).toHaveValue('10.5')
+    fireEvent.click(screen.getByRole('button', { name: 'More time' }))
+    expect(screen.getByLabelText('Time')).toHaveValue('30:00')
+    fireEvent.keyDown(screen.getByLabelText('Time'), { key: 'ArrowUp' })
+    expect(screen.getByLabelText('Time')).toHaveValue('31:00')
+    fireEvent.click(screen.getByRole('button', { name: 'More elevation' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Less elevation' }))
+    expect(screen.getByLabelText('Elevation (m)')).toHaveValue('')
   })
 
   it('deletes a run only after confirming', () => {
@@ -116,17 +130,17 @@ describe('Log a run', () => {
     expect(screen.getByText('No runs yet. Log your first one above.')).toBeInTheDocument()
   })
 
-  it('opens More details when the climbing is wrong, and shows climbing in the list', () => {
+  it('points at a wrong elevation, and shows climbing in the list', () => {
     openLog([sampleRun({ elevationGainM: 0 })])
     expect(screen.getByText(/0 m up/)).toBeInTheDocument()
     type(/^Other day/, '2026-11-20')
     type('Distance (km)', '8')
     type(/^Time/, '47:00')
     fireEvent.click(screen.getByRole('radio', { name: /^Effort 3 of 5/ }))
-    type('Climbing (m)', 'lots')
+    type('Elevation (m)', 'lots')
     fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
-    expect(screen.getByLabelText('Climbing (m)').closest('details')).toHaveAttribute('open')
-    type('Climbing (m)', '120')
+    expect(screen.getByLabelText('Elevation (m)')).toHaveFocus()
+    type('Elevation (m)', '120')
     fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
     expect(savedRuns()).toHaveLength(2)
     expect(screen.getByText(/120 m up/)).toBeInTheDocument()
