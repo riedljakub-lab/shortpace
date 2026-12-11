@@ -182,6 +182,23 @@ describe('Log a run', () => {
       expect(screen.getByRole('radio', { name: /^Today,.*7 km logged/ })).toBeInTheDocument()
     })
 
+    it('picking a session fills in its usual effort, which you can change', () => {
+      openLog()
+      const effort = (n: number) =>
+        screen.getByRole('radio', { name: new RegExp(`^Effort ${n} of 5`) })
+      fireEvent.click(screen.getByRole('radio', { name: 'Race' }))
+      expect(effort(5)).toBeChecked()
+      fireEvent.click(screen.getByRole('radio', { name: 'Sprints' }))
+      expect(effort(4)).toBeChecked()
+      fireEvent.click(screen.getByRole('radio', { name: 'Zone 2' }))
+      expect(effort(1)).toBeChecked()
+      fireEvent.click(effort(2))
+      type('Distance (km)', '5')
+      type(/^Time/, '30:00')
+      fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
+      expect(savedRuns()[0]).toMatchObject({ type: 'easy', effort: 4 })
+    })
+
     it('picks an earlier day from the tiles', () => {
       openLog()
       fireEvent.click(screen.getByRole('radio', { name: /Wed 18 Nov/ }))
@@ -211,7 +228,7 @@ describe('Log a run', () => {
           durationSec: 2700,
           type: 'fast',
           focus: 'hills',
-          effort: 8,
+          effort: 6,
         }),
       ])
     })
@@ -230,7 +247,7 @@ describe('Log a run', () => {
       expect(screen.getByLabelText('Distance (km)')).toHaveFocus()
       type('Distance (km)', '8.4')
       fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
-      expect(savedRuns()[0]).toMatchObject({ distanceKm: 8.4, durationSec: 2880, effort: 4 })
+      expect(savedRuns()[0]).toMatchObject({ distanceKm: 8.4, durationSec: 2880, effort: 2 })
     })
   })
 })

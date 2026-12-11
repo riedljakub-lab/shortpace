@@ -14,11 +14,13 @@ export function TraineesPage() {
   const { data, failed, reload } = useLoad('trainees', () => desk.trainees())
   return (
     <section className="flex flex-col gap-6">
-      <PageHead
-        eyebrow="Coach"
-        title="Whose plan?"
-        stats={data?.length ? [{ label: 'Runners', value: data.length }] : undefined}
-      />
+      <div className="max-lg:sr-only">
+        <PageHead
+          eyebrow="Coach"
+          title="Whose plan?"
+          stats={data?.length ? [{ label: 'Runners', value: data.length }] : undefined}
+        />
+      </div>
       {failed ? <CoachError onRetry={reload} /> : !data ? <CoachLoading /> : null}
       {data && !data.length ? (
         <EmptyState title="No trainees yet" icon={<PeopleIcon width={28} height={28} />}>

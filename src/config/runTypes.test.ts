@@ -6,8 +6,8 @@ describe('session labels', () => {
     for (const { id } of SESSION_LABELS) expect(labelOf(fromLabel(id))).toBe(id)
   })
 
-  it('files old runs under the five labels', () => {
-    expect(runLabel({ type: 'race' })).toBe('Long')
+  it('files old runs under today’s labels', () => {
+    expect(runLabel({ type: 'race' })).toBe('Race')
     expect(runLabel({ type: 'fast' })).toBe('Intervals')
     expect(runLabel({ type: 'easy' })).toBe('Zone 2')
   })

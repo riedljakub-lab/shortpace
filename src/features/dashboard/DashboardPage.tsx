@@ -28,6 +28,7 @@ export default function DashboardPage() {
       today={today}
       progress={progress}
       title="Dashboard"
+      titleHidden
     >
       {saveFailed ? (
         <Notice tone="warning">
