@@ -357,6 +357,8 @@ describe('the trainee’s plan', () => {
         .map((a) => a.getAttribute('aria-label'))
     expect(names('The day you picked')).toEqual(['Mon 28 Dec', 'Tue 29 Dec', 'Wed 30 Dec'])
     expect(names('Later this month')).toEqual(['Thu 31 Dec'])
+    await click('Next month: January 2027')
+    expect(screen.getByRole('heading', { level: 2, name: 'January 2027' })).toBeInTheDocument()
   })
   it('colours the month by what was done, missed and planned', async () => {
     const withRun = {

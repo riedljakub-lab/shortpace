@@ -9,11 +9,12 @@ import { useLoad } from '../../data/useLoad'
 import { addDays, formatShortDate, mondayOf, todayIso } from '../../domain/dates'
 import { dayState, RUN_SESSIONS } from '../../domain/dayState'
 import { longestRecentKm } from '../../domain/history'
-import { weeksOfMonth } from '../../domain/month'
+import { monthName, weeksOfMonth } from '../../domain/month'
 import { formatDuration, formatKm } from '../../domain/pace'
 import { addMonths } from '../../domain/range'
 import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
+import { ChevronRightIcon } from '../../ui/icons'
 import { Notice } from '../../ui/Notice'
 import { SessionRow } from '../../ui/SessionRow'
 import { END_WARNING } from '../invite/code'
@@ -153,7 +154,11 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
     const session = plan && !plan.free ? plan.session : null
     const when = formatShortDate(date)
     return (
-      <article key={date} aria-label={when} className="flex flex-col gap-2">
+      <article
+        key={date}
+        aria-label={when}
+        className="flex flex-col gap-2 lg:flex-1 lg:[&>div:first-child]:flex-1"
+      >
         {plan ? (
           <SessionRow
             today={date === today}
@@ -193,7 +198,11 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
           <p className="text-sm text-muted">No plan was kept for {when}.</p>
         )}
         {logged.map((r) => (
-          <p key={r.id} className="rounded-lg bg-accent-soft px-4 py-3 text-sm tabular-nums">
+          // Desktops show the plan beside the month; what was logged is on the runner's dashboard.
+          <p
+            key={r.id}
+            className="rounded-lg bg-accent-soft px-4 py-3 text-sm tabular-nums lg:hidden"
+          >
             <strong>Logged:</strong> {runLabel(r)} · {formatKm(r.distanceKm)} km ·{' '}
             {formatDuration(r.durationSec)} · effort {effortOf5(r.effort)}/5
           </p>
@@ -216,9 +225,6 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
       <h1 tabIndex={-1} className="sr-only">
         {data.trainee.nickname}
       </h1>
-      {data.trainee.realName ? (
-        <p className="break-all text-muted">{data.trainee.realName}</p>
-      ) : null}
 
       <div role="status">
         {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
@@ -250,7 +256,7 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
 
         <section
           aria-label="The day you picked"
-          className="flex min-w-0 flex-col gap-3 lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1"
+          className="flex min-w-0 flex-col gap-3 lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:self-stretch"
         >
           {first.map(day)}
         </section>
@@ -262,6 +268,26 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
           >
             {rest.map(day)}
           </section>
+        ) : null}
+
+        {/* At the end of the list, the way on, so nobody has to scroll back up. */}
+        {month < limits.last ? (
+          <div className="lg:col-span-7 lg:row-start-3">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                const next = addMonths(month, 1)
+                setMonth(next)
+                setPicked(next)
+                setEditing(null)
+                setMessage(null)
+                window.scrollTo?.({ top: 0, behavior: 'smooth' })
+              }}
+            >
+              {`Next month: ${monthName(addMonths(month, 1))}`}
+              <ChevronRightIcon width={16} height={16} />
+            </Button>
+          </div>
         ) : null}
       </div>
 

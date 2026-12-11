@@ -1,6 +1,7 @@
 import { labelOf } from '../../config/runTypes'
 import { formatShortDate, WEEKDAY_IDS, weekdayLabel } from '../../domain/dates'
 import type { DayState } from '../../domain/dayState'
+import { monthName } from '../../domain/month'
 import { addMonths } from '../../domain/range'
 import type { DayPlan } from '../../domain/plan'
 import type { Run } from '../../domain/types'
@@ -15,13 +16,6 @@ export interface MonthDay {
   runs: readonly Run[]
   state: DayState
 }
-
-const monthName = (month: string) =>
-  new Date(`${month}T12:00:00Z`).toLocaleDateString('en-GB', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
 
 /** The design's day tiles: done green, missed vermilion, planned dashed, rest plain. */
 const TILE: Record<DayState, string> = {
