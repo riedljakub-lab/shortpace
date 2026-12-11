@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 
 const NUDGE =
   'flex size-11 shrink-0 items-center justify-center rounded-full border border-control bg-paper text-xl font-bold disabled:opacity-40'
@@ -17,7 +17,13 @@ export function Slider({
   hint,
   error,
   onChange,
+  picks,
+  wheel,
 }: {
+  /** One tap for a common value, e.g. the distances you usually run. */
+  picks?: readonly number[]
+  /** Tapping the number opens this (drums for an exact value). Gets a close function. */
+  wheel?: (close: () => void) => ReactNode
   id: string
   label: string
   value: string
@@ -30,6 +36,7 @@ export function Slider({
   onChange: (value: string) => void
 }) {
   const auto = useId()
+  const [open, setOpen] = useState(false)
   const number = Number(value.replace(',', '.'))
   const set = value.trim() !== '' && Number.isFinite(number)
   const now = set ? number : 0
@@ -42,9 +49,21 @@ export function Slider({
         <label htmlFor={id} className="text-sm font-semibold">
           {label}
         </label>
-        <span aria-hidden="true" className="font-display text-2xl font-bold tabular-nums">
-          {shown}
-        </span>
+        {wheel ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-label={`${label}: ${shown}. Pick exactly`}
+            onClick={() => setOpen((o) => !o)}
+            className="rounded-md font-display text-2xl font-bold tabular-nums underline decoration-dotted underline-offset-4"
+          >
+            {shown}
+          </button>
+        ) : (
+          <span aria-hidden="true" className="font-display text-2xl font-bold tabular-nums">
+            {shown}
+          </span>
+        )}
       </div>
       <div className="flex items-center gap-3">
         <button
@@ -78,6 +97,23 @@ export function Slider({
           +
         </button>
       </div>
+      {picks?.length ? (
+        <div className="flex flex-wrap gap-1.5 pt-1">
+          {picks.map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={set && now === v}
+              aria-label={`${text(v)} ${unit}`}
+              onClick={() => onChange(text(v))}
+              className="min-h-9 rounded-full border border-control px-3.5 text-sm font-semibold tabular-nums aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent"
+            >
+              {text(v)}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {open && wheel ? wheel(() => setOpen(false)) : null}
       {error ? (
         <p id={`${auto}-error`} className="text-sm font-medium text-danger">
           {error}

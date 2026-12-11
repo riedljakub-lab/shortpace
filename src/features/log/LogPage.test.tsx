@@ -196,6 +196,17 @@ describe('Log a run', () => {
       })
     })
 
+    it('picks the distance on km drums or with one tap on a usual distance', () => {
+      openLog()
+      fireEvent.click(screen.getByRole('button', { name: /^Distance: Not set\. Pick exactly/ }))
+      fireEvent.keyDown(screen.getByRole('listbox', { name: 'Km' }), { key: 'ArrowDown' })
+      fireEvent.keyDown(screen.getByRole('listbox', { name: 'Tenths' }), { key: 'ArrowDown' })
+      expect(screen.getByLabelText('Distance')).toHaveAttribute('aria-valuetext', '1.1 km')
+      fireEvent.click(screen.getByRole('button', { name: '10 km' }))
+      expect(screen.getByLabelText('Distance')).toHaveAttribute('aria-valuetext', '10 km')
+      expect(screen.getByRole('button', { name: '10 km' })).toHaveAttribute('aria-pressed', 'true')
+    })
+
     it('can take the elevation back to not set', () => {
       openLog()
       fireEvent.click(screen.getByRole('button', { name: 'More elevation' }))

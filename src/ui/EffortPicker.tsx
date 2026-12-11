@@ -40,7 +40,7 @@ export function EffortPicker({
           return (
             <label
               key={word}
-              className="flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-control bg-paper px-1 py-2 transition-colors hover:border-ink has-checked:border-accent has-checked:bg-accent has-checked:text-on-accent has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-highlight"
+              className="flex min-h-12 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-control bg-paper px-1 py-2 transition-colors hover:border-ink has-checked:border-accent has-checked:bg-accent has-checked:text-on-accent has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-highlight"
             >
               <input
                 type="radio"
@@ -51,9 +51,6 @@ export function EffortPicker({
                 className="sr-only"
               />
               <Bars level={n} />
-              <span aria-hidden="true" className="text-sm font-bold tabular-nums">
-                {n}
-              </span>
               <span className="sr-only">{`Effort ${n} of 5, ${word.toLowerCase()}`}</span>
             </label>
           )

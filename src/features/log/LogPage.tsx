@@ -5,7 +5,7 @@ import { fromLabel, LABEL_EFFORT, labelOf, runLabel, SESSION_LABELS } from '../.
 import { formatShortDate, isIsoDate, todayIso } from '../../domain/dates'
 import { checkSpike, restDayAdvice, spikeMessage, type GuardMessage } from '../../domain/guard'
 import { intensityLabel, personalMaxHr } from '../../domain/intensity'
-import { longestRecentKm } from '../../domain/history'
+import { longestRecentKm, usualDistances } from '../../domain/history'
 import {
   formatDuration,
   formatKm,
@@ -25,6 +25,7 @@ import { TextArea, TextField } from '../../ui/form'
 import { DayPick } from '../../ui/DayPick'
 import { DurationField } from '../../ui/DurationField'
 import { Slider } from '../../ui/Slider'
+import { WheelPanel } from '../../ui/WheelPicker'
 import { StepField } from '../../ui/StepField'
 import { EffortPicker } from '../../ui/EffortPicker'
 import { isTouch } from '../../ui/touch'
@@ -56,13 +57,9 @@ import { RewardPanel } from '../progress/RewardPanel'
 import { Scissors } from '../progress/LevelUpMoment'
 
 const LABEL_IDS = SESSION_LABELS.map((l) => l.id)
-/** One click for the distances people run most. */
-const DISTANCE_PICKS = [
-  { value: 5, label: '5' },
-  { value: 10, label: '10' },
-  { value: 15, label: '15' },
-  { value: 21.1, label: '21.1' },
-]
+const upTo = (n: number) => Array.from({ length: n }, (_, i) => i)
+const KM_WHEEL = upTo(61)
+const TENTHS = upTo(10)
 
 const OPTIONAL_FIELDS: (keyof RunDraft)[] = ['avgHeartRate', 'maxHeartRate']
 
@@ -123,6 +120,8 @@ export function LogPage() {
     reward && now && (source.kind === 'browser' || now.events !== reward.before.events)
   const pace = livePace(draft)
   const touch = isTouch()
+  // The distances you usually run, one tap away.
+  const usual = usualDistances(runs, today)
   const showHr = heartRateShown(source.kind === 'account')
   const maxHr = showHr && profile ? personalMaxHr(profile.age, runs) : null
   const intensity = profile ? liveIntensity(draft, profile.age, runs, today) : null
@@ -343,9 +342,37 @@ export function LogPage() {
                   unit="km"
                   max={50}
                   step={0.1}
+                  picks={usual}
                   value={draft.distanceKm}
                   onChange={(distanceKm) => update({ distanceKm })}
                   error={errors.distanceKm}
+                  wheel={(close) => {
+                    // Drums like the time: whole km and tenths.
+                    const km = parseKm(draft.distanceKm) ?? 0
+                    const [whole, tenth] = [Math.floor(km), Math.round((km % 1) * 10) % 10]
+                    const set = (w: number, t: number) =>
+                      update({ distanceKm: w || t ? String((w * 10 + t) / 10) : '' })
+                    return (
+                      <WheelPanel
+                        onDone={close}
+                        columns={[
+                          {
+                            label: 'Km',
+                            values: KM_WHEEL,
+                            value: whole,
+                            onChange: (w) => set(w, tenth),
+                          },
+                          {
+                            label: 'Tenths',
+                            values: TENTHS,
+                            value: tenth,
+                            format: (t) => `.${t}`,
+                            onChange: (t) => set(whole, t),
+                          },
+                        ]}
+                      />
+                    )
+                  }}
                 />
                 <DurationField
                   id="run-duration"
@@ -378,7 +405,7 @@ export function LogPage() {
                   start={5}
                   parse={parseKm}
                   format={(n) => String(n)}
-                  picks={DISTANCE_PICKS}
+                  picks={usual.map((v) => ({ value: v, label: String(v) }))}
                   value={draft.distanceKm}
                   onChange={(distanceKm) => update({ distanceKm })}
                   error={errors.distanceKm}
