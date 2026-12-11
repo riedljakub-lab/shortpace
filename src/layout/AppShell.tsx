@@ -156,12 +156,20 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
       {coachBar ? (
         // Phones keep it in reach while scrolling; desktops have room, so it stays on top.
         <header className="sticky top-0 z-20 bg-canvas/90 backdrop-blur lg:static lg:bg-transparent lg:backdrop-blur-none">
-          <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-8 lg:pt-6">
+          <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-8 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:pt-6">
             <Link to="/coach" aria-label="ShortPace home" className="shrink-0 rounded-md">
-              <Logo sub="Coach" compact />
+              <Logo sub="Coach" />
             </Link>
             {desktopNav}
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 items-center justify-end gap-2 lg:justify-self-end">
+              {/* Whose pages these are. Tapping goes back to the whole squad. */}
+              <Link
+                to="/coach"
+                title="All runners"
+                className="mr-1 min-w-0 truncate rounded-md font-display text-base font-bold tracking-tight sm:text-xl"
+              >
+                {runnerId ? chosen.name : 'Squad'}
+              </Link>
               {range}
               {/* Phones and tablets: the two other sections; desktops have the nav above. */}
               {items
@@ -182,20 +190,12 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
                     </span>
                   </Link>
                 ))}
-              {/* Whose pages these are. Tapping goes back to the whole squad. */}
-              <Link
-                to="/coach"
-                title="All runners"
-                className="ml-1 min-w-0 truncate rounded-md font-display text-xl font-bold tracking-tight hover:underline sm:text-2xl"
-              >
-                {runnerId ? chosen.name : 'Squad'}
-              </Link>
             </div>
           </div>
         </header>
       ) : (
         <header
-          className={`mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 pt-4 sm:px-8 sm:pt-6 ${
+          className={`mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 pt-4 sm:px-8 sm:pt-6 ${showNav ? 'lg:grid lg:grid-cols-[1fr_auto_1fr]' : ''} ${
             // Your own dashboard has no title row, so the bar with the range is what stays.
             ownDashboard
               ? 'max-lg:sticky max-lg:top-0 max-lg:z-20 max-lg:bg-canvas/90 max-lg:pb-2 max-lg:backdrop-blur'
@@ -212,7 +212,7 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
 
           {showNav ? desktopNav : null}
 
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2 lg:col-start-3 lg:justify-self-end">
             {/* Logged out: the other way in. On Log in that's a new account, anywhere else Log in. */}
             {status === 'out' ? (
               <NavLink

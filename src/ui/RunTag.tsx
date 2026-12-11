@@ -9,14 +9,14 @@ import {
   MountainIcon,
   RepeatIcon,
   RoadIcon,
-  Zone2Icon,
+  WaveIcon,
   WhistleIcon,
 } from './icons'
 
 export type TagId = LabelId | 'strength' | 'rest'
 
 const ICONS: Record<LabelId, ComponentType<SVGProps<SVGSVGElement>>> = {
-  zone2: Zone2Icon,
+  zone2: WaveIcon,
   long: RoadIcon,
   intervals: RepeatIcon,
   hills: MountainIcon,
