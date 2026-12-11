@@ -15,7 +15,7 @@ import {
   type BarShapeProps,
 } from 'recharts'
 import { runLabel } from '../../config/runTypes'
-import type { KmGap, PacePoint, TypeGap, WeekKm, WeekLongest } from '../../domain/dashboard'
+import type { PacePoint, TypeGap, WeekKm, WeekLongest } from '../../domain/dashboard'
 import { formatShortDate } from '../../domain/dates'
 import { formatKm, formatPace } from '../../domain/pace'
 import type { ChartColors } from './chartTheme'
@@ -212,39 +212,6 @@ export function TypeGapChart({ data, colors }: { data: TypeGap[]; colors: ChartC
           fill={colors.series1}
           barSize={22}
           shape={(props: BarShapeProps) => <SignedBar {...props} horizontal />}
-          isAnimationActive={!reducedMotion()}
-        />
-      </BarChart>
-    </ResponsiveContainer>
-  )
-}
-
-export function KmGapChart({ data, colors }: { data: KmGap[]; colors: ChartColors }) {
-  return (
-    <ResponsiveContainer width="100%" height="100%" initialDimension={SIZE}>
-      <BarChart data={data} margin={MARGIN}>
-        <CartesianGrid stroke={colors.grid} vertical={false} />
-        <XAxis dataKey="label" {...axisProps(colors)} />
-        <YAxis {...axisProps(colors)} tickFormatter={(v: number) => signedSec(v)} width={52} />
-        <ReferenceLine y={0} stroke={colors.reference} />
-        <Tooltip
-          cursor={{ fill: colors.grid, opacity: 0.4 }}
-          content={({ active, payload }) => {
-            const p = payload?.[0]?.payload as KmGap | undefined
-            if (!active || !p) return null
-            return (
-              <TooltipBox
-                title={`${p.label} (${p.runs} ${p.runs === 1 ? 'run' : 'runs'})`}
-                lines={[`${signedSec(p.avgGapSec)} per km vs goal`]}
-              />
-            )
-          }}
-        />
-        <Bar
-          dataKey="avgGapSec"
-          fill={colors.series1}
-          maxBarSize={24}
-          shape={(props: BarShapeProps) => <SignedBar {...props} />}
           isAnimationActive={!reducedMotion()}
         />
       </BarChart>

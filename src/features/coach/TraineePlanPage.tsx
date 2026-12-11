@@ -1,45 +1,31 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import type { CoachDesk, SessionEdit } from '../../data/coachDesk'
 import { useChat } from '../../chat/chatContext'
+import { effortOf5, runLabel } from '../../config/runTypes'
+import type { CoachDesk, SessionEdit } from '../../data/coachDesk'
 import { useData } from '../../data/dataContext'
-import { weekPlanFor } from '../../data/ledger'
-import {
-  addDays,
-  formatDateRange,
-  formatShortDate,
-  mondayOf,
-  todayIso,
-  weekdayLabel,
-} from '../../domain/dates'
-import { formatKm } from '../../domain/pace'
-import type { WeekPlan } from '../../domain/plan'
-import type { Run } from '../../domain/types'
-import { weekProgress } from '../../domain/weekProgress'
-import { buttonClass } from '../../ui/buttonClass'
-import { Eyebrow, HeroBar, HeroCard } from '../../ui/Card'
-import { DayPills } from '../../ui/charts'
-import { MessageIcon } from '../../ui/icons'
-import { RunnerAvatar } from '../../ui/RunnerAvatar'
-import { longestRecentKm } from '../../domain/history'
-import { Button } from '../../ui/Button'
-import { Notice } from '../../ui/Notice'
-import { MAX_WEEKS_AHEAD, sessionTag } from '../plan/sessionText'
-import { SessionRow } from '../../ui/SessionRow'
-import { minutesText } from '../log/runDraft'
-import { CoachError, CoachLoading } from './CoachLoad'
-import { RunnerSwitch } from './RunnerSwitch'
-import { END_WARNING } from '../invite/code'
-import { SessionEditor } from './SessionEditor'
-import { MonthGrid } from './MonthGrid'
-import { weeksOfMonth } from '../../domain/month'
-import { Segmented } from '../../ui/Segmented'
+import { historyFrom, weekPlanFor } from '../../data/ledger'
 import { useLoad } from '../../data/useLoad'
+import { addDays, formatShortDate, mondayOf, todayIso } from '../../domain/dates'
+import { dayState, RUN_SESSIONS } from '../../domain/dayState'
+import { longestRecentKm } from '../../domain/history'
+import { monthName, weeksOfMonth } from '../../domain/month'
+import { formatDuration, formatKm } from '../../domain/pace'
+import { addMonths } from '../../domain/range'
+import { Badge } from '../../ui/Badge'
+import { Button } from '../../ui/Button'
+import { ChevronRightIcon } from '../../ui/icons'
+import { Notice } from '../../ui/Notice'
+import { SessionRow } from '../../ui/SessionRow'
+import { END_WARNING } from '../invite/code'
+import { minutesText } from '../log/runDraft'
+import { sessionTag } from '../plan/sessionText'
+import { CoachError, CoachLoading } from './CoachLoad'
+import { MonthGrid, type MonthDay } from './MonthGrid'
+import { SessionEditor } from './SessionEditor'
 
-const VIEWS = [
-  { id: 'week', label: 'Week' },
-  { id: 'month', label: 'Month' },
-] as const
+/** How many months the coach can leaf ahead, this one included. */
+const MONTHS_AHEAD = 12
 
 /** Another trainee is another page: no open editor or message may carry over. */
 export function TraineePlanPage() {
@@ -51,7 +37,7 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
   const { source } = useData()
   const desk = source.coach as CoachDesk // CoachOnly guards these screens
   const { data, failed, reload } = useLoad(traineeId, () => desk.plan(traineeId))
-  const { chats, refresh } = useChat()
+  const { refresh } = useChat()
   const navigate = useNavigate()
   const mounted = useRef(true)
   useEffect(() => {
@@ -60,16 +46,12 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
       mounted.current = false
     }
   }, [])
-  const chatId = chats?.find((c) => c.iAmCoach && c.active && c.otherId === traineeId)?.id
-  const [ahead, setAhead] = useState(0)
+  const today = todayIso()
+  const [picked, setPicked] = useState(today)
+  const [month, setMonth] = useState(() => `${today.slice(0, 7)}-01`)
   const [editing, setEditing] = useState<string | null>(null)
   const [message, setMessage] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null)
-  const [starting, setStarting] = useState(false)
   const busy = useRef(false)
-  const today = todayIso()
-  const [view, setView] = useState<'week' | 'month'>('week')
-  const [month, setMonth] = useState(() => `${today.slice(0, 7)}-01`)
-  const [picked, setPicked] = useState<string | null>(null)
 
   const back = (
     <Link to="/coach" className="font-semibold text-accent underline-offset-4 hover:underline">
@@ -95,11 +77,33 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
   const longest = longestRecentKm({ profile, runs, onDate: today })
   const planOf = (weekOf: string) =>
     weekPlanFor(weeks, { profile, weekOf, longestRecentKm: longest })
-  const plan = planOf(addDays(mondayOf(today), ahead * 7))
-  const weekId = plan.id
+  const thisMonday = mondayOf(today)
 
-  const monthDays = view === 'month' ? weeksOfMonth(month).flatMap((m) => planOf(m).days) : []
-  const pickedDay = monthDays.find((d) => d.date === picked)
+  const monthDays: MonthDay[] = weeksOfMonth(month).flatMap((monday) => {
+    // Past weeks only as they were stored: a plan made up afterwards would not be what they saw.
+    const week = monday < thisMonday ? weeks.find((w) => w.startDate === monday) : planOf(monday)
+    return Array.from({ length: 7 }, (_, i) => {
+      const date = addDays(monday, i)
+      const day = week?.days.find((d) => d.date === date) ?? null
+      const ran = runs.filter((r) => r.date === date)
+      const planned =
+        !!day && !day.free && date > profile.classChosenOn && RUN_SESSIONS.has(day.session.kind)
+      return {
+        date,
+        plan: day,
+        runs: ran,
+        state: dayState(date, { ran: ran.length > 0, planned, today }),
+      }
+    })
+  })
+  // The day picked and every day after it to the end of the month shown.
+  const monthEnd = addDays(addMonths(month, 1), -1)
+  const following = monthDays.filter((d) => d.date >= picked && d.date <= monthEnd)
+  const [first, rest] = [following.slice(0, 3), following.slice(3)]
+  const limits = {
+    first: `${historyFrom(today).slice(0, 7)}-01`,
+    last: addMonths(`${today.slice(0, 7)}-01`, MONTHS_AHEAD - 1),
+  }
 
   /** The stored week's id. A week that was only a preview is stored first, on the first save. */
   async function weekIdFor(date: string): Promise<string | null> {
@@ -113,25 +117,6 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
     const id = await weekIdFor(date).catch(() => null)
     if (!id) return false
     return session ? desk.saveSession(id, date, session) : desk.removeSession(id, date)
-  }
-
-  function goTo(week: number) {
-    setAhead(week)
-    setEditing(null)
-    setMessage(null)
-  }
-
-  async function startEditing() {
-    if (busy.current) return
-    busy.current = true
-    setStarting(true)
-    const ok = await desk.prepareWeek(traineeId, plan).catch(() => false)
-    busy.current = false
-    setStarting(false)
-    if (ok) reload()
-    setMessage(
-      ok ? null : { tone: 'warning', text: 'We couldn’t start this week. Please try again.' },
-    )
   }
 
   async function endCoaching(nickname: string) {
@@ -159,205 +144,152 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
     const ok = await action
     if (ok) {
       setEditing(null)
-      setPicked(null)
       setMessage({ tone: 'info', text: done })
       reload()
     }
     return ok
   }
 
-  return (
-    <section className="flex flex-col gap-6">
-      {/* Phones: only the name and the Message button, stuck to the top. */}
-      <div className="flex items-center gap-4 max-sm:sticky max-sm:top-0 max-sm:z-20 max-sm:-mx-4 max-sm:bg-canvas/90 max-sm:px-4 max-sm:py-2 max-sm:backdrop-blur">
-        <RunnerAvatar
-          runner={data.trainee.look.runner}
-          sex={data.trainee.sex}
-          level={1}
-          crop="square"
-          size={56}
-          decorative
-          className="shrink-0 rounded-full max-sm:hidden"
-        />
-        <div className="relative flex min-w-0 flex-1 items-center gap-1">
-          <h1
-            tabIndex={-1}
-            className="min-w-0 truncate font-display text-2xl font-bold tracking-tight outline-none sm:text-4xl"
+  const day = ({ date, plan, runs: logged, state }: MonthDay) => {
+    const session = plan && !plan.free ? plan.session : null
+    const when = formatShortDate(date)
+    return (
+      <article
+        key={date}
+        aria-label={when}
+        className="flex flex-col gap-2 lg:flex-1 lg:[&>div:first-child]:flex-1"
+      >
+        {plan ? (
+          <SessionRow
+            today={date === today}
+            past={date < today}
+            tag={sessionTag(plan.session)}
+            date={date}
+            title={plan.session.title}
+            km={session?.targetKm === undefined ? undefined : formatKm(session.targetKm)}
+            time={session?.targetMin === undefined ? undefined : minutesText(session.targetMin)}
+            note={plan.session.detail}
+            coach={plan.editedByCoach ? 'Set by coach' : null}
+            badges={
+              state === 'done' ? (
+                <Badge tone="success">Done</Badge>
+              ) : state === 'missed' ? (
+                <Badge tone="highlight" dot>
+                  Missed
+                </Badge>
+              ) : null
+            }
           >
-            {data.trainee.nickname}
-          </h1>
-          <RunnerSwitch />
-        </div>
-        <Link
-          to={chatId ? `/coach/messages/${chatId}` : '/coach/messages'}
-          className={`${buttonClass('secondary')} shrink-0 max-sm:rounded-full max-sm:px-3`}
-        >
-          <MessageIcon width={18} height={18} />
-          <span className="max-sm:sr-only">Message</span>
-        </Link>
-      </div>
-      <div className="-mt-3 flex flex-col gap-1">
-        <Eyebrow>{`Week ${plan.weekNumber} · ${formatDateRange(plan.startDate, addDays(plan.startDate, 6))}`}</Eyebrow>
-        {data.trainee.realName ? (
-          <p className="break-all text-muted">{data.trainee.realName}</p>
+            {date >= today && editing !== date ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-label={`${plan.free ? 'Add a session on' : 'Edit'} ${when}`}
+                onClick={() => {
+                  setEditing(date)
+                  setMessage(null)
+                }}
+              >
+                {plan.free ? 'Add' : 'Edit'}
+              </Button>
+            ) : null}
+          </SessionRow>
+        ) : (
+          <p className="text-sm text-muted">No plan was kept for {when}.</p>
+        )}
+        {logged.map((r) => (
+          // Desktops show the plan beside the month; what was logged is on the runner's dashboard.
+          <p
+            key={r.id}
+            className="rounded-lg bg-accent-soft px-4 py-3 text-sm tabular-nums lg:hidden"
+          >
+            <strong>Logged:</strong> {runLabel(r)} · {formatKm(r.distanceKm)} km ·{' '}
+            {formatDuration(r.durationSec)} · effort {effortOf5(r.effort)}/5
+          </p>
+        ))}
+        {editing === date && plan ? (
+          <SessionEditor
+            day={when}
+            session={session}
+            onSave={(next) => change(saveOn(date, next), `Saved ${when}.`)}
+            onRemove={() => change(saveOn(date, null), `${when} is a free day now.`)}
+            onCancel={() => setEditing(null)}
+          />
         ) : null}
-      </div>
+      </article>
+    )
+  }
 
-      <Segmented
-        size="sm"
-        label="Plan shown"
-        name="plan-view"
-        options={VIEWS}
-        value={view}
-        onChange={(id) => {
-          setView(id)
-          setEditing(null)
-          setPicked(null)
-          setMessage(null)
-        }}
-      />
+  return (
+    <section className="flex flex-col gap-4 lg:gap-6">
+      <h1 tabIndex={-1} className="sr-only">
+        {data.trainee.nickname}
+      </h1>
 
       <div role="status">
         {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
       </div>
 
-      {view === 'month' ? (
-        <>
+      {/* Phones: the month, then the day picked and the days after it. Desktops: the day and the
+          two after it beside the month, the rest of the month under it. */}
+      <div className="grid items-start gap-4 lg:grid-cols-12 lg:gap-6">
+        <div className="min-w-0 lg:col-span-7 lg:row-start-1">
           <MonthGrid
             month={month}
             days={monthDays}
             today={today}
             selected={picked}
+            limits={limits}
             onMonth={(m) => {
               setMonth(m)
-              setPicked(null)
+              setPicked(m.slice(0, 7) === today.slice(0, 7) ? today : m)
+              setEditing(null)
               setMessage(null)
             }}
             onSelect={(date) => {
               setPicked(date)
+              setEditing(null)
               setMessage(null)
             }}
           />
-          {pickedDay ? (
-            <SessionEditor
-              key={pickedDay.date}
-              day={formatShortDate(pickedDay.date)}
-              session={pickedDay.free ? null : pickedDay.session}
-              onSave={(s) =>
-                change(saveOn(pickedDay.date, s), `Saved ${formatShortDate(pickedDay.date)}.`)
-              }
-              onRemove={() =>
-                change(
-                  saveOn(pickedDay.date, null),
-                  `${formatShortDate(pickedDay.date)} is a free day now.`,
-                )
-              }
-              onCancel={() => setPicked(null)}
-            />
-          ) : (
-            <p className="text-sm text-muted">Tap a day from today on to edit it.</p>
-          )}
-        </>
-      ) : (
-        <>
-          {ahead === 0 ? <RunnerWeek plan={plan} runs={data.runs} today={today} /> : null}
+        </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-xl font-bold">Week {plan.weekNumber}</h2>
-              <p className="text-sm text-muted">
-                {formatShortDate(plan.startDate)} – {formatShortDate(addDays(plan.startDate, 6))}
-                {ahead === 0 ? ' · this week' : ''}
-                {weekId ? '' : ' · preview'}
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => goTo(ahead - 1)}
-                disabled={ahead === 0}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => goTo(ahead + 1)}
-                disabled={ahead === MAX_WEEKS_AHEAD}
-              >
-                Next week
-              </Button>
-            </div>
+        <section
+          aria-label="The day you picked"
+          className="flex min-w-0 flex-col gap-3 lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:self-stretch"
+        >
+          {first.map(day)}
+        </section>
+
+        {rest.length ? (
+          <section
+            aria-label="Later this month"
+            className="flex min-w-0 flex-col gap-3 lg:col-span-7 lg:row-start-2"
+          >
+            {rest.map(day)}
+          </section>
+        ) : null}
+
+        {/* At the end of the list, the way on, so nobody has to scroll back up. */}
+        {month < limits.last ? (
+          <div className="lg:col-span-7 lg:row-start-3">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                const next = addMonths(month, 1)
+                setMonth(next)
+                setPicked(next)
+                setEditing(null)
+                setMessage(null)
+                window.scrollTo?.({ top: 0, behavior: 'smooth' })
+              }}
+            >
+              {`Next month: ${monthName(addMonths(month, 1))}`}
+              <ChevronRightIcon width={16} height={16} />
+            </Button>
           </div>
-
-          {weekId ? null : (
-            <div className="flex flex-col gap-3 rounded-xl border border-hairline bg-surface shadow-card p-4">
-              <p className="wrap-anywhere">
-                This week is only a preview. Once you start editing it, it stays as you leave it,
-                even if {data.trainee.nickname} changes their run days.
-              </p>
-              <div>
-                <Button variant="cta" onClick={() => void startEditing()} disabled={starting}>
-                  {starting ? 'One moment…' : 'Start editing this week'}
-                </Button>
-              </div>
-            </div>
-          )}
-
-          <ol aria-label={`Week ${plan.weekNumber} sessions`} className="flex flex-col gap-3">
-            {plan.days.map((day) => {
-              const { session } = day
-              const when = formatShortDate(day.date)
-              const past = day.date < today
-              return (
-                <li key={day.date} aria-current={day.date === today ? 'date' : undefined}>
-                  <SessionRow
-                    today={day.date === today}
-                    past={past}
-                    tag={sessionTag(session)}
-                    date={day.date}
-                    title={session.title}
-                    km={session.targetKm === undefined ? undefined : formatKm(session.targetKm)}
-                    time={
-                      session.targetMin === undefined ? undefined : minutesText(session.targetMin)
-                    }
-                    note={session.detail}
-                    coach={day.editedByCoach ? 'Set by coach' : null}
-                  >
-                    {weekId && !past && editing !== day.date ? (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        aria-label={`${day.free ? 'Add a session on' : 'Edit'} ${when}`}
-                        onClick={() => {
-                          setEditing(day.date)
-                          setMessage(null)
-                        }}
-                      >
-                        {day.free ? 'Add' : 'Edit'}
-                      </Button>
-                    ) : null}
-                  </SessionRow>
-                  {weekId && editing === day.date ? (
-                    <SessionEditor
-                      day={when}
-                      session={day.free ? null : session}
-                      onSave={(s) =>
-                        change(desk.saveSession(weekId, day.date, s), `Saved ${when}.`)
-                      }
-                      onRemove={() =>
-                        change(desk.removeSession(weekId, day.date), `${when} is a free day now.`)
-                      }
-                      onCancel={() => setEditing(null)}
-                    />
-                  ) : null}
-                </li>
-              )
-            })}
-          </ol>
-        </>
-      )}
+        ) : null}
+      </div>
 
       {source.invites ? (
         <div className="border-t border-line pt-6">
@@ -371,59 +303,5 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
         </div>
       ) : null}
     </section>
-  )
-}
-
-/** The hero: this runner's km and runs this week, and the week as day tiles. */
-function RunnerWeek({
-  plan,
-  runs,
-  today,
-}: {
-  plan: WeekPlan
-  runs: readonly Run[]
-  today: string
-}) {
-  const w = weekProgress(plan, runs, today)
-  return (
-    <HeroCard
-      label="Their week"
-      eyebrow="Km this week"
-      value={formatKm(w.doneKm)}
-      unit="km"
-      meta={
-        <>
-          {w.plannedRuns ? (
-            <HeroBar
-              value={w.doneRuns}
-              goal={w.plannedRuns}
-              label={`${w.doneRuns} of ${w.plannedRuns} planned runs done`}
-            />
-          ) : null}
-          <span>
-            <strong className="font-semibold text-on-hero">
-              {w.doneRuns} of {w.plannedRuns} runs
-            </strong>
-            {w.plannedKm ? ` · ${formatKm(w.plannedKm)} km planned` : ''}
-          </span>
-        </>
-      }
-    >
-      <div className="rounded-lg bg-canvas p-2 text-ink">
-        <DayPills
-          label="Their week at a glance"
-          days={plan.days.map((d, i) => {
-            const p = w.days[i]
-            const km = p?.doneKm || p?.plannedKm
-            return {
-              day: weekdayLabel(d.day).slice(0, 3),
-              full: weekdayLabel(d.day),
-              value: km ? formatKm(km) : undefined,
-              state: p?.state ?? 'planned',
-            }
-          })}
-        />
-      </div>
-    </HeroCard>
   )
 }

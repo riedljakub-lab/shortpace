@@ -70,7 +70,7 @@ export function runnerFeatures(runs: readonly Run[]): RunnerFeatures {
       trailWords.some((w) => (r.notes ?? '').toLowerCase().includes(w)),
     ),
     weekendShare: shareOf(runs, (r) => ['sat', 'sun'].includes(weekdayOf(r.date))),
-    detailShare: shareOf(runs, (r) => Boolean(r.splitsSecPerKm?.length || r.avgHeartRate)),
+    detailShare: shareOf(runs, (r) => Boolean(r.avgHeartRate || r.notes?.trim())),
     notesCount: runs.filter((r) => r.notes?.trim()).length,
     paceSpread: avg ? sd / avg : 0,
     avgPaceSec: avg,
@@ -118,7 +118,7 @@ function factFor(type: RunnerTypeId, f: RunnerFeatures): string {
     case 'weekend-warrior':
       return `${of(f.weekendShare)} were on a Saturday or Sunday.`
     case 'data-goblin':
-      return `${pct(f.detailShare)}% of your runs have km splits or heart rate${f.notesCount ? `, and ${f.notesCount} have notes` : ''}.`
+      return `${pct(f.detailShare)}% of your runs have heart rate or notes${f.notesCount ? `; ${f.notesCount} have notes` : ''}.`
   }
 }
 

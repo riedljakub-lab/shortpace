@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { REACTIONS, type Reaction } from '../config/emoji'
 
 export interface Chat {
   id: string
@@ -20,6 +21,8 @@ export interface Message {
   body: string
   at: string
   voice?: { path: string; seconds: number; deleted: boolean }
+  /** From the person it was sent to. */
+  reaction?: Reaction
 }
 export type SendResult = 'sent' | 'too-many' | 'closed' | 'failed'
 export const CHAT_PAGE = 50
@@ -37,6 +40,8 @@ export interface ChatDesk {
   /** The recording, or 'gone' when it expired or may no longer be heard. */
   voice(path: string): Promise<Blob | 'gone' | 'failed'>
   markRead(chatId: string): Promise<void>
+  /** React to a message sent to you; null takes it back. false = it didn't work. */
+  react(messageId: string, reaction: Reaction | null): Promise<boolean>
   /** Calls back on every change, and once the live connection is (back) up. */
   listen(onChange: () => void, onLive: (live: boolean) => void): () => void
 }
@@ -50,6 +55,7 @@ const toMessage =
     mine: r.sender_id === me,
     body: String(r.body ?? ''),
     at: String(r.created_at),
+    ...(REACTIONS.some((x) => x === r.reaction) ? { reaction: r.reaction as Reaction } : {}),
     ...(r.kind === 'voice'
       ? {
           voice: {
@@ -98,7 +104,7 @@ export function createChatDesk(db: SupabaseClient, me: string): ChatDesk {
       let q = db
         .from('message')
         .select(
-          'id, sender_id, body, created_at, kind, voice_path, voice_seconds, voice_deleted_at',
+          'id, sender_id, body, created_at, kind, voice_path, voice_seconds, voice_deleted_at, reaction',
         )
         .eq('conversation_id', chatId)
       if (before) {
@@ -145,6 +151,10 @@ export function createChatDesk(db: SupabaseClient, me: string): ChatDesk {
     },
     markRead: async (chatId) => {
       await db.rpc('mark_read', { conv: chatId })
+    },
+    react: async (messageId, reaction) => {
+      const { error } = await db.rpc('react', { p_message: messageId, p_reaction: reaction })
+      return !error
     },
     listen: (onChange, onLive) => {
       const channel = db

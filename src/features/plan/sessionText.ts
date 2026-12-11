@@ -26,6 +26,7 @@ const LOGGED_AS: Partial<Record<SessionKind, RunType>> = {
 /** The label a session shows. */
 export function sessionTag(session: PlannedSession): TagId {
   if (session.kind === 'strength' || session.kind === 'rest') return session.kind
+  if (session.focus === 'race') return 'race'
   return labelOf({ type: LOGGED_AS[session.kind] ?? 'easy', focus: session.focus })
 }
 
@@ -52,11 +53,11 @@ export function dayAction(
 export function logLinkFor(day: DayPlan): string {
   const params = new URLSearchParams({
     date: day.date,
-    type: LOGGED_AS[day.session.kind] ?? 'easy',
+    type: day.session.focus === 'race' ? 'race' : (LOGGED_AS[day.session.kind] ?? 'easy'),
   })
   if (day.session.targetKm !== undefined) params.set('km', String(day.session.targetKm))
   if (day.session.targetMin !== undefined) params.set('min', String(day.session.targetMin))
-  if (day.session.focus) params.set('focus', day.session.focus)
+  if (day.session.focus && day.session.focus !== 'race') params.set('focus', day.session.focus)
   params.set('title', day.session.title)
   if (day.session.detail) params.set('note', day.session.detail)
   if (day.editedByCoach) params.set('coach', '1')

@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { fromLabel, LABEL_EFFORT, labelOf, runLabel, SESSION_LABELS } from '../../config/runTypes'
 import { formatShortDate, isIsoDate, todayIso } from '../../domain/dates'
 import { checkSpike, restDayAdvice, spikeMessage, type GuardMessage } from '../../domain/guard'
 import { intensityLabel, personalMaxHr } from '../../domain/intensity'
-import { longestRecentKm } from '../../domain/history'
-import { formatDuration, formatKm, formatPace, paceFromTime, parseKm } from '../../domain/pace'
+import { longestRecentKm, usualDistances } from '../../domain/history'
+import {
+  formatDuration,
+  formatKm,
+  formatPace,
+  paceFromTime,
+  parseDuration,
+  parseKm,
+} from '../../domain/pace'
 import type { Run } from '../../domain/types'
 import { useProfile } from '../../profile/profileContext'
 import { heartRateShown } from '../../config/privacy'
@@ -14,8 +21,15 @@ import { useData } from '../../data/dataContext'
 import { afterSave } from '../../data/dataSource'
 import { useRuns } from '../../runs/runsContext'
 import { Button } from '../../ui/Button'
-import { RadioChips, TextArea, TextField } from '../../ui/form'
+import { TextArea, TextField } from '../../ui/form'
 import { DayPick } from '../../ui/DayPick'
+import { DurationField } from '../../ui/DurationField'
+import { Slider } from '../../ui/Slider'
+import { WheelPanel } from '../../ui/WheelPicker'
+import { PaceRow } from './PaceRow'
+import { StepField } from '../../ui/StepField'
+import { EffortPicker } from '../../ui/EffortPicker'
+import { isTouch } from '../../ui/touch'
 import { RunTagPicker } from '../../ui/RunTag'
 import { SessionCard } from '../../ui/SessionCard'
 import { weekPlanFor } from '../../data/ledger'
@@ -43,20 +57,12 @@ import { useAchievements, type Achievements } from '../../progress/useAchievemen
 import { RewardPanel } from '../progress/RewardPanel'
 import { Scissors } from '../progress/LevelUpMoment'
 
-const EFFORT_WORDS = ['Very easy', 'Easy', 'Steady', 'Hard', 'All-out'] as const
-const EFFORT_OPTIONS = EFFORT_WORDS.map((word, i) => {
-  const n = String(i + 1)
-  return { value: n, short: n, label: `Effort ${n} of 5, ${word.toLowerCase()}` }
-})
 const LABEL_IDS = SESSION_LABELS.map((l) => l.id)
+const upTo = (n: number) => Array.from({ length: n }, (_, i) => i)
+const KM_WHEEL = upTo(61)
+const TENTHS = upTo(10)
 
-const OPTIONAL_FIELDS: (keyof RunDraft)[] = [
-  'climbM',
-  'avgHeartRate',
-  'maxHeartRate',
-  'splits',
-  'notes',
-]
+const OPTIONAL_FIELDS: (keyof RunDraft)[] = ['avgHeartRate', 'maxHeartRate']
 
 export function LogPage() {
   const { runs, addRuns, deleteRun } = useRuns()
@@ -114,6 +120,9 @@ export function LogPage() {
   const paidNow =
     reward && now && (source.kind === 'browser' || now.events !== reward.before.events)
   const pace = livePace(draft)
+  const touch = isTouch()
+  // The distances you usually run, one tap away.
+  const usual = usualDistances(runs, today)
   const showHr = heartRateShown(source.kind === 'account')
   const maxHr = showHr && profile ? personalMaxHr(profile.age, runs) : null
   const intensity = profile ? liveIntensity(draft, profile.age, runs, today) : null
@@ -325,34 +334,116 @@ export function LogPage() {
           />
 
           <div className="flex flex-col gap-1">
-            <div className="grid grid-cols-2 items-start gap-3">
-              <TextField
-                id="run-distance"
-                label="Distance (km)"
-                inputMode="decimal"
-                placeholder="8.5"
-                autoComplete="off"
-                value={draft.distanceKm}
-                onChange={(e) => update({ distanceKm: e.target.value })}
-                error={errors.distanceKm}
-                className="w-full"
-              />
-              <TextField
-                id="run-duration"
-                label="Time"
-                placeholder="47:00"
-                autoComplete="off"
-                value={draft.duration}
-                onChange={(e) => update({ duration: e.target.value })}
-                error={errors.duration}
-                className="w-full"
-              />
-            </div>
-            <p className="text-right text-sm text-muted empty:hidden" aria-live="polite">
-              {pace ? (
-                <span className="font-semibold text-ink tabular-nums">{formatPace(pace)} /km</span>
-              ) : null}
-            </p>
+            {touch ? (
+              // A finger gets a slider and clock drums; no keyboard pops up.
+              <div className="flex flex-col gap-5">
+                <Slider
+                  id="run-distance"
+                  label="Distance"
+                  unit="km"
+                  max={50}
+                  step={0.1}
+                  picks={usual}
+                  value={draft.distanceKm}
+                  onChange={(distanceKm) => update({ distanceKm })}
+                  error={errors.distanceKm}
+                  wheel={(close) => {
+                    // Drums like the time: whole km and tenths.
+                    const km = parseKm(draft.distanceKm) ?? 0
+                    const [whole, tenth] = [Math.floor(km), Math.round((km % 1) * 10) % 10]
+                    const set = (w: number, t: number) =>
+                      update({ distanceKm: w || t ? String((w * 10 + t) / 10) : '' })
+                    return (
+                      <WheelPanel
+                        onDone={close}
+                        columns={[
+                          {
+                            label: 'Km',
+                            values: KM_WHEEL,
+                            value: whole,
+                            onChange: (w) => set(w, tenth),
+                          },
+                          {
+                            label: 'Tenths',
+                            values: TENTHS,
+                            value: tenth,
+                            format: (t) => `.${t}`,
+                            onChange: (t) => set(whole, t),
+                          },
+                        ]}
+                      />
+                    )
+                  }}
+                />
+                <DurationField
+                  id="run-duration"
+                  label="Time"
+                  value={draft.duration}
+                  onChange={(duration) => update({ duration })}
+                  error={errors.duration}
+                />
+                <Slider
+                  id="run-climb"
+                  label="Elevation"
+                  unit="m"
+                  max={2000}
+                  step={10}
+                  hint="Metres up. Leave it unset if you don’t know."
+                  value={draft.climbM}
+                  onChange={(climbM) => update({ climbM })}
+                  error={errors.climbM}
+                />
+              </div>
+            ) : (
+              // A mouse and keyboard: type, or nudge with − and + and the arrow keys.
+              <div className="grid items-start gap-5 md:grid-cols-3 md:gap-4">
+                <StepField
+                  id="run-distance"
+                  label="Distance (km)"
+                  name="distance"
+                  placeholder="8.5"
+                  step={0.5}
+                  start={5}
+                  parse={parseKm}
+                  format={(n) => String(n)}
+                  picks={usual.map((v) => ({ value: v, label: String(v) }))}
+                  value={draft.distanceKm}
+                  onChange={(distanceKm) => update({ distanceKm })}
+                  error={errors.distanceKm}
+                />
+                <StepField
+                  id="run-duration"
+                  label="Time"
+                  name="time"
+                  placeholder="47:00"
+                  inputMode="text"
+                  step={60}
+                  start={30 * 60}
+                  parse={parseDuration}
+                  format={formatDuration}
+                  value={draft.duration}
+                  onChange={(duration) => update({ duration })}
+                  error={errors.duration}
+                />
+                <StepField
+                  id="run-climb"
+                  label="Elevation (m)"
+                  name="elevation"
+                  placeholder="Optional"
+                  inputMode="numeric"
+                  step={10}
+                  start={10}
+                  parse={(t) => (/^\d{1,5}$/.test(t.trim()) ? Number(t.trim()) : null)}
+                  format={(n) => String(Math.round(n))}
+                  value={draft.climbM}
+                  onChange={(climbM) => update({ climbM })}
+                  error={errors.climbM}
+                />
+              </div>
+            )}
+            {pace ? (
+              <PaceRow pace={pace} goal={profile?.goalPaceSecPerKm} label={labelOf(draft)} />
+            ) : null}
           </div>
 
           <div aria-live="polite" className="-mt-2 empty:hidden">
@@ -367,90 +458,59 @@ export function LogPage() {
             onChange={(id) => update({ ...fromLabel(id), effort: String(LABEL_EFFORT[id]) })}
           />
 
-          <RadioChips
-            name="run-effort"
-            legend="Effort"
-            hint={draft.effort ? EFFORT_WORDS[Number(draft.effort) - 1] : '1 very easy · 5 all-out'}
-            options={EFFORT_OPTIONS}
-            value={draft.effort || null}
+          <EffortPicker
+            value={draft.effort}
             onChange={(effort) => update({ effort })}
             error={errors.effort}
           />
 
-          <details
-            open={showMore}
-            onToggle={(e) => setShowMore(e.currentTarget.open)}
-            className="rounded-lg border border-hairline bg-paper p-4"
-          >
-            <summary className="cursor-pointer font-medium">More details (optional)</summary>
-            <div className="mt-4 flex flex-col gap-6">
-              <TextField
-                id="run-climb"
-                label="Climbing (m)"
-                hint="Total metres up. Leave empty if you don’t know; 0 means flat."
-                inputMode="numeric"
-                autoComplete="off"
-                value={draft.climbM}
-                onChange={(e) => update({ climbM: e.target.value })}
-                error={errors.climbM}
-                className="max-w-40"
-              />
-              {showHr ? (
-                <>
-                  <TextField
-                    id="run-hr"
-                    label="Average heart rate (bpm)"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    value={draft.avgHeartRate}
-                    onChange={(e) => update({ avgHeartRate: e.target.value })}
-                    error={errors.avgHeartRate}
-                    className="max-w-40"
-                  />
-                  <TextField
-                    id="run-max-hr"
-                    label="Highest heart rate (bpm)"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    value={draft.maxHeartRate}
-                    onChange={(e) => update({ maxHeartRate: e.target.value })}
-                    error={errors.maxHeartRate}
-                    className="max-w-40"
-                  />
-                </>
-              ) : null}
-              <p aria-live="polite" className="text-sm empty:hidden">
-                {intensity ? (
-                  <>
-                    Intensity <strong>{intensityLabel(intensity)}</strong>
-                  </>
-                ) : null}
-              </p>
-              <TextField
-                id="run-splits"
-                label="Km splits (min:sec per km)"
-                hint="Separated by commas, like 5:31, 5:28, 5:40. Shows where in the run you speed up or fade."
-                autoComplete="off"
-                value={draft.splits}
-                onChange={(e) => update({ splits: e.target.value })}
-                error={errors.splits}
-                className="max-w-xl"
-              />
-              <TextArea
-                id="run-notes"
-                label="Notes"
-                value={draft.notes}
-                onChange={(e) => update({ notes: e.target.value })}
-                error={errors.notes}
-              />
-              <Link
-                to="/import"
-                className="inline-flex min-h-11 items-center text-sm font-semibold text-accent underline-offset-4 hover:underline"
-              >
-                Import from Garmin (CSV)
-              </Link>
-            </div>
-          </details>
+          <TextArea
+            id="run-notes"
+            label="Notes"
+            hint="Optional. How it went, in your words."
+            value={draft.notes}
+            onChange={(e) => update({ notes: e.target.value })}
+            error={errors.notes}
+          />
+
+          {showHr ? (
+            <details
+              open={showMore}
+              onToggle={(e) => setShowMore(e.currentTarget.open)}
+              className="rounded-lg border border-hairline bg-paper p-4"
+            >
+              <summary className="cursor-pointer font-medium">Heart rate (optional)</summary>
+              <div className="mt-4 flex flex-col gap-6">
+                <TextField
+                  id="run-hr"
+                  label="Average heart rate (bpm)"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={draft.avgHeartRate}
+                  onChange={(e) => update({ avgHeartRate: e.target.value })}
+                  error={errors.avgHeartRate}
+                  className="max-w-40"
+                />
+                <TextField
+                  id="run-max-hr"
+                  label="Highest heart rate (bpm)"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={draft.maxHeartRate}
+                  onChange={(e) => update({ maxHeartRate: e.target.value })}
+                  error={errors.maxHeartRate}
+                  className="max-w-40"
+                />
+                <p aria-live="polite" className="text-sm empty:hidden">
+                  {intensity ? (
+                    <>
+                      Intensity <strong>{intensityLabel(intensity)}</strong>
+                    </>
+                  ) : null}
+                </p>
+              </div>
+            </details>
+          ) : null}
 
           <div className="flex flex-col gap-4">
             <div>

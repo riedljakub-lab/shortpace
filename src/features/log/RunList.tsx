@@ -38,7 +38,6 @@ export function RunList({
           run.elevationGainM !== undefined ? `${run.elevationGainM} m up` : null,
           showHeartRate && run.avgHeartRate ? `${run.avgHeartRate} bpm` : null,
           showHeartRate && run.maxHeartRate ? `max ${run.maxHeartRate} bpm` : null,
-          run.splitsSecPerKm?.length ? `${run.splitsSecPerKm.length} km splits` : null,
           run.source === 'garmin' ? 'Imported' : null,
         ].filter(Boolean)
 

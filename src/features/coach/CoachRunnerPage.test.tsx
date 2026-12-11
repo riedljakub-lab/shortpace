@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { ChatContext, type ChatContextValue } from '../../chat/chatContext'
@@ -45,19 +45,12 @@ async function open(
 }
 
 describe('a coach opening one runner', () => {
-  it('shows that runner’s dashboard, with their plan and chat one tap away', async () => {
+  it('shows that runner’s dashboard, with their real name', async () => {
     const desk = await open(async () => anna)
     expect(desk.plan).toHaveBeenCalledWith('Anna')
     expect(screen.getByRole('heading', { level: 1, name: 'Anna' })).toBeInTheDocument()
     expect(screen.getByText(/^Gap to goal pace · /)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Their plan' })).toHaveAttribute(
-      'href',
-      '/coach/plan/Anna',
-    )
-    expect(screen.getByRole('link', { name: 'Message' })).toHaveAttribute(
-      'href',
-      '/coach/messages/c1',
-    )
+    expect(screen.getByText(anna.trainee.realName)).toBeInTheDocument()
   })
 
   it('never shows level, shorts, XP or coins: those are not shared with a coach', async () => {
@@ -69,11 +62,8 @@ describe('a coach opening one runner', () => {
 
   it('follows the same time range as the runner’s own dashboard', async () => {
     await open(async () => anna, '/coach/runner/Anna?range=all')
-    const group = screen.getByRole('group', { name: 'Time range' })
-    expect(within(group).getByRole('radio', { name: 'All time' })).toBeChecked()
     expect(screen.getByText('Runs', { selector: 'dt' }).nextSibling).toHaveTextContent('6')
-    fireEvent.click(within(group).getByRole('radio', { name: '1 year' }))
-    expect(within(group).getByRole('radio', { name: '1 year' })).toBeChecked()
+    expect(screen.getByRole('region', { name: /Gap to goal pace/ })).toHaveTextContent('all time')
   })
 
   it('keeps the empty range neutral: family lines are for the runner only', async () => {

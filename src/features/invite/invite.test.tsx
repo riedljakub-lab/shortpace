@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext, type AuthContextValue } from '../../auth/authContext'
@@ -27,7 +27,10 @@ const makeDesk = (invite: Invite = { status: 'ok', coach }) => ({
     coachingId: 'k1',
     nickname: 'Olga',
     realName: 'Olga Real',
+    shownToSquad: true,
   })),
+  squad: vi.fn<InviteDesk['squad']>(async () => []),
+  setShownToSquad: vi.fn<InviteDesk['setShownToSquad']>(async () => true),
   create: vi.fn<InviteDesk['create']>(async () => ({
     code: CODE,
     expiresAt: '2026-12-07T10:00:00Z',
@@ -322,6 +325,21 @@ const alone = async (node: React.ReactNode) => {
 }
 
 describe('your coach', () => {
+  it('lets you hide from your squad, and puts it back when that fails', async () => {
+    const desk = makeDesk()
+    await alone(<YourCoach desk={desk} />)
+    const box = screen.getByRole('checkbox', { name: /^Show me to my squad/ })
+    expect(box).toBeChecked()
+    fireEvent.click(box)
+    expect(desk.setShownToSquad).toHaveBeenCalledWith(false)
+    await waitFor(() => expect(box).not.toBeChecked())
+    desk.setShownToSquad.mockResolvedValueOnce(false)
+    fireEvent.click(box)
+    expect(
+      await screen.findByText('We couldn’t change that. Please try again.'),
+    ).toBeInTheDocument()
+    expect(box).not.toBeChecked()
+  })
   it('names the coach and ends it only after a yes', async () => {
     const desk = makeDesk()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
@@ -550,6 +568,7 @@ describe('the desk', () => {
       coachingId: 'k',
       nickname: 'N',
       realName: 'R',
+      shownToSquad: false,
     })
     expect(await db({}, { coaching: coaching.slice(2) }).desk.myCoach()).toBeNull()
     await expect(db({}, {}, true).desk.myCoach()).rejects.toThrow()

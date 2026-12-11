@@ -7,6 +7,9 @@ export type RunType = (typeof RUN_TYPE_IDS)[number]
 /** What a fast run was. Optional; only fast runs (and the coach's hard sessions) have one. */
 export const RUN_FOCUS_IDS = ['sprints', 'hills', 'intervals'] as const
 export type RunFocus = (typeof RUN_FOCUS_IDS)[number]
+/** A planned hard session can also be a race; the run logged from it is then of type race. */
+export const PLAN_FOCUS_IDS = [...RUN_FOCUS_IDS, 'race'] as const
+export type PlanFocus = (typeof PLAN_FOCUS_IDS)[number]
 
 export const SESSION_LABELS = [
   { id: 'zone2', name: 'Zone 2' },

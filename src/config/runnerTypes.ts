@@ -36,7 +36,7 @@ export const RUNNER_TYPES = [
   {
     id: 'data-goblin',
     name: 'Data Goblin',
-    description: 'Splits, heart rate, notes. If it can be measured, you’ve measured it.',
+    description: 'Heart rate, notes. If it can be written down, you’ve written it down.',
   },
 ] as const
 
@@ -56,7 +56,7 @@ export const TYPE_RULES = {
   comebackKid: { minBreakDays: 21, minRunsAfter: 4 },
   /** At least this share of runs on Saturday or Sunday. */
   weekendWarrior: { minWeekendShare: 0.6 },
-  /** At least this share of runs with km splits or heart rate. */
+  /** At least this share of runs with heart rate or a note. */
   dataGoblin: { minDetailShare: 0.6 },
 } as const
 

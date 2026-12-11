@@ -61,7 +61,11 @@ describe('Log a run', () => {
     type('Distance (km)', '8,5')
     type(/^Time/, '47:00')
     expect(screen.getByText('5:32 /km')).toBeInTheDocument() // live pace
+    // Next to the goal (5:15), with a line for the session picked.
+    expect(screen.getByText('17 s/km to go')).toBeInTheDocument()
+    expect(screen.getByText('Nice and slow, just how Zone 2 likes it.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: /^Long/ }))
+    expect(screen.getByText(/^Steady kilometres in the bank/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: /^Effort 3 of 5/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
 
@@ -90,16 +94,30 @@ describe('Log a run', () => {
     expect(savedRuns()).toEqual([])
   })
 
-  it('opens "More details" when an optional field has a problem', () => {
+  it('opens the heart rate box when a beat has a problem', () => {
     openLog()
     type('Distance (km)', '5')
     type(/^Time/, '25:00')
     fireEvent.click(screen.getByRole('radio', { name: /^Effort 4 of 5/ }))
-    fireEvent.click(screen.getByText('More details (optional)'))
-    type(/Km splits/, '5:00, quick')
-    fireEvent.click(screen.getByText('More details (optional)')) // close it again
+    fireEvent.click(screen.getByText('Heart rate (optional)'))
+    type(/^Average heart rate/, 'quick')
+    fireEvent.click(screen.getByText('Heart rate (optional)')) // close it again
     fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
-    expect(screen.getByLabelText(/Km splits/)).toHaveFocus()
+    expect(screen.getByLabelText(/^Average heart rate/)).toHaveFocus()
+  })
+
+  it('nudges distance, time and elevation with − and +, or picks a distance in one click', () => {
+    openLog()
+    fireEvent.click(screen.getByRole('button', { name: '10' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More distance' }))
+    expect(screen.getByLabelText('Distance (km)')).toHaveValue('10.5')
+    fireEvent.click(screen.getByRole('button', { name: 'More time' }))
+    expect(screen.getByLabelText('Time')).toHaveValue('30:00')
+    fireEvent.keyDown(screen.getByLabelText('Time'), { key: 'ArrowUp' })
+    expect(screen.getByLabelText('Time')).toHaveValue('31:00')
+    fireEvent.click(screen.getByRole('button', { name: 'More elevation' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Less elevation' }))
+    expect(screen.getByLabelText('Elevation (m)')).toHaveValue('')
   })
 
   it('deletes a run only after confirming', () => {
@@ -116,17 +134,17 @@ describe('Log a run', () => {
     expect(screen.getByText('No runs yet. Log your first one above.')).toBeInTheDocument()
   })
 
-  it('opens More details when the climbing is wrong, and shows climbing in the list', () => {
+  it('points at a wrong elevation, and shows climbing in the list', () => {
     openLog([sampleRun({ elevationGainM: 0 })])
     expect(screen.getByText(/0 m up/)).toBeInTheDocument()
     type(/^Other day/, '2026-11-20')
     type('Distance (km)', '8')
     type(/^Time/, '47:00')
     fireEvent.click(screen.getByRole('radio', { name: /^Effort 3 of 5/ }))
-    type('Climbing (m)', 'lots')
+    type('Elevation (m)', 'lots')
     fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
-    expect(screen.getByLabelText('Climbing (m)').closest('details')).toHaveAttribute('open')
-    type('Climbing (m)', '120')
+    expect(screen.getByLabelText('Elevation (m)')).toHaveFocus()
+    type('Elevation (m)', '120')
     fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
     expect(savedRuns()).toHaveLength(2)
     expect(screen.getByText(/120 m up/)).toBeInTheDocument()
@@ -148,6 +166,59 @@ describe('Log a run', () => {
       maxHeartRate: 176,
     })
     expect(screen.getByText(/Intensity 5 Extreme.*max 176 bpm/)).toBeInTheDocument()
+  })
+
+  describe('on a touch screen', () => {
+    const original = window.matchMedia
+    beforeEach(() => {
+      window.matchMedia = (() => ({ matches: true })) as unknown as typeof window.matchMedia
+    })
+    afterEach(() => {
+      window.matchMedia = original
+    })
+
+    it('logs a run with sliders and clock drums, without typing', () => {
+      openLog()
+      fireEvent.change(screen.getByLabelText('Distance'), { target: { value: '8.5' } })
+      fireEvent.click(screen.getByRole('button', { name: 'More distance' }))
+      expect(screen.getByLabelText('Distance')).toHaveAttribute('aria-valuetext', '8.6 km')
+
+      const time = screen.getByLabelText('Time')
+      expect(time).toHaveAttribute('inputmode', 'none')
+      fireEvent.click(time)
+      fireEvent.keyDown(screen.getByRole('listbox', { name: 'Minutes' }), { key: 'ArrowDown' })
+      expect(time).not.toHaveValue('')
+      type('Time', '47:00')
+
+      fireEvent.change(screen.getByLabelText('Elevation'), { target: { value: '120' } })
+      fireEvent.click(screen.getByRole('radio', { name: /Effort 3 of 5/ }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
+      expect(savedRuns()[0]).toMatchObject({
+        distanceKm: 8.6,
+        durationSec: 2820,
+        elevationGainM: 120,
+      })
+    })
+
+    it('picks the distance on km drums or with one tap on a usual distance', () => {
+      openLog()
+      fireEvent.click(screen.getByRole('button', { name: /^Distance: Not set\. Pick exactly/ }))
+      fireEvent.keyDown(screen.getByRole('listbox', { name: 'Km' }), { key: 'ArrowDown' })
+      fireEvent.keyDown(screen.getByRole('listbox', { name: 'Tenths' }), { key: 'ArrowDown' })
+      expect(screen.getByLabelText('Distance')).toHaveAttribute('aria-valuetext', '1.1 km')
+      fireEvent.click(screen.getByRole('button', { name: '10 km' }))
+      expect(screen.getByLabelText('Distance')).toHaveAttribute('aria-valuetext', '10 km')
+      expect(screen.getByRole('button', { name: '10 km' })).toHaveAttribute('aria-pressed', 'true')
+    })
+
+    it('can take the elevation back to not set', () => {
+      openLog()
+      fireEvent.click(screen.getByRole('button', { name: 'More elevation' }))
+      const less = screen.getByRole('button', { name: 'Less elevation' })
+      fireEvent.click(less)
+      fireEvent.click(less)
+      expect(screen.getByLabelText('Elevation')).toHaveAttribute('aria-valuetext', 'Not set')
+    })
   })
 
   describe('the quick form', () => {

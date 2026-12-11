@@ -8,3 +8,11 @@ export function weeksOfMonth(month: string): string[] {
   for (let m = mondayOf(month); m <= last; m = addDays(m, 7)) mondays.push(m)
   return mondays
 }
+
+/** '2026-12-01' → 'December 2026'. */
+export const monthName = (month: string) =>
+  new Date(`${month}T12:00:00Z`).toLocaleDateString('en-GB', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })

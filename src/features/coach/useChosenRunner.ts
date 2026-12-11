@@ -35,7 +35,8 @@ export function coachPlace(pathname: string, chats: Chat[] | null): CoachPlace {
 export function runnerPath(section: CoachSection, runnerId: string, chats: Chat[] | null): string {
   if (section === 'plan') return `/coach/plan/${runnerId}`
   if (section === 'dashboard') return `/coach/runner/${runnerId}`
-  const chat = chats?.find((c) => c.iAmCoach && c.otherId === runnerId)
+  const theirs = chats?.filter((c) => c.iAmCoach && c.otherId === runnerId) ?? []
+  const chat = theirs.find((c) => c.active) ?? theirs[0]
   return chat ? `/coach/messages/${chat.id}` : '/coach/messages'
 }
 

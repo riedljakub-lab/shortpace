@@ -2,14 +2,15 @@ export type Variant = 'cta' | 'primary' | 'secondary' | 'ghost'
 
 /** Shared look for buttons and button-like links. */
 export const BUTTON_BASE =
-  'inline-flex items-center justify-center gap-2 rounded-md border border-transparent font-semibold transition-[background-color,border-color,transform] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55 disabled:active:translate-y-0'
+  'inline-flex items-center justify-center gap-2 rounded-md border font-semibold transition-[background-color,border-color,transform] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55 disabled:active:translate-y-0'
 
 export const BUTTON_VARIANTS: Record<Variant, string> = {
   /** Deep vermilion: the ONE main action on a screen (Save run, Next, Import…). */
-  cta: 'bg-cta text-on-cta font-bold shadow-cta hover:enabled:bg-cta-hover',
-  primary: 'bg-accent text-on-accent hover:enabled:bg-accent-hover',
+  // Each variant sets its own border colour: two in one class list fight, and the wrong one won.
+  cta: 'border-transparent bg-cta text-on-cta font-bold shadow-cta hover:enabled:bg-cta-hover',
+  primary: 'border-transparent bg-accent text-on-accent hover:enabled:bg-accent-hover',
   secondary: 'border-control bg-paper text-ink hover:enabled:bg-accent-soft',
-  ghost: 'text-accent underline-offset-4 hover:enabled:underline',
+  ghost: 'border-transparent text-accent underline-offset-4 hover:enabled:underline',
 }
 
 export const BUTTON_SIZES = {

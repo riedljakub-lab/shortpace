@@ -78,6 +78,11 @@ export function PrivacyPage() {
             plan, and you can chat. You or they can end it at any time and the sharing stops.
           </li>
           <li>
+            <strong>Your squad: the other runners of your coach.</strong> They see your nickname and
+            runner picture, nothing else. You can hide yourself in Settings; then you don’t see them
+            either.
+          </li>
+          <li>
             <strong>Our service providers</strong>, who handle data for us under contract: Supabase
             (database and login, in the EU), an email service (sends the confirmation and password
             emails, so it sees your email address), and Cloudflare Turnstile (checks that a visitor

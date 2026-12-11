@@ -19,6 +19,13 @@ import { addDays, mondayOf, todayIso } from '../domain/dates'
 import type { Bank, DataSource } from './dataSource'
 import { rowsToWeek } from './ledger'
 
+/** This week's days, Monday first: the days that were are listed under the ones to come. */
+const weekDays = () =>
+  ['Earlier this week', /sessions$/].flatMap((name) => {
+    const list = screen.queryByRole('list', { name })
+    return list ? within(list).getAllByRole('listitem') : []
+  })
+
 type Page = 'log' | 'settings' | 'shop' | 'plan' | 'home'
 const PAGES = {
   log: LogPage,
@@ -360,8 +367,7 @@ describe('stored plan', () => {
 
   it('this week comes from the database; later weeks are previews', () => {
     show('plan', { weeks: [week] })
-    const sessions = screen.getByRole('list', { name: /sessions$/ })
-    expect(within(sessions).getAllByText('Coach special')).toHaveLength(7)
+    expect(weekDays().filter((d) => d.textContent?.includes('Coach special'))).toHaveLength(7)
     fireEvent.click(screen.getByRole('button', { name: 'Next week' }))
     expect(screen.queryByText('Coach special')).not.toBeInTheDocument()
     expect(screen.getByText(/preview/)).toBeInTheDocument()

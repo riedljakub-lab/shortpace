@@ -1,5 +1,5 @@
 import { SESSION_COPY } from '../../config/planRules'
-import { fromLabel, type RunFocus } from '../../config/runTypes'
+import { fromLabel, type PlanFocus } from '../../config/runTypes'
 import type { TagId } from '../../ui/RunTag'
 import { sessionTag } from '../plan/sessionText'
 import type { SessionEdit } from '../../data/coachDesk'
@@ -7,16 +7,16 @@ import type { PlannedSession, SessionKind } from '../../domain/plan'
 import { parseKm } from '../../domain/pace'
 
 /** What the coach picks from, and the words each one starts with. */
-const TAGS: Record<Exclude<TagId, 'race'>, { title: string; detail: string }> = {
+const TAGS: Record<TagId, { title: string; detail: string }> = {
   zone2: SESSION_COPY.easy,
   long: SESSION_COPY.long,
   intervals: { title: 'Intervals', detail: '' },
   hills: { title: 'Hill repeats', detail: '' },
   sprints: { title: 'Sprints', detail: '' },
+  race: { title: 'Race', detail: '' },
   strength: SESSION_COPY.strength,
   rest: SESSION_COPY.rest,
 }
-/** Races aren't planned here, only logged. */
 export type CoachTag = keyof typeof TAGS
 export const TAG_IDS = Object.keys(TAGS) as CoachTag[]
 
@@ -27,7 +27,7 @@ export interface SessionDraft {
   km: string
   min: string
   /** Hard sessions only: what the runner will log it as. */
-  focus: RunFocus | ''
+  focus: PlanFocus | ''
 }
 export type SessionErrors = Partial<Record<keyof SessionDraft, string>>
 
@@ -49,9 +49,10 @@ export function sessionDraft(s: PlannedSession | null): SessionDraft {
 /** A new label brings its usual words, unless the coach has written their own. */
 export function withTag(d: SessionDraft, tag: CoachTag, original: SessionDraft): SessionDraft {
   const run = tag === 'strength' || tag === 'rest' ? null : fromLabel(tag)
+  // A race is planned as a hard session with the focus race: it counts as a run day like one.
   const kind: SessionKind = !run
     ? (tag as 'strength' | 'rest')
-    : run.type === 'fast'
+    : run.type === 'fast' || run.type === 'race'
       ? 'quality'
       : run.type === 'long'
         ? 'long'
@@ -61,7 +62,7 @@ export function withTag(d: SessionDraft, tag: CoachTag, original: SessionDraft):
   return {
     ...d,
     kind,
-    focus: run?.focus ?? '',
+    focus: tag === 'race' ? 'race' : (run?.focus ?? ''),
     title: untouched('title') ? TAGS[tag].title : d.title,
     detail: untouched('detail') ? TAGS[tag].detail : d.detail,
     ...(kind === 'rest' ? { km: '', min: '' } : {}),

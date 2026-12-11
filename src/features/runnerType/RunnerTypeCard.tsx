@@ -16,7 +16,7 @@ const howWeDecide = (heart: boolean) => [
   `Trail Goat: at least ${pct(TYPE_RULES.trailGoat.minTrailShare)}% of runs mention trails or hills.`,
   `Comeback Kid: a break of ${TYPE_RULES.comebackKid.minBreakDays}+ days, then ${TYPE_RULES.comebackKid.minRunsAfter}+ runs since.`,
   `Weekend Warrior: at least ${pct(TYPE_RULES.weekendWarrior.minWeekendShare)}% of runs on Saturday or Sunday.`,
-  `Data Goblin: at least ${pct(TYPE_RULES.dataGoblin.minDetailShare)}% of runs have km splits${heart ? ' or heart rate' : ''}.`,
+  `Data Goblin: at least ${pct(TYPE_RULES.dataGoblin.minDetailShare)}% of runs have ${heart ? 'heart rate or ' : ''}a note.`,
   'If several fit, the rarer one wins (Comeback Kid first, Diesel last).',
 ]
 

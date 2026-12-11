@@ -6,17 +6,17 @@ import { SESSION_LABELS, type LabelId } from '../config/runTypes'
 import {
   BoltIcon,
   FlagIcon,
+  HeartPulseIcon,
   MountainIcon,
   RepeatIcon,
   RoadIcon,
-  WaveIcon,
   WhistleIcon,
 } from './icons'
 
 export type TagId = LabelId | 'strength' | 'rest'
 
 const ICONS: Record<LabelId, ComponentType<SVGProps<SVGSVGElement>>> = {
-  zone2: WaveIcon,
+  zone2: HeartPulseIcon,
   long: RoadIcon,
   intervals: RepeatIcon,
   hills: MountainIcon,
@@ -43,13 +43,21 @@ const NAMES = Object.fromEntries([
 const isRun = (id: TagId): id is LabelId => id !== 'strength' && id !== 'rest'
 
 /** Just the icon, for tight places like a month grid. Nothing for rest. */
-export function TagIcon({ id }: { id: TagId }) {
+export function TagIcon({
+  id,
+  size = 16,
+  className,
+}: {
+  id: TagId
+  size?: number | string
+  className?: string
+}) {
   const Icon = isRun(id) ? ICONS[id] : null
   if (id === 'rest') return null
   return Icon ? (
-    <Icon width={16} height={16} aria-hidden="true" className="text-danger" />
+    <Icon width={size} height={size} aria-hidden="true" className={className} />
   ) : (
-    <span aria-hidden="true" className="text-xs font-bold text-muted">
+    <span aria-hidden="true" className="text-xs leading-4 font-bold">
       S
     </span>
   )

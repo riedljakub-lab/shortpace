@@ -5,9 +5,7 @@ import { ProfileContext } from '../profile/profileContext'
 import { RunnerAvatar } from '../ui/RunnerAvatar'
 import { badge, unreadIn, useChat } from '../chat/chatContext'
 import { PendingInvite } from '../features/invite/PendingInvite'
-import { RunnerChip } from '../features/coach/RunnerChip'
 import { runnerPath, useChosenRunner } from '../features/coach/useChosenRunner'
-import { Breadcrumb, type Crumb } from '../ui/Breadcrumb'
 import { Logo } from '../ui/Logo'
 import { parseRange } from '../domain/range'
 import { RangeButton } from '../features/dashboard/RangeButton'
@@ -84,25 +82,6 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
   const unread = runnerId
     ? unreadIn(chats?.filter((c) => c.otherId === runnerId) ?? null, true)
     : unreadIn(chats, coachMode)
-  const chip =
-    showNav && runnerId ? (
-      <RunnerChip
-        runnerId={runnerId}
-        name={chosen.name}
-        runner={chosen.runner}
-        runners={chosen.runners}
-        section={section}
-      />
-    ) : null
-  // The squad's own dashboard is the top, so it has nothing to point back to.
-  const deeper = section !== null && (runnerId !== null || section !== 'dashboard')
-  const crumbs: Crumb[] | null = deeper
-    ? [
-        { label: 'Squad', to: '/coach' },
-        ...(runnerId ? [{ label: chosen.name, to: runnerPath('dashboard', runnerId, chats) }] : []),
-        { label: { dashboard: 'Dashboard', plan: 'Plan', messages: 'Messages' }[section] },
-      ]
-    : null
   // News on the other side, so a coach in runner mode doesn't miss a trainee.
   const otherSide = unreadIn(chats, !coachMode)
   /** Read aloud: the unread count travels with Messages, and the other side's with the switch. */
@@ -116,6 +95,53 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
         : undefined
   const countOf = ({ label, switch: isSwitch }: NavItem) =>
     isSwitch ? otherSide : label === 'Messages' ? unread : 0
+  // Coach mode has its own app bar: whose pages these are, and the two other sections.
+  const coachBar = coachMode && showNav && account?.isCoach === true
+  const here = section
+    ? { dashboard: 'Dashboard', plan: 'Plan', messages: 'Messages' }[section]
+    : null
+  const range = hasRange ? (
+    <RangeButton
+      value={parseRange(params.get('range'))}
+      onChange={(id) =>
+        setParams(
+          (p) => {
+            p.set('range', id)
+            return p
+          },
+          { replace: true },
+        )
+      }
+    />
+  ) : null
+  const desktopNav = (
+    <nav aria-label="Main" className="hidden lg:block">
+      <ul className="flex gap-0.5 rounded-full border border-hairline bg-paper p-1 shadow-card">
+        {items.map((item) => (
+          <li key={item.to} className={`flex ${item.switch ? 'ml-1' : ''}`}>
+            <NavLink
+              to={item.to}
+              end={item.to === '/' || item.to === '/coach'}
+              aria-label={ariaLabel(item)}
+              className={({ isActive }) =>
+                `inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm whitespace-nowrap transition-colors ${
+                  item.switch
+                    ? 'bg-cta font-semibold text-on-cta shadow-cta hover:bg-cta-hover'
+                    : isActive
+                      ? 'bg-accent font-semibold text-on-accent'
+                      : 'font-medium text-muted hover:bg-canvas hover:text-ink'
+                }`
+              }
+            >
+              <item.Icon width={16} height={16} />
+              {item.label}
+              <UnreadBadge count={countOf(item)} onCta={item.switch} />
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
   return (
     <div className="flex min-h-svh flex-col">
       <PendingInvite />
@@ -127,140 +153,135 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
         Skip to content
       </a>
 
-      <header
-        className={`mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 pt-4 sm:px-8 sm:pt-6 ${
-          // Your own dashboard has no title row, so the bar with the range is what stays.
-          ownDashboard
-            ? 'max-lg:sticky max-lg:top-0 max-lg:z-20 max-lg:bg-canvas/90 max-lg:pb-2 max-lg:backdrop-blur'
-            : ''
-        }`}
-      >
-        <Link
-          to={status === 'out' ? '/login' : coachMode ? '/coach' : '/'}
-          aria-label="ShortPace home"
-          className="shrink-0 rounded-md"
-        >
-          <Logo sub={coachMode ? 'Coach' : undefined} />
-        </Link>
-
-        {showNav ? (
-          <nav aria-label="Main" className="hidden lg:block">
-            <ul className="flex gap-0.5 rounded-full border border-hairline bg-paper p-1 shadow-card">
-              {items.map((item) => (
-                <li key={item.to} className={`flex ${item.switch ? 'ml-1' : ''}`}>
-                  <NavLink
-                    to={item.to}
-                    end={item.to === '/' || item.to === '/coach'}
-                    aria-label={ariaLabel(item)}
-                    className={({ isActive }) =>
-                      `inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm whitespace-nowrap transition-colors ${
-                        item.switch
-                          ? 'bg-cta font-semibold text-on-cta shadow-cta hover:bg-cta-hover'
-                          : isActive
-                            ? 'bg-accent font-semibold text-on-accent'
-                            : 'font-medium text-muted hover:bg-canvas hover:text-ink'
-                      }`
-                    }
+      {coachBar ? (
+        // Phones keep it in reach while scrolling; desktops have room, so it stays on top.
+        <header className="sticky top-0 z-20 bg-canvas/90 backdrop-blur lg:static lg:bg-transparent lg:backdrop-blur-none">
+          <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-8 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:pt-6">
+            <Link to="/coach" aria-label="ShortPace home" className="shrink-0 rounded-md">
+              <Logo sub="Coach" />
+            </Link>
+            {desktopNav}
+            <div className="flex min-w-0 items-center justify-end gap-2 lg:justify-self-end">
+              {/* Whose pages these are. Tapping goes back to the whole squad. */}
+              <Link
+                to="/coach"
+                title="All runners"
+                className="mr-1 min-w-0 truncate rounded-md font-display text-base font-bold tracking-tight sm:text-xl"
+              >
+                {runnerId ? chosen.name : 'Squad'}
+              </Link>
+              {range}
+              {/* Phones and tablets: the two other sections; desktops have the nav above. */}
+              {items
+                .filter((i) => !i.switch && i.label !== here)
+                .map((i) => (
+                  <Link
+                    key={i.label}
+                    to={i.to}
+                    aria-label={`Go to ${i.label.toLowerCase()}${
+                      i.label === 'Messages' && unread ? `, ${badge(unread)} unread` : ''
+                    }`}
+                    title={i.label}
+                    className={`${ROUND} lg:hidden`}
                   >
-                    <item.Icon width={16} height={16} />
-                    {item.label}
-                    <UnreadBadge count={countOf(item)} onCta={item.switch} />
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        ) : null}
+                    <span className="relative">
+                      <i.Icon width={18} height={18} />
+                      <UnreadBadge count={countOf(i)} corner />
+                    </span>
+                  </Link>
+                ))}
+            </div>
+          </div>
+        </header>
+      ) : (
+        <header
+          className={`mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 pt-4 sm:px-8 sm:pt-6 ${showNav ? 'lg:grid lg:grid-cols-[1fr_auto_1fr]' : ''} ${
+            // Your own dashboard has no title row, so the bar with the range is what stays.
+            ownDashboard
+              ? 'max-lg:sticky max-lg:top-0 max-lg:z-20 max-lg:bg-canvas/90 max-lg:pb-2 max-lg:backdrop-blur'
+              : ''
+          }`}
+        >
+          <Link
+            to={status === 'out' ? '/login' : coachMode ? '/coach' : '/'}
+            aria-label="ShortPace home"
+            className="shrink-0 rounded-md"
+          >
+            <Logo sub={coachMode ? 'Coach' : undefined} />
+          </Link>
 
-        {chip ? <div className="hidden min-w-0 lg:flex">{chip}</div> : null}
+          {showNav ? desktopNav : null}
 
-        <div className="flex min-w-0 items-center gap-2">
-          {/* Logged out: the other way in. On Log in that's a new account, anywhere else Log in. */}
-          {status === 'out' ? (
-            <NavLink
-              to={pathname === '/login' ? '/onboarding' : '/login'}
-              className="rounded-md px-2 py-2 text-sm font-semibold whitespace-nowrap text-accent hover:underline"
-            >
-              {pathname === '/login' ? 'New account' : 'Log in'}
-            </NavLink>
-          ) : null}
-          {/* Your runner opens Home, logged in or not. */}
-          {status === 'in' || profile ? (
-            <NavLink
-              to="/home"
-              aria-label={`Your runner: ${account?.nickname ?? 'you'}`}
-              title="Your runner"
-              className={({ isActive }) =>
-                `${ROUND} overflow-hidden font-display font-bold text-accent ${isActive ? 'ring-2 ring-accent' : ''}`
-              }
-            >
-              {/* Your runner's head; the first letter until you have a runner. */}
-              {profile ? (
-                <RunnerAvatar
-                  runner={profile.look.runner}
-                  sex={profile.sex}
-                  level={1}
-                  crop="square"
-                  size={33}
-                  decorative
-                  className="rounded-full"
-                />
-              ) : (
-                (account?.nickname ?? 'A').slice(0, 1).toUpperCase()
-              )}
-            </NavLink>
-          ) : null}
-          {hasRange ? (
-            <RangeButton
-              value={parseRange(params.get('range'))}
-              onChange={(id) =>
-                setParams(
-                  (p) => {
-                    p.set('range', id)
-                    return p
-                  },
-                  { replace: true },
-                )
-              }
-            />
-          ) : null}
-          {profile && !coachMode && status !== 'out' ? (
-            <NavLink
-              to="/shop"
-              aria-label="Shop"
-              title="Shop"
-              className={({ isActive }) =>
-                `${ROUND} max-lg:hidden ${isActive ? 'bg-accent-soft' : ''}`
-              }
-            >
-              <ShopIcon width={18} height={18} />
-            </NavLink>
-          ) : null}
-          {/* Settings is reachable even during onboarding (e.g. to import a backup); logged out
+          <div className="flex min-w-0 items-center gap-2 lg:col-start-3 lg:justify-self-end">
+            {/* Logged out: the other way in. On Log in that's a new account, anywhere else Log in. */}
+            {status === 'out' ? (
+              <NavLink
+                to={pathname === '/login' ? '/onboarding' : '/login'}
+                className="rounded-md px-2 py-2 text-sm font-semibold whitespace-nowrap text-accent hover:underline"
+              >
+                {pathname === '/login' ? 'New account' : 'Log in'}
+              </NavLink>
+            ) : null}
+            {/* Your runner opens Home, logged in or not. */}
+            {status === 'in' || profile ? (
+              <NavLink
+                to="/home"
+                aria-label={`Your runner: ${account?.nickname ?? 'you'}`}
+                title="Your runner"
+                className={({ isActive }) =>
+                  `${ROUND} overflow-hidden font-display font-bold text-accent ${isActive ? 'ring-2 ring-accent' : ''}`
+                }
+              >
+                {/* Your runner's head; the first letter until you have a runner. */}
+                {profile ? (
+                  <RunnerAvatar
+                    runner={profile.look.runner}
+                    sex={profile.sex}
+                    level={1}
+                    crop="square"
+                    size={33}
+                    decorative
+                    className="rounded-full"
+                  />
+                ) : (
+                  (account?.nickname ?? 'A').slice(0, 1).toUpperCase()
+                )}
+              </NavLink>
+            ) : null}
+            {range}
+            {profile && !coachMode && status !== 'out' ? (
+              <NavLink
+                to="/shop"
+                aria-label="Shop"
+                title="Shop"
+                className={({ isActive }) =>
+                  `${ROUND} max-lg:hidden ${isActive ? 'bg-accent-soft' : ''}`
+                }
+              >
+                <ShopIcon width={18} height={18} />
+              </NavLink>
+            ) : null}
+            {/* Settings is reachable even during onboarding (e.g. to import a backup); logged out
               where accounts exist, it would only lead back to Log in. */}
-          {status === 'out' ? null : (
-            <NavLink
-              to="/settings"
-              aria-label="Settings"
-              title="Settings"
-              className={({ isActive }) => `${ROUND} ${isActive ? 'bg-accent-soft' : ''}`}
-            >
-              <GearIcon width={18} height={18} />
-            </NavLink>
-          )}
-        </div>
-      </header>
+            {status === 'out' ? null : (
+              <NavLink
+                to="/settings"
+                aria-label="Settings"
+                title="Settings"
+                className={({ isActive }) => `${ROUND} ${isActive ? 'bg-accent-soft' : ''}`}
+              >
+                <GearIcon width={18} height={18} />
+              </NavLink>
+            )}
+          </div>
+        </header>
+      )}
 
       <main
         id="main"
         tabIndex={-1}
         className={`mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-6 text-ink outline-none sm:px-8 sm:pt-8 lg:pb-12`}
       >
-        {crumbs ? (
-          <div className="-mt-2 mb-3 sm:-mt-4">
-            <Breadcrumb crumbs={crumbs} />
-          </div>
-        ) : null}
         <Outlet />
       </main>
 

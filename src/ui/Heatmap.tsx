@@ -1,44 +1,137 @@
-import { heatmapWeeks } from '../domain/heatmap'
+import type { ReactNode } from 'react'
+import { SESSION_LABELS } from '../config/runTypes'
 import { formatShortDate } from '../domain/dates'
-import type { Run } from '../domain/types'
+import type { HeatDay, HeatValue } from '../domain/heatmap'
+import { Card } from './Card'
+import { PlanIcon } from './icons'
+import { TagIcon } from './RunTag'
 
 const FILL = ['bg-heat-0', 'bg-heat-1', 'bg-heat-2', 'bg-heat-3', 'bg-heat-4'] as const
+const MISSED = 'bg-highlight-soft ring-2 ring-highlight ring-inset'
+/** The icon has to stand out on every shade: dark on the light ones, light on the dark ones. */
+const ICON_ON = ['', 'text-accent', 'text-accent', 'text-on-accent', 'text-on-accent'] as const
+const NAME = Object.fromEntries(SESSION_LABELS.map((l) => [l.id, l.name])) as Record<string, string>
+
+const fill = (value: HeatValue) =>
+  value === 'm' ? MISSED : value === 'f' ? 'ring-1 ring-line ring-inset' : FILL[value]
+
+const monthOf = (date: string) => formatShortDate(date).split(' ')[2] as string
+
+/** A label over each column where a new month begins. */
+function months(weeks: readonly HeatDay[][]) {
+  const starts = weeks.flatMap((week, col) => {
+    const label = monthOf(week[0]?.date as string)
+    const before = weeks[col - 1]?.[0]?.date
+    return col === 0 || monthOf(before as string) !== label ? [{ col, label }] : []
+  })
+  // A first month with only a column or two would overlap the next label.
+  return starts[1] && starts[1].col < 3 ? starts.slice(1) : starts
+}
 
 /**
- * The last weeks as a grid of days, one column per week: darker is more running. Light panel, so
- * it also reads inside the dark hero card.
+ * The design's heatmap: one column per week, Monday to Sunday down. Darker green is more running,
+ * the icon says what kind; only vermilion marks a problem (a missed session) or today.
  */
-export function Heatmap({ runs, today }: { runs: readonly Run[]; today: string }) {
-  const weeks = heatmapWeeks(runs, today)
-  const ran = weeks.flat().filter((d) => d.level > 0).length
+export function Heatmap({
+  weeks,
+  today,
+  subtitle,
+  icons = true,
+  missedLabel = 'Missed',
+  footer,
+}: {
+  /** Desktops only: fills the room the card has next to a tall neighbour. */
+  footer?: ReactNode
+  weeks: readonly HeatDay[][]
+  today: string
+  subtitle: string
+  /** One runner: what was run, as icons. A squad is colour only. */
+  icons?: boolean
+  /** What vermilion means here. */
+  missedLabel?: string
+}) {
+  const days = weeks.flat()
+  const ran = days.filter((d) => typeof d.value === 'number' && d.value > 0).length
+  const missed = days.filter((d) => d.value === 'm').length
+  // Only the kinds that are on the map go in the legend, in the usual order.
+  const kinds = icons ? SESSION_LABELS.filter((l) => days.some((d) => d.tag === l.id)) : []
   return (
-    <figure className="flex max-w-md flex-col gap-2 rounded-lg bg-canvas p-3 text-ink">
-      <figcaption className="text-xs font-semibold tracking-[0.08em] text-muted uppercase">
-        Last {weeks.length} weeks · {ran} {ran === 1 ? 'day' : 'days'} with a run
-      </figcaption>
-      <div
-        role="img"
-        aria-label={`Running days in the last ${weeks.length} weeks: ${ran}`}
-        className="grid grid-flow-col grid-rows-7 gap-1"
-        style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}
-      >
-        {weeks.flat().map((d) => (
-          <span
-            key={d.date}
-            title={formatShortDate(d.date)}
-            className={`aspect-square rounded-[4px] ${
-              d.future ? 'ring-1 ring-line ring-inset' : FILL[d.level]
-            } ${d.date === today ? 'ring-2 ring-highlight' : ''}`}
-          />
-        ))}
-      </div>
-      <div aria-hidden="true" className="flex items-center justify-end gap-1 text-xs text-muted">
-        Less
-        {FILL.map((c) => (
-          <span key={c} className={`size-2.5 rounded-[3px] ${c}`} />
-        ))}
-        More
-      </div>
-    </figure>
+    <Card
+      title="Consistency"
+      subtitle={subtitle}
+      icon={<PlanIcon width={20} height={20} />}
+      className="h-full"
+    >
+      <figure className="grid w-full grid-cols-[16px_minmax(0,1fr)] gap-x-2 gap-y-1.5 text-xs text-muted">
+        <div aria-hidden="true" className="relative col-start-2 h-4">
+          {months(weeks).map((m) => (
+            <span
+              key={m.col}
+              className="absolute top-0"
+              style={{ left: `${(m.col / weeks.length) * 100}%` }}
+            >
+              {m.label}
+            </span>
+          ))}
+        </div>
+        <div aria-hidden="true" className="col-start-1 grid grid-rows-7 gap-1 text-[11px]">
+          {['M', '', 'W', '', 'F', '', 'S'].map((d, i) => (
+            <span key={i} className="flex items-center">
+              {d}
+            </span>
+          ))}
+        </div>
+        <div
+          role="img"
+          aria-label={`Training days, last ${weeks.length} weeks: ${ran} run days, ${missed} ${missedLabel.toLowerCase()}`}
+          className="col-start-2 grid grid-flow-col grid-rows-7 gap-1"
+          style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}
+        >
+          {days.map((d) => (
+            <span
+              key={d.date}
+              title={`${formatShortDate(d.date)}${
+                d.value === 'm'
+                  ? `: ${missedLabel.toLowerCase()}`
+                  : icons && d.tag
+                    ? `: ${NAME[d.tag]}`
+                    : ''
+              }`}
+              data-value={d.value}
+              className={`flex aspect-square items-center justify-center rounded-[5px] ${fill(d.value)} ${
+                typeof d.value === 'number' ? ICON_ON[d.value] : ''
+              } ${d.date === today ? 'outline-2 outline-offset-2 outline-highlight' : ''}`}
+            >
+              {icons && d.tag ? <TagIcon id={d.tag} size="62%" /> : null}
+            </span>
+          ))}
+        </div>
+        {/* One row: what the icons mean on the left, how dark means how much on the right. */}
+        <figcaption className="col-span-2 mt-1 flex items-center justify-between gap-3 overflow-hidden whitespace-nowrap">
+          <span className="flex min-w-0 items-center gap-2.5">
+            <span className="flex items-center gap-1">
+              <i aria-hidden="true" className={`size-2.5 rounded-[3px] ${MISSED}`} />
+              <span className={icons ? 'max-sm:sr-only' : undefined}>{missedLabel}</span>
+            </span>
+            {kinds.map((k) => (
+              <span key={k.id} title={k.name} className="flex items-center gap-1 text-ink">
+                <TagIcon id={k.id} size={14} />
+                <span className="max-sm:sr-only">{k.name}</span>
+              </span>
+            ))}
+          </span>
+          <span className="flex shrink-0 items-center gap-1">
+            Less
+            {FILL.map((c) => (
+              <i key={c} aria-hidden="true" className={`size-2.5 rounded-[3px] ${c}`} />
+            ))}
+            More
+          </span>
+        </figcaption>
+      </figure>
+      {footer ? (
+        <div className="mt-auto hidden border-t border-hairline pt-4 lg:block">{footer}</div>
+      ) : null}
+    </Card>
   )
 }

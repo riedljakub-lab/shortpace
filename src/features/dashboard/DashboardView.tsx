@@ -4,9 +4,8 @@ import { ghostCategory } from '../../config/records'
 import {
   bucketPacePoints,
   comparablePace,
-  gapByKm,
   gapByType,
-  gapSummary,
+  sessionMix,
   ghostGap,
   kmByPeriod,
   longestByPeriod,
@@ -22,7 +21,6 @@ import {
   rangeStart,
   runsInRange,
   type Period,
-  type RangeId,
 } from '../../domain/range'
 import { Segmented } from '../../ui/Segmented'
 import { addDays, daysBetween, formatShortDate } from '../../domain/dates'
@@ -35,15 +33,13 @@ import { Notice } from '../../ui/Notice'
 import { EmptyState, Eyebrow, HeroCard } from '../../ui/Card'
 import { familyLine } from '../../domain/familyVoice'
 import { Heatmap } from '../../ui/Heatmap'
+import { heatmapWeeks } from '../../domain/heatmap'
 import { ChartCard, Legend, LegendItem } from './ChartCard'
-import {
-  GapTrendChart,
-  KmGapChart,
-  LongestChart,
-  PaceChart,
-  TypeGapChart,
-  WeeklyKmChart,
-} from './charts'
+import { SessionMix } from './SessionMix'
+import { SquadHeads } from './SquadHeads'
+import type { SquadHead } from '../../data/inviteDesk'
+import { TrendLine } from '../../ui/charts'
+import { GapTrendChart, LongestChart, PaceChart, TypeGapChart, WeeklyKmChart } from './charts'
 import { CHART_COLORS } from './chartTheme'
 import { signedSec } from './format'
 
@@ -65,6 +61,9 @@ const plainPace = (r: Run) => Math.round(paceFromTime(r.durationSec, r.distanceK
  * start page; their coach sees the same view, without level and shorts (`progress` is null),
  * because XP and coins are on the consent screen's "won't see" list.
  */
+/** '2026-10-22' → '22 Oct': short enough for a phone's chart. */
+const shortDay = (date: string) => formatShortDate(date).split(' ').slice(1).join(' ')
+
 export function DashboardView({
   profile,
   runs,
@@ -74,10 +73,9 @@ export function DashboardView({
   eyebrow,
   aside,
   children,
-  titleMenu,
-  titleHidden = false,
-  actions,
-  subject,
+  nameInBar = false,
+  planned,
+  squad,
 }: {
   profile: Profile
   runs: readonly Run[]
@@ -88,28 +86,18 @@ export function DashboardView({
   aside?: ReactNode
   /** Shown under the page head, e.g. notices. */
   children?: ReactNode
-  /** Makes the title a runner switcher (coach view). */
-  titleMenu?: ReactNode
-  /** Below desktop width: the app bar and the tabs already say where you are. */
-  titleHidden?: boolean
-  /** Buttons at the right of the title (coach view). */
-  actions?: ReactNode
-  /** Whose numbers these are, named in the hero below desktop width. */
-  subject?: string
+  /** The app bar already shows the title (coach view), so the heading is for screen readers. */
+  nameInBar?: boolean
+  /** Days the stored plan had a run on, so the heatmap can show what was missed. */
+  planned?: ReadonlySet<string>
+  /** Your coach and teammates (your own dashboard, with a coach). */
+  squad?: readonly SquadHead[]
 }) {
   const colors = CHART_COLORS
   const goal = profile.goalPaceSecPerKm
   // The range lives in the address (?range=1y), so refresh, Back and shared links keep it.
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const range = parseRange(params.get('range'))
-  const setRange = (id: RangeId) =>
-    setParams(
-      (p) => {
-        p.set('range', id)
-        return p
-      },
-      { replace: true },
-    )
   const start = rangeStart(range, today, runs)
   const bucket = bucketFor(start, today)
   const unit = bucket === 'month' ? 'month' : 'week'
@@ -122,17 +110,28 @@ export function DashboardView({
   const ghost = ghostGap(profile, runs, today, start)
   // Climbing is judged on all your runs, so a short range doesn't change how a run counts.
   const paceOf = comparablePace(profile, runs, today)
-  const gap = gapSummary(inRange, goal, paceOf)
+  // The hero follows the range: the average over every run in it.
+  const gap = inRange.length
+    ? Math.round(inRange.reduce((sum, r) => sum + paceOf(r) - goal, 0) / inRange.length)
+    : null
+  const rangeName = RANGES.find((r) => r.id === range)?.name.toLowerCase() ?? ''
+  const since =
+    firstRun !== null && firstRun > start
+      ? ` · since ${formatShortDate(firstRun)}${firstRun.slice(0, 4) === today.slice(0, 4) ? '' : ` ${firstRun.slice(0, 4)}`}`
+      : ''
   const change = rangeChange(inRange, goal, paceOf)
-  const points = bucketPacePoints(
-    pacePoints(runs, goal, Infinity, paceOf).filter((p) => p.date >= start && p.date <= today),
-    bucket,
+  const rawPoints = pacePoints(runs, goal, Infinity, paceOf).filter(
+    (p) => p.date >= start && p.date <= today,
   )
+  const points = bucketPacePoints(rawPoints, bucket)
   const byType = gapByType(inRange, goal, paceOf)
+  const mix = sessionMix(inRange)
+  // The hero's line: run by run, or week by week once there are many runs, so it stays readable.
+  const heroPer = rawPoints.length > 14
+  const heroPoints = heroPer ? bucketPacePoints(rawPoints, 'week') : rawPoints
   const isAdjusted = (r: Run) => Math.round(paceOf(r)) !== plainPace(r)
   const trendNote = inRange.some(isAdjusted) ? ADJUSTED : ''
   const typeNote = trendNote
-  const byKm = gapByKm(inRange, goal)
   // Secondary choices inside a card; null follows the range.
   const [volumeBy, setVolumeBy] = useState<Period | null>(null)
   const volumeUnit = volumeBy ?? unit
@@ -158,78 +157,41 @@ export function DashboardView({
 
   return (
     <div className="flex flex-col gap-4 lg:gap-6">
-      {/* Desktop: title left, range right. Below that the range is in the app bar; a coach keeps
-          the runner's name (stuck to the top on phones), and your own page starts with the card. */}
-      <div
-        className={
-          titleHidden
-            ? 'flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-lg:sr-only'
-            : 'flex items-center justify-between gap-x-6 gap-y-3 max-sm:sticky max-sm:top-0 max-sm:z-20 max-sm:-mx-4 max-sm:bg-canvas/90 max-sm:px-4 max-sm:py-2 max-sm:backdrop-blur lg:flex-wrap lg:items-end'
-        }
-      >
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          {eyebrow ? (
-            <div className="max-lg:hidden">
-              <Eyebrow>{eyebrow}</Eyebrow>
-            </div>
-          ) : null}
-          <div className="flex min-w-0 items-center justify-between gap-3">
-            <div className="relative flex min-w-0 items-center gap-1">
-              <h1
-                tabIndex={-1}
-                className="min-w-0 truncate font-display text-2xl font-bold tracking-tight outline-none sm:text-4xl"
-              >
-                {title}
-              </h1>
-              {titleMenu}
-            </div>
-            {actions ? <div className="flex shrink-0 gap-2 lg:gap-3">{actions}</div> : null}
-          </div>
-        </div>
-        <div className="flex flex-col items-end gap-1.5 max-lg:hidden">
-          <Segmented
-            label="Time range"
-            name="range"
-            options={RANGES}
-            value={range}
-            onChange={setRange}
-          />
-          {firstRun !== null && firstRun > start ? (
-            <p className="text-sm text-muted">
-              {/* No level means a coach is looking, so these aren't "your" runs. */}
-              {range === 'all'
-                ? progress
-                  ? 'Since your first run'
-                  : 'Since the first run'
-                : progress
-                  ? 'Your runs start'
-                  : 'Runs start'}{' '}
-              {formatShortDate(firstRun)}
-              {firstRun.slice(0, 4) === today.slice(0, 4) ? '' : ` ${firstRun.slice(0, 4)}`}.
-            </p>
-          ) : null}
+      {/* Desktop: the title. The range is in the app bar on every size. */}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-lg:sr-only">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
+          <h1
+            tabIndex={-1}
+            className={
+              nameInBar
+                ? 'sr-only'
+                : 'font-display text-4xl font-bold tracking-tight wrap-anywhere outline-none'
+            }
+          >
+            {title}
+          </h1>
         </div>
       </div>
       {aside}
       {children}
 
-      <div className="grid gap-4 lg:grid-cols-3 lg:gap-6">
-        <div className={progress ? 'min-w-0 lg:col-span-2' : 'min-w-0 lg:col-span-3'}>
+      <div className="grid gap-4 lg:grid-cols-12 lg:gap-6">
+        <div className="min-w-0 lg:col-span-7">
           <HeroCard
             label={`Gap to goal pace (${formatPace(goal)} /km)`}
             eyebrow={
               <>
-                {subject ? <span className="lg:hidden">{subject} · </span> : null}
-                Gap to goal pace · {formatPace(goal)} /km
+                Gap to goal pace · {formatPace(goal)} /km · {rangeName}
               </>
             }
-            value={gap ? Math.max(0, gap.currentSec) : '–'}
-            unit={gap ? (gap.currentSec <= 0 ? 's/km · On goal pace' : 's/km slower') : undefined}
+            value={gap === null ? '–' : Math.max(0, gap)}
+            unit={gap === null ? undefined : gap <= 0 ? 's/km · On goal pace' : 's/km slower'}
             meta={
-              gap ? (
+              gap !== null ? (
                 <span>
-                  Average of the last {Math.min(5, inRange.length)}{' '}
-                  {inRange.length === 1 ? 'run' : 'runs'}
+                  Average of {inRange.length} {inRange.length === 1 ? 'run' : 'runs'}
+                  {since}
                   {typeNote ? ', adjusted for climbing' : ''}.{' '}
                   {change === null ? (
                     'Log another run to see how it moves.'
@@ -282,15 +244,42 @@ export function DashboardView({
               </section>
             }
           >
-            <Heatmap runs={runs} today={today} />
+            {heroPoints.length > 1 ? (
+              <TrendLine
+                label={`Gap to goal pace, 5-run average: ${heroPoints
+                  .map(
+                    (p) =>
+                      `${heroPer ? `week of ${shortDay(p.date)}` : shortDay(p.date)} ${signedSec(p.rollingGapSec)}`,
+                  )
+                  .join(', ')}`}
+                values={heroPoints.map((p) => p.rollingGapSec)}
+                plan={heroPoints.map(() => 0)}
+                planAll
+                labels={heroPoints.map((p) => shortDay(p.date))}
+                today={heroPoints.length - 1}
+                now={false}
+                format={(v) => signedSec(v)}
+                doneLabel="Gap, 5-run average"
+                planLabel="Goal pace"
+                height={190}
+              />
+            ) : null}
           </HeroCard>
+        </div>
+        <div className="min-w-0 lg:col-span-5">
+          <Heatmap
+            weeks={heatmapWeeks(runs, today, planned)}
+            today={today}
+            subtitle="Last 12 weeks"
+            footer={squad?.length ? <SquadHeads squad={squad} /> : null}
+          />
         </div>
 
         {/* Level: the runner's own business, so not on the coach's view. */}
         {progress ? (
           <section
             aria-labelledby="level-title"
-            className="flex items-center gap-4 rounded-xl border border-hairline bg-surface p-4 shadow-card lg:flex-col lg:items-start lg:p-5"
+            className="flex items-center gap-4 rounded-xl border border-hairline bg-surface p-4 shadow-card lg:col-span-12 lg:p-5"
           >
             <RunnerAvatar
               runner={profile.look.runner}
@@ -299,19 +288,9 @@ export function DashboardView({
               crop="tile"
               size={78}
               decorative
-              className="lg:hidden"
             />
             <div className="flex w-full min-w-0 flex-col gap-1.5">
               <div className="flex items-center gap-3">
-                <RunnerAvatar
-                  runner={profile.look.runner}
-                  sex={profile.sex}
-                  level={progress.level}
-                  crop="tile"
-                  size={104}
-                  decorative
-                  className="max-lg:hidden"
-                />
                 <div className="min-w-0">
                   <h2 id="level-title" className="text-sm text-muted">
                     Level {progress.level}
@@ -492,6 +471,23 @@ export function DashboardView({
           </ChartCard>
 
           <ChartCard
+            id="sessions"
+            title="What you ran: by session"
+            description="Share of your runs in this range, with their km."
+            table={{
+              columns: ['Session', 'Runs', 'Share', 'Km'],
+              rows: mix.map((m) => [
+                m.name,
+                m.runs,
+                `${Math.round((m.runs / Math.max(1, inRange.length)) * 100)} %`,
+                formatKm(m.km),
+              ]),
+            }}
+          >
+            <SessionMix data={mix} />
+          </ChartCard>
+
+          <ChartCard
             id="by-type"
             title="Where you’re missing: by session"
             description={`Per km vs goal · Zone 2 and Long are slower on purpose.${typeNote}`}
@@ -502,27 +498,6 @@ export function DashboardView({
           >
             <TypeGapChart data={byType} colors={colors} />
           </ChartCard>
-
-          {byKm.length ? (
-            <ChartCard
-              id="by-km"
-              title="Where you’re missing: by kilometre"
-              description="Runs with km splits · not adjusted for climbing."
-              table={{
-                columns: ['Km', 'Runs', 'vs goal (per km)'],
-                rows: byKm.map((k) => [k.label, k.runs, signedSec(k.avgGapSec)]),
-              }}
-            >
-              <KmGapChart data={byKm} colors={colors} />
-            </ChartCard>
-          ) : (
-            <section className="flex flex-col gap-2 rounded-lg border border-hairline bg-paper p-4">
-              <h2 className="font-bold tracking-tight">Where you’re missing: by kilometre</h2>
-              <p className="text-sm text-muted">
-                Add km splits under “More details” when you log a run to see where you fade.
-              </p>
-            </section>
-          )}
 
           <ChartCard
             id="weekly"

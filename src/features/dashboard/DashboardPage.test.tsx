@@ -62,8 +62,7 @@ describe('Dashboard', () => {
     ]) {
       expect(screen.getByRole('region', { name: title })).toBeInTheDocument()
     }
-    // No splits logged → a helpful hint instead of an empty chart.
-    expect(screen.getByText(/Add km splits under “More details”/)).toBeInTheDocument()
+    expect(screen.queryByText(/km splits/)).not.toBeInTheDocument()
   })
 
   it('says "adjusted for climbing" only when it is, and keeps the real pace in the table', async () => {
@@ -122,13 +121,6 @@ describe('Dashboard', () => {
     expect(yearly).toHaveTextContent('2026')
   })
 
-  it('shows the splits chart when runs have km splits', async () => {
-    openDashboard(series('2026-11-01', 3, 330, { splitsSecPerKm: [320, 325, 340] }))
-    expect(
-      await screen.findByRole('region', { name: 'Where you’re missing: by kilometre' }),
-    ).toBeInTheDocument()
-  })
-
   it('explains regress honestly, with likely reasons', async () => {
     // Easy runs at 5:39 for 4 weeks, then 5:59 at effort 8 → slower AND tired.
     openDashboard([
@@ -145,53 +137,57 @@ describe('Dashboard', () => {
     // A year ago at 6:00, the last month at 5:30.
     const history = () => [...series('2025-12-01', 10, 360), ...series('2026-11-01', 10, 330)]
 
+    const picker = () => screen.findByRole('combobox', { name: 'Choose time range' })
+    const hero = () => screen.getByRole('region', { name: /Gap to goal pace/ })
+
     it('starts on 3M, and every number follows the range you pick', async () => {
       openDashboard(history())
-      const group = await screen.findByRole('group', { name: 'Time range' })
-      expect(within(group).getByRole('radio', { name: '3 months' })).toBeChecked()
+      const range = await picker()
+      expect(range).toHaveValue('3m')
       expect(stat('Runs')).toHaveTextContent('10')
       expect(stat('Distance')).toHaveTextContent('80')
+      expect(hero()).toHaveTextContent('Average of 10 runs')
 
-      fireEvent.click(within(group).getByRole('radio', { name: '2 years' }))
+      fireEvent.change(range, { target: { value: '2y' } })
       expect(window.location.hash).toContain('range=2y')
+      expect(range).toHaveValue('2y')
       expect(stat('Runs')).toHaveTextContent('20')
       expect(stat('Distance')).toHaveTextContent('160')
-      expect(screen.getByRole('region', { name: /Gap to goal pace/ })).toHaveTextContent(
-        '30 s/km closer than at the start of this range.',
-      )
+      // The hero follows too: the average over both years, and how it moved.
+      expect(hero()).toHaveTextContent('Average of 20 runs')
+      expect(hero()).toHaveTextContent('2 years')
+      expect(hero()).toHaveTextContent('30 s/km closer than at the start of this range.')
+      // The hero draws the gap over the range, against the goal line.
+      expect(
+        within(hero()).getByRole('img', { name: /^Gap to goal pace, 5-run average/ }),
+      ).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'What you ran: by session' })).toBeInTheDocument()
       // Two years: one bar per week.
       expect(screen.getByRole('region', { name: 'Weekly km' })).toBeInTheDocument()
     })
 
     it('keeps the range from the address', async () => {
       openDashboard(history(), '#/?range=1m')
-      const group = await screen.findByRole('group', { name: 'Time range' })
-      expect(within(group).getByRole('radio', { name: '1 month' })).toBeChecked()
+      expect(await picker()).toHaveValue('1m')
       expect(stat('Runs')).toHaveTextContent('10')
     })
 
     it('keeps the range when an old #/dashboard bookmark is opened', async () => {
       openDashboard(history(), '#/dashboard?range=1y')
-      const group = await screen.findByRole('group', { name: 'Time range' })
-      expect(within(group).getByRole('radio', { name: '1 year' })).toBeChecked()
+      expect(await picker()).toHaveValue('1y')
       expect(window.location.hash).toBe('#/?range=1y')
     })
 
-    it('gives phones one button that opens every range', async () => {
+    it('has one button with every range, on every screen size', async () => {
       openDashboard(history(), '#/?range=1m')
-      const group = await screen.findByRole('group', { name: 'Time range' })
-      const button = screen.getByRole('combobox', { name: 'Choose time range' })
-      expect(within(button).getAllByRole('option')).toHaveLength(8)
-      fireEvent.change(button, { target: { value: '2y' } })
-      expect(window.location.hash).toContain('range=2y')
-      expect(within(group).getByRole('radio', { name: '2 years' })).toBeChecked()
-      expect(button).toHaveValue('2y')
+      expect(within(await picker()).getAllByRole('option')).toHaveLength(8)
+      expect(screen.queryByRole('group', { name: 'Time range' })).not.toBeInTheDocument()
     })
 
     it('says when your runs start later than the range', async () => {
       openDashboard(series('2026-11-01', 4, 330), '#/?range=1y')
-      await screen.findByRole('group', { name: 'Time range' })
-      expect(screen.getByText('Your runs start Mon 26 Oct.')).toBeInTheDocument()
+      await picker()
+      expect(hero()).toHaveTextContent('since Mon 26 Oct')
     })
 
     it('shows an empty range plainly, with a way to log', async () => {
@@ -208,8 +204,8 @@ describe('Dashboard', () => {
 
     it('adds the year when your runs start in an earlier one', async () => {
       openDashboard(series('2025-03-14', 1, 330), '#/?range=5y')
-      await screen.findByRole('group', { name: 'Time range' })
-      expect(screen.getByText('Your runs start Fri 14 Mar 2025.')).toBeInTheDocument()
+      await picker()
+      expect(hero()).toHaveTextContent('since Fri 14 Mar 2025')
     })
 
     it('groups years of runs by month', async () => {

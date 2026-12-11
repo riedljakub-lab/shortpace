@@ -1,12 +1,19 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { mondayOf, todayIso } from '../domain/dates'
+import { todayIso } from '../domain/dates'
 import type { Profile, Run } from '../domain/types'
 import { sortRunsNewestFirst } from '../storage/runSchema'
 import type { DataSource, Rewards } from './dataSource'
 import { createChatDesk } from './chatDesk'
 import { createInviteDesk } from './inviteDesk'
 import { createCoachDesk } from './coachDesk'
-import { loadWeeks, missingWeeks, rowsToEvents, rowsToWallet, weekToRow } from './ledger'
+import {
+  historyFrom,
+  loadWeeks,
+  missingWeeks,
+  rowsToEvents,
+  rowsToWallet,
+  weekToRow,
+} from './ledger'
 import { readAll, rowsToProfile, rowToRun, runToRow } from './rows'
 
 type Row = Record<string, unknown>
@@ -89,7 +96,7 @@ export async function loadAccount(db: SupabaseClient, userId: string): Promise<D
     if (missing.length) {
       await call('save_plan_weeks', { p_weeks: missing.map(weekToRow), p_today: today })
     }
-    weeks = await loadWeeks(db, userId, mondayOf(today), profile)
+    weeks = await loadWeeks(db, userId, historyFrom(today), profile)
     rewards = await settleNow()
   }
   let seen = (account?.last_seen_level as number | null | undefined) ?? null
@@ -119,7 +126,7 @@ export async function loadAccount(db: SupabaseClient, userId: string): Promise<D
         return !error && data.length === 1
       },
       loadWeeks: async () =>
-        profile ? loadWeeks(db, userId, mondayOf(todayIso()), profile).catch(() => null) : null,
+        profile ? loadWeeks(db, userId, historyFrom(todayIso()), profile).catch(() => null) : null,
       switchDistance: async (to) => {
         const { error } = await db.rpc('switch_distance', { p_to: to, p_today: todayIso() })
         return !error

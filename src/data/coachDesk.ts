@@ -6,7 +6,7 @@ import type { OverviewInput } from '../domain/coachOverview'
 import type { PlannedSession, WeekPlan } from '../domain/plan'
 import type { Profile, Run, Sex } from '../domain/types'
 import { lookFromRow, readAll, readPages, rowsToProfile, rowToRun } from './rows'
-import { loadWeeks, rowsToWeek, weekToRow } from './ledger'
+import { historyFrom, loadWeeks, rowsToWeek, weekToRow } from './ledger'
 
 type Row = Record<string, unknown>
 
@@ -127,7 +127,7 @@ export function createCoachDesk(db: SupabaseClient, coachId: string): CoachDesk 
           .from('plan_week')
           .select('id, account_id, week_start, plan_session(*)')
           .in('account_id', ids)
-          .gte('week_start', mondayOf(addDays(today, -COACH_DASHBOARD.missed.windowDays)))
+          .gte('week_start', historyFrom(today))
           .lte('week_start', mondayOf(today))
           .order('week_start')
           .order('id')
@@ -186,7 +186,7 @@ export function createCoachDesk(db: SupabaseClient, coachId: string): CoachDesk 
       const runs = runRows.map(rowToRun).filter((r): r is Run => r !== null)
       const today = todayIso()
       const profile = rowsToProfile(profiles.data as Row, avatar.data as Row | null, runs, today)
-      return { trainee, profile, runs, weeks: await loadWeeks(db, id, mondayOf(today), profile) }
+      return { trainee, profile, runs, weeks: await loadWeeks(db, id, historyFrom(today), profile) }
     },
     prepareWeek: (id, week) =>
       ask('coach_prepare_week', { p_trainee: id, p_week: weekToRow(week) }),

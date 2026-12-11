@@ -129,38 +129,45 @@ describe('the numbers on the card', () => {
     const list = runs(['2026-11-29', 9], [MONDAY, 5], [MONDAY, 1], [TODAY, 6], ['2026-12-03', 50])
     expect(look({ weeks, runs: list }).thisWeek).toEqual({ done: 2, planned: 3, km: 12 })
   })
-  it('four weeks, oldest first, empty weeks included', () => {
+  it('keeps 14 days of load, the longest run and the efforts of this week', () => {
     const list = runs(
-      ['2026-11-08', 99],
-      ['2026-11-09', 1],
-      ['2026-11-15', 2],
-      ['2026-11-29', 4],
-      [MONDAY, 5],
+      ['2026-11-23', 4],
+      [MONDAY, 12, { type: 'long', effort: 4 }],
+      [TODAY, 6, { type: 'fast', effort: 8 }],
       ['2026-12-03', 50], // later this week: not run yet
     )
-    expect(look({ runs: list }).weeks).toEqual([
-      { monday: '2026-11-09', km: 3 },
-      { monday: '2026-11-16', km: 0 },
-      { monday: '2026-11-23', km: 4 },
-      { monday: MONDAY, km: 5 },
-    ])
+    const o = look({ runs: list, weeks: [week(MONDAY, ['long', 'rest', 'easy', 'quality'])] })
+    expect(o.days).toHaveLength(14)
+    expect(o.days[0]).toMatchObject({ date: '2026-11-23', easy: 4, long: 0, hard: 0 })
+    expect(o.days[7]).toMatchObject({ date: MONDAY, long: 12, due: true })
+    expect(o.days[9]).toMatchObject({ hard: 6, due: true })
+    expect(o.longest).toEqual({ date: MONDAY, km: 12, type: 'long' })
+    expect(o.efforts).toEqual([2, 4])
+    expect(o.lastRun).toBe(TODAY)
   })
 })
 
 describe('squadWeek', () => {
-  it('adds up run days and km, and counts who needs the coach', async () => {
-    const { squadWeek } = await import('./coachOverview')
-    const o = (done: number, planned: number, km: number, needs = false) => ({
-      thisWeek: { done, planned, km },
-      weeks: [],
-      attention: needs ? [{ kind: 'tired' as const, runs: [] }] : [],
-    })
-    expect(squadWeek([o(2, 3, 12.25), o(0, 3, 0, true), o(1, 2, 5.1)])).toEqual({
-      done: 3,
-      planned: 8,
-      km: 17.4,
-      needYou: 1,
-    })
-    expect(squadWeek([])).toEqual({ done: 0, planned: 0, km: 0, needYou: 0 })
+  const plan = [week(MONDAY, ['easy', 'easy', 'easy', 'easy'])]
+  const squad = (...lists: Run[][]) =>
+    import('./coachOverview').then(({ squadWeek }) =>
+      squadWeek(
+        lists.map((list) => look({ runs: list, weeks: plan })),
+        TODAY,
+      ),
+    )
+
+  it('adds up the squad: plan kept so far, effort and km by day', async () => {
+    const s = await squad(
+      runs([MONDAY, 5, { effort: 4 }], ['2026-12-01', 5, { effort: 8 }]),
+      runs([TODAY, 7, { effort: 6 }]),
+    )
+    // Due: Monday and Tuesday for both, and today for the one who already ran.
+    expect(s).toMatchObject({ done: 3, planned: 8, km: 17, onPlanPct: 60, avgEffort: 3 })
+    expect(s.days[7]).toMatchObject({ easy: 5, planned: 0 })
+    expect(s.days[10]).toMatchObject({ easy: 0, due: true })
+  })
+  it('has nothing to rate without runners or runs', async () => {
+    expect(await squad()).toMatchObject({ km: 0, onPlanPct: null, avgEffort: null, days: [] })
   })
 })

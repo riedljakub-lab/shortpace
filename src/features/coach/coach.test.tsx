@@ -22,7 +22,7 @@ import { EMPTY_WALLET } from '../../domain/wallet'
 import { AppShell } from '../../layout/AppShell'
 import { ProfileProvider } from '../../profile/ProfileProvider'
 import { RunsProvider } from '../../runs/RunsProvider'
-import { SAMPLE_PROFILE } from '../../test/fixtures'
+import { SAMPLE_PROFILE, sampleRun } from '../../test/fixtures'
 import { WalletProvider } from '../../wallet/WalletProvider'
 import { HomePage } from '../../pages/HomePage'
 import { PlanPage } from '../plan/PlanPage'
@@ -32,6 +32,13 @@ import { TraineePlanPage } from './TraineePlanPage'
 import { TraineesPage } from './TraineesPage'
 import { CoachDashboardPage } from './CoachDashboardPage'
 import { useLoad } from '../../data/useLoad'
+
+/** This week's days, Monday first: the days that were are listed under the ones to come. */
+const weekDays = () =>
+  ['Earlier this week', /sessions$/].flatMap((name) => {
+    const list = screen.queryByRole('list', { name })
+    return list ? within(list).getAllByRole('listitem') : []
+  })
 
 const MONDAY = '2026-11-30'
 const row = (i: number, over: object = {}) => ({
@@ -164,6 +171,12 @@ const click = (name: string | RegExp) =>
   act(async () => fireEvent.click(screen.getByRole('button', { name })))
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
+const day = (when: string) => screen.getByRole('button', { name: new RegExp(`^${when}:`) })
+const pick = (when: string) => act(async () => fireEvent.click(day(when)))
+const edit = async (when: string) => {
+  await pick(when)
+  await click(`Edit ${when}`)
+}
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -192,16 +205,19 @@ describe('the coach switch', () => {
       expect(links.at(-1)).toHaveAccessibleName('Coach, switch to coach mode')
     }
   })
-  it('swaps the menu both ways, and the logo stays in the mode', async () => {
+  it('swaps the menu both ways', async () => {
     open('/', makeDesk())
     const [toCoach] = screen.getAllByRole('link', { name: /switch to coach/ })
     await act(async () => fireEvent.click(toCoach as HTMLElement))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Your squad this week' }),
+    ).toBeInTheDocument()
     for (const menu of screen.getAllByRole('navigation', { name: 'Main' })) {
       const links = within(menu).getAllByRole('link')
       expect(links.map((l) => l.textContent)).toEqual(['Dashboard', 'Plan', 'Messages', 'My stats'])
       expect(links.filter((l) => l.getAttribute('aria-current'))).toHaveLength(1)
     }
+    // The logo leads to the squad, as in runner mode it leads to your dashboard.
     expect(screen.getByRole('link', { name: 'ShortPace home' })).toHaveAttribute('href', '/coach')
     const [toRunner] = screen.getAllByRole('link', { name: /switch to runner/ })
     fireEvent.click(toRunner as HTMLElement)
@@ -225,53 +241,41 @@ describe('working on one runner', () => {
         .getAllByRole('link')
         .map((l) => l.getAttribute('href')),
     )
-  const SQUAD = ['/coach', '/coach/plan', '/coach/messages', '/']
   const ANNA = ['/coach/runner/Anna', '/coach/plan/Anna', '/coach/messages', '/']
-  const crumbs = () => screen.getByRole('navigation', { name: 'Breadcrumb' })
+  /** The two icons in the app bar: the sections you're not on. */
+  const icons = () =>
+    screen
+      .getAllByRole('link', { name: /^Go to / })
+      .map((l) => [l.getAttribute('aria-label'), l.getAttribute('href')])
+  const title = (name: string) => screen.findByRole('link', { name })
 
   beforeEach(() => window.sessionStorage.clear())
 
-  it('points every tab at that runner, with a breadcrumb back up', async () => {
+  it('points every tab at that runner, with the two other sections in the bar', async () => {
     open('/coach/plan/Anna', makeDesk())
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
     expect(tabs()).toEqual([ANNA, ANNA])
-    expect(crumbs()).toHaveTextContent('SquadAnnaPlan')
-    expect(within(crumbs()).getByRole('link', { name: 'Squad' })).toHaveAttribute('href', '/coach')
-    expect(within(crumbs()).getByRole('link', { name: 'Anna' })).toHaveAttribute(
-      'href',
-      '/coach/runner/Anna',
-    )
+    expect(icons()).toEqual([
+      ['Go to dashboard', '/coach/runner/Anna'],
+      ['Go to messages', '/coach/messages'],
+    ])
+    expect(screen.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument()
   })
-  it('× lets go of the runner and goes back to the squad', async () => {
+  it('names the squad when no runner is chosen', async () => {
+    open('/coach/plan', makeDesk())
+    expect(await title('Squad')).toHaveAttribute('href', '/coach')
+    expect(icons()).toEqual([
+      ['Go to dashboard', '/coach'],
+      ['Go to messages', '/coach/messages'],
+    ])
+  })
+  it('names the runner, and the name goes back to the whole squad', async () => {
     open('/coach/plan/Anna', makeDesk())
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    const [close] = screen.getAllByRole('link', { name: 'Back to the whole squad' })
-    await act(async () => fireEvent.click(close as HTMLElement))
-    expect(tabs()).toEqual([SQUAD, SQUAD])
+    const name = screen.getByTitle('All runners')
+    expect(name).toHaveTextContent('Anna')
+    expect(name).toHaveAttribute('href', '/coach')
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
-  })
-  it('switches runner and stays on the same kind of page', async () => {
-    open('/coach/plan/Anna', makeDesk())
-    await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    const [pick] = screen.getAllByRole('combobox', { name: 'Runner you’re looking at' })
-    await act(async () => fireEvent.change(pick as HTMLElement, { target: { value: 'Bob' } }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Bob' })).toBeInTheDocument()
-  })
-  it('switches or leaves from the name in the title (phones)', async () => {
-    open('/coach/plan/Anna', makeDesk())
-    const pick = await screen.findByRole('combobox', { name: 'Switch runner' })
-    const names = within(pick)
-      .getAllByRole('option')
-      .map((o) => o.textContent)
-    expect(names.at(-1)).toBe('Whole squad')
-    await act(async () => fireEvent.change(pick, { target: { value: 'Bob' } }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Bob' })).toBeInTheDocument()
-    await act(async () =>
-      fireEvent.change(screen.getByRole('combobox', { name: 'Switch runner' }), {
-        target: { value: '' },
-      }),
-    )
-    expect(tabs()).toEqual([SQUAD, SQUAD])
   })
   it('keeps the runner on pages that belong to nobody', async () => {
     window.sessionStorage.setItem('shortpace:coachRunner', 'Anna')
@@ -282,24 +286,51 @@ describe('working on one runner', () => {
 })
 
 describe('whose plan (the Plan tab)', () => {
-  it('lists nickname and real name, linking to the plan', async () => {
-    open('/coach/plan', makeDesk())
-    const list = await screen.findByRole('list', { name: 'Your trainees' })
-    const link = within(list).getByRole('link', { name: 'Anna Real Anna' })
-    expect(link).toHaveAttribute('href', '/coach/plan/Anna')
+  const squad = () =>
+    makeDesk({
+      overview: vi.fn(async (): Promise<RunnerData[]> => [
+        { ...planOf('Anna'), coachedSince: '2026-01-01', today: '2026-12-02' },
+        {
+          ...planOf('Bob'),
+          profile: { ...SAMPLE_PROFILE, distanceClass: 'marathon' },
+          coachedSince: '2026-01-01',
+          today: '2026-12-02',
+        },
+      ]),
+    })
+  const cards = () =>
+    within(screen.getByRole('list', { name: 'Your trainees' })).getAllByRole('link')
+  it('shows each goal and how much of the plan was kept, linking to the plan', async () => {
+    open('/coach/plan', squad())
+    await screen.findByRole('list', { name: 'Your trainees' })
+    const anna = screen.getByRole('link', { name: 'Anna, open plan' })
+    expect(anna).toHaveAttribute('href', '/coach/plan/Anna')
+    expect(anna).toHaveTextContent('Goal')
+    expect(anna).toHaveTextContent('Plan kept · 4 weeks')
+    expect(anna).toHaveTextContent(/\d+ %/)
+  })
+  it('filters by goal', async () => {
+    open('/coach/plan', squad())
+    await screen.findByRole('list', { name: 'Your trainees' })
+    expect(cards()).toHaveLength(2)
+    const goals = screen.getByRole('group', { name: 'Goal' })
+    expect(within(goals).getByRole('button', { name: 'Marathon, 1 runner' })).toBeInTheDocument()
+    fireEvent.click(within(goals).getByRole('button', { name: 'Marathon, 1 runner' }))
+    expect(cards().map((c) => c.getAttribute('href'))).toEqual(['/coach/plan/Bob'])
+    fireEvent.click(within(goals).getByRole('button', { name: 'All goals, 2 runners' }))
+    expect(cards()).toHaveLength(2)
   })
   it('says so when there are none', async () => {
-    open('/coach/plan', makeDesk({ trainees: async () => [] }))
+    open('/coach/plan', makeDesk())
     expect(await screen.findByText('No trainees yet')).toBeInTheDocument()
   })
   it('explains an unreachable server and tries again', async () => {
-    const trainees = vi.fn(async () => [person('Anna', 'Anna')])
-    trainees.mockRejectedValueOnce(new Error('down'))
-    const desk = makeDesk({ trainees })
-    open('/coach/plan', desk)
+    const overview = squad().overview as ReturnType<typeof vi.fn<() => Promise<RunnerData[]>>>
+    overview.mockRejectedValueOnce(new Error('down'))
+    open('/coach/plan', makeDesk({ overview }))
     expect(await screen.findByRole('alert')).toHaveTextContent('can’t reach the server')
     await click('Try again')
-    expect(await screen.findByText('Anna')).toBeInTheDocument()
+    expect(await screen.findByRole('list', { name: 'Your trainees' })).toHaveTextContent('Anna')
   })
 })
 
@@ -308,22 +339,44 @@ describe('the trainee’s plan', () => {
     open('/coach/plan/Anna', makeDesk())
     expect(await screen.findByRole('heading', { level: 1, name: 'Anna' })).toBeInTheDocument()
     expect(screen.queryByText('Your plan')).not.toBeInTheDocument()
-    const days = within(screen.getByRole('list', { name: /sessions/ })).getAllByRole('listitem')
-    expect(days.map((d) => Boolean(within(d).queryByRole('button')))).toEqual([
-      false,
-      false,
-      true,
-      true,
-      true,
-      true,
-      true,
-    ])
+    // Today is open to begin with.
+    expect(screen.getByRole('button', { name: 'Edit Wed 2 Dec' })).toBeInTheDocument()
+    await pick('Tue 1 Dec')
+    const tue = screen.getByRole('article', { name: 'Tue 1 Dec' })
+    expect(tue).toHaveTextContent('Missed')
+    expect(within(tue).queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument()
+  })
+  it('lists the day picked and every day after it to the end of the month', async () => {
+    open('/coach/plan/Anna', makeDesk())
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    await pick('Mon 28 Dec')
+    const names = (region: string) =>
+      within(screen.getByRole('region', { name: region }))
+        .getAllByRole('article')
+        .map((a) => a.getAttribute('aria-label'))
+    expect(names('The day you picked')).toEqual(['Mon 28 Dec', 'Tue 29 Dec', 'Wed 30 Dec'])
+    expect(names('Later this month')).toEqual(['Thu 31 Dec'])
+    await click('Next month: January 2027')
+    expect(screen.getByRole('heading', { level: 2, name: 'January 2027' })).toBeInTheDocument()
+  })
+  it('colours the month by what was done, missed and planned', async () => {
+    const withRun = {
+      ...planOf('Anna'),
+      runs: [sampleRun({ id: 'r', date: '2026-11-30', distanceKm: 5, durationSec: 1800 })],
+    }
+    open('/coach/plan/Anna', makeDesk({ plan: vi.fn(async () => withRun) }))
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    expect(day('Mon 30 Nov')).toHaveAccessibleName('Mon 30 Nov: Day 0, done')
+    expect(day('Tue 1 Dec')).toHaveAccessibleName('Tue 1 Dec: Day 1, missed')
+    expect(day('Thu 3 Dec')).toHaveAccessibleName('Thu 3 Dec: Day 3, planned')
+    await pick('Mon 30 Nov')
+    expect(screen.getByText('Logged:').closest('p')).toHaveTextContent('5 km · 30:00')
   })
   it('saves a session and reads the plan again', async () => {
     const desk = makeDesk()
     open('/coach/plan/Anna', desk)
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    await click('Edit Thu 3 Dec')
+    await edit('Thu 3 Dec')
     expect(screen.getByRole('radio', { name: 'Zone 2' })).toHaveFocus()
     fireEvent.click(screen.getByRole('radio', { name: 'Hills' }))
     type('Title', ' Hills ')
@@ -341,6 +394,20 @@ describe('the trainee’s plan', () => {
     expect(screen.queryByRole('radio', { name: 'Zone 2' })).not.toBeInTheDocument()
     expect(desk.plan).toHaveBeenCalledTimes(2)
   })
+  it('plans a race, which the runner logs as a race', async () => {
+    const desk = makeDesk()
+    open('/coach/plan/Anna', desk)
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    await edit('Thu 3 Dec')
+    fireEvent.click(screen.getByRole('radio', { name: 'Race' }))
+    expect(screen.getByLabelText('Title')).toHaveValue('Race')
+    await click('Save')
+    expect(desk.saveSession).toHaveBeenCalledWith(
+      'w1',
+      '2026-12-03',
+      expect.objectContaining({ kind: 'quality', title: 'Race', focus: 'race' }),
+    )
+  })
   it.each([
     ['refused', async () => false],
     ['cut off', () => Promise.reject(new Error('offline'))],
@@ -348,7 +415,7 @@ describe('the trainee’s plan', () => {
     const desk = makeDesk({ saveSession })
     open('/coach/plan/Anna', desk)
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    await click('Edit Thu 3 Dec')
+    await edit('Thu 3 Dec')
     type('Title', 'My words')
     await click('Save')
     expect(screen.getByText(/Your entry is still here/)).toBeInTheDocument()
@@ -359,7 +426,7 @@ describe('the trainee’s plan', () => {
     const desk = makeDesk()
     open('/coach/plan/Anna', desk)
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    await click('Edit Thu 3 Dec')
+    await edit('Thu 3 Dec')
     const form = screen.getByRole('form', { name: 'Edit Thu 3 Dec' })
     await act(async () => {
       fireEvent.submit(form)
@@ -371,7 +438,7 @@ describe('the trainee’s plan', () => {
     const desk = makeDesk()
     open('/coach/plan/Anna', desk)
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    await click('Edit Thu 3 Dec')
+    await edit('Thu 3 Dec')
     type('Time (min)', '0')
     await click('Save')
     expect(screen.getByLabelText('Time (min)')).toHaveFocus()
@@ -381,7 +448,7 @@ describe('the trainee’s plan', () => {
     const desk = makeDesk()
     open('/coach/plan/Anna', desk)
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    await click('Edit Thu 3 Dec')
+    await edit('Thu 3 Dec')
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     await click('Remove')
     expect(desk.removeSession).not.toHaveBeenCalled()
@@ -394,6 +461,7 @@ describe('the trainee’s plan', () => {
     const desk = makeDesk({ plan: vi.fn(async (id: string) => planOf(id, [week(days)])) })
     open('/coach/plan/Anna', desk)
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    await pick('Thu 3 Dec')
     await click('Add a session on Thu 3 Dec')
     expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
     await click('Add session')
@@ -403,37 +471,16 @@ describe('the trainee’s plan', () => {
       expect.objectContaining({ kind: 'easy' }),
     )
   })
-  it('a week that is not stored must be started first', async () => {
-    const desk = makeDesk()
-    open('/coach/plan/Anna', desk)
-    await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    await click('Next week')
-    expect(screen.getByText(/only a preview/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument()
-    await click('Start editing this week')
-    expect(desk.prepareWeek).toHaveBeenCalledWith(
-      'Anna',
-      expect.objectContaining({ startDate: '2026-12-07' }),
-    )
-    expect(desk.plan).toHaveBeenCalledTimes(2)
-  })
-  it('says when starting a week fails', async () => {
-    open('/coach/plan/Anna', makeDesk({ prepareWeek: async () => false }))
-    await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    await click('Next week')
-    await click('Start editing this week')
-    expect(screen.getByText(/couldn’t start this week/)).toBeInTheDocument()
-  })
-  it('plans a far day from the month view, storing the week on save', async () => {
+  it('plans a far day, storing the week on the first save', async () => {
     const stored = { ...week(), id: 'w9', startDate: '2027-02-08' }
     const weeks = [week()]
     const desk = makeDesk({ plan: vi.fn(async (id: string) => planOf(id, [...weeks])) })
     open('/coach/plan/Anna', desk)
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    await act(async () => fireEvent.click(screen.getByRole('radio', { name: 'Month' })))
     await click('Next month')
     await click('Next month')
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: /^Wed 10 Feb/ })))
+    await pick('Wed 10 Feb')
+    await click(/^(Edit|Add a session on) Wed 10 Feb$/)
     expect(desk.prepareWeek).not.toHaveBeenCalled()
     weeks.push(stored)
     await click(screen.queryByRole('button', { name: 'Add session' }) ? 'Add session' : 'Save')
@@ -443,13 +490,25 @@ describe('the trainee’s plan', () => {
     )
     expect(desk.saveSession).toHaveBeenCalledWith('w9', '2027-02-10', expect.anything())
   })
-  it('leafs a year of months from this one and no further', async () => {
+  it('says when storing a new week fails, and keeps the editor open', async () => {
+    const desk = makeDesk({ prepareWeek: async () => false })
+    open('/coach/plan/Anna', desk)
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    await click('Next month')
+    await pick('Wed 13 Jan')
+    await click(/^(Edit|Add a session on) Wed 13 Jan$/)
+    await click(screen.queryByRole('button', { name: 'Add session' }) ? 'Add session' : 'Save')
+    expect(screen.getByText(/Your entry is still here/)).toBeInTheDocument()
+    expect(desk.saveSession).not.toHaveBeenCalled()
+  })
+  it('leafs from the stored history to a year of months ahead', async () => {
     open('/coach/plan/Anna', makeDesk())
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    await act(async () => fireEvent.click(screen.getByRole('radio', { name: 'Month' })))
+    for (let i = 0; i < 3; i++) await click('Previous month') // 12 weeks back is in September
     expect(screen.getByRole('button', { name: 'Previous month' })).toBeDisabled()
-    for (let i = 0; i < 11; i++) await click('Next month')
+    for (let i = 0; i < 14; i++) await click('Next month')
     expect(screen.getByRole('button', { name: 'Next month' })).toBeDisabled()
+    expect(screen.getByRole('heading', { level: 2, name: 'November 2027' })).toBeInTheDocument()
   })
   it('an ended coaching shows nothing of the runner', async () => {
     open('/coach/plan/Anna', makeDesk({ plan: vi.fn(async () => null) }))
@@ -459,13 +518,13 @@ describe('the trainee’s plan', () => {
     const desk = makeDesk()
     open('/coach/plan/Anna', desk)
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    await click('Edit Thu 3 Dec')
+    await edit('Thu 3 Dec')
     type('Title', 'Only for Anna')
     await act(async () => fireEvent.click(screen.getByText('jump to Bob')))
     await screen.findByRole('heading', { level: 1, name: 'Bob' })
     expect(screen.queryByLabelText('Title')).not.toBeInTheDocument()
   })
-  it('Message opens the active chat with exactly this runner', async () => {
+  it('the Messages icon opens the active chat with exactly this runner', async () => {
     const c = (id: string, otherId: string, active = true, iAmCoach = true): Chat => ({
       id,
       otherId,
@@ -492,7 +551,7 @@ describe('the trainee’s plan', () => {
       </ChatContext>,
     )
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    expect(screen.getByRole('link', { name: 'Message' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Go to messages' })).toHaveAttribute(
       'href',
       '/coach/messages/4',
     )
@@ -531,7 +590,7 @@ describe('the trainee’s plan', () => {
       expect(desk.coachingWith).toHaveBeenCalledWith('Anna')
       expect(desk.end).toHaveBeenCalledWith('k1')
       expect(
-        await screen.findByRole('heading', { level: 1, name: 'Dashboard' }),
+        await screen.findByRole('heading', { level: 1, name: 'Your squad this week' }),
       ).toBeInTheDocument()
     })
     it('is fine when the runner was faster', async () => {
@@ -539,7 +598,7 @@ describe('the trainee’s plan', () => {
       await end(desk)
       expect(desk.end).not.toHaveBeenCalled()
       expect(
-        await screen.findByRole('heading', { level: 1, name: 'Dashboard' }),
+        await screen.findByRole('heading', { level: 1, name: 'Your squad this week' }),
       ).toBeInTheDocument()
     })
     it.each([
@@ -555,7 +614,7 @@ describe('the trainee’s plan', () => {
       expect(await screen.findByRole('heading', { name: 'Invite a runner' })).toBeInTheDocument()
       unmount()
       open('/coach/plan', makeDesk(), { invites: invites() })
-      await screen.findByText('Anna')
+      await screen.findByText('No trainees yet')
       expect(screen.queryByRole('heading', { name: 'Invite a runner' })).not.toBeInTheDocument()
     })
   })
@@ -613,7 +672,7 @@ describe('the runner’s side', () => {
         {tree('/', null, { weeks: [edited] })}
       </ChatContext>,
     )
-    const days = within(screen.getByRole('list', { name: /sessions/ })).getAllByRole('listitem')
+    const days = weekDays()
     const didIt = days.map((d) => within(d).queryByRole('link', { name: /^Did it/ }))
     // Mon to Wed (today) are to do; Thursday on is not yet.
     expect(didIt.map(Boolean)).toEqual([true, true, true, false, false, false, false])

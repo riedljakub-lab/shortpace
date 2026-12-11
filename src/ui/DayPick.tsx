@@ -1,5 +1,5 @@
 // The log's date: the last seven days as day tiles (the plan's DayPills look), plus a calendar tile
-// for anything older. A tile shows the km already logged; a planned day with no run is dashed.
+// for anything older. A day with a run is green; a planned day without one is dashed.
 import { useId } from 'react'
 import { addDays, formatShortDate } from '../domain/dates'
 import { formatKm } from '../domain/pace'
@@ -66,9 +66,6 @@ export function DayPick({
               </span>
               <span aria-hidden="true" className="text-sm font-bold tabular-nums">
                 {num}
-              </span>
-              <span aria-hidden="true" className="text-[10px] leading-3 tabular-nums">
-                {km ? `${formatKm(Math.round(km * 10) / 10)}k` : ' '}
               </span>
               {date === today ? (
                 <span

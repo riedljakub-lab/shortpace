@@ -29,3 +29,24 @@ export function longestRecentKm(input: {
       : []
   return Math.max(0, ...fromRuns, ...fromProfile)
 }
+
+/**
+ * The distances someone runs most, for one-tap picks: the last 90 days, rounded to half a km, the
+ * most frequent first and then sorted short to long. Fewer than `count` known: common ones fill in.
+ */
+export function usualDistances(
+  runs: readonly { date: string; distanceKm: number }[],
+  today: string,
+  count = 4,
+): number[] {
+  const from = addDays(today, -90)
+  const tally = new Map<number, number>()
+  for (const r of runs) {
+    if (r.date < from || r.date > today) continue
+    const km = Math.round(r.distanceKm * 2) / 2
+    if (km > 0) tally.set(km, (tally.get(km) ?? 0) + 1)
+  }
+  const mine = [...tally].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([km]) => km)
+  const picked = [...mine, ...[5, 10, 8, 15, 21.1].filter((k) => !mine.includes(k))]
+  return picked.slice(0, count).sort((a, b) => a - b)
+}
