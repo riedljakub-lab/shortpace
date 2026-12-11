@@ -1,4 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { toLook, type Look } from '../config/look'
+import type { Sex } from '../domain/types'
 
 export type InviteStatus =
   | 'ok' // can be accepted
@@ -20,6 +22,15 @@ export interface MyCoach {
   coachingId: string
   nickname: string
   realName: string
+  /** Your coach's other runners see your nickname and runner. */
+  shownToSquad: boolean
+}
+/** A head in your squad: only what everyone in it may see. */
+export interface SquadHead {
+  nickname: string
+  look: Look
+  sex?: Sex
+  coach: boolean
 }
 export interface OpenInvitation {
   id: string
@@ -36,6 +47,9 @@ export interface InviteDesk {
   preview(code: string): Promise<Invite>
   accept(code: string): Promise<InviteStatus | 'failed'>
   myCoach(): Promise<MyCoach | null>
+  /** Your coach and the teammates who show themselves; empty without a coach. */
+  squad(): Promise<SquadHead[]>
+  setShownToSquad(shown: boolean): Promise<boolean>
   // coach
   create(label: string): Promise<Created>
   open(): Promise<OpenInvitation[]>
@@ -46,8 +60,8 @@ export interface InviteDesk {
 }
 
 /** Goes up when the wording on the accept screen changes. Stored with every consent. */
-/** 2: badges and streaks added to what a coach won't see (V10b). */
-export const CONSENT_VERSION = 2
+/** 2: badges and streaks added to what a coach won't see (V10b). 3: the squad sees you. */
+export const CONSENT_VERSION = 3
 
 type Row = Record<string, unknown>
 const STATUSES: readonly InviteStatus[] = [
@@ -70,7 +84,11 @@ const toStatus = (v: unknown): InviteStatus => {
 
 export function createInviteDesk(db: SupabaseClient, me: string): InviteDesk {
   const activeId = async (column: 'coach_id' | 'trainee_id', filter: [string, string][]) => {
-    let q = db.from('coaching').select('id, coach_id').eq(column, me).eq('status', 'active')
+    let q = db
+      .from('coaching')
+      .select('id, coach_id, squad_visible')
+      .eq(column, me)
+      .eq('status', 'active')
     for (const [col, value] of filter) q = q.eq(col, value)
     const { data, error } = await q.maybeSingle()
     if (error) throw new Error(error.message)
@@ -109,7 +127,22 @@ export function createInviteDesk(db: SupabaseClient, me: string): InviteDesk {
         coachingId: String(coaching.id),
         nickname: String(row?.nickname ?? 'Your coach'),
         realName: String(row?.real_name ?? ''),
+        shownToSquad: coaching.squad_visible === true,
       }
+    },
+    squad: async () => {
+      const { data, error } = await db.rpc('my_squad')
+      if (error) throw new Error(error.message)
+      return (data as Row[]).map((r) => ({
+        nickname: String(r.nickname),
+        look: toLook({ runner: r.runner }),
+        ...(r.sex === 'women' || r.sex === 'men' ? { sex: r.sex as Sex } : {}),
+        coach: r.is_coach === true,
+      }))
+    },
+    setShownToSquad: async (shown) => {
+      const { error } = await db.rpc('set_squad_visible', { p_visible: shown })
+      return !error
     },
     create: async (label) => {
       const { data, error } = await db.rpc('create_invitation', { p_label: label })

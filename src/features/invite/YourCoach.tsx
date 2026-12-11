@@ -15,6 +15,8 @@ export function YourCoach({ desk, onEnded }: { desk: InviteDesk; onEnded?: () =>
   // undefined = not known yet
   const coach = ended ? null : loaded.data
   const [problem, setProblem] = useState<string | null>(null)
+  // null = as loaded
+  const [shown, setShown] = useState<boolean | null>(null)
   const working = useRef(false)
   const mounted = useRef(true)
 
@@ -39,6 +41,15 @@ export function YourCoach({ desk, onEnded }: { desk: InviteDesk; onEnded?: () =>
     setEnded(true)
     void refresh()
     onEnded?.()
+  }
+
+  async function toggleSquad(next: boolean) {
+    setShown(next)
+    setProblem(null)
+    const ok = await desk.setShownToSquad(next).catch(() => false)
+    if (!mounted.current || ok) return
+    setShown(!next)
+    setProblem('We couldn’t change that. Please try again.')
   }
 
   if (loaded.failed && coach === undefined) {
@@ -66,6 +77,20 @@ export function YourCoach({ desk, onEnded }: { desk: InviteDesk; onEnded?: () =>
         <strong>{coach.nickname}</strong> {coach.realName ? `(${coach.realName}) ` : ''}coaches you
         and sees your runs, plan and profile.
       </p>
+      <label className="flex min-h-11 cursor-pointer items-start gap-3">
+        <input
+          type="checkbox"
+          checked={shown ?? coach.shownToSquad}
+          onChange={(e) => void toggleSquad(e.target.checked)}
+          className="mt-1 size-5 accent-accent"
+        />
+        <span>
+          Show me to my squad
+          <span className="block text-sm text-muted">
+            {coach.nickname}’s other runners see your nickname and runner, and you see theirs.
+          </span>
+        </span>
+      </label>
       <div role="alert" className="empty:hidden">
         {problem ? <Notice tone="warning">{problem}</Notice> : null}
       </div>

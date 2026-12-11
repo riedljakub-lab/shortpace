@@ -9,6 +9,8 @@ import { Notice } from '../../ui/Notice'
 import { useWallet } from '../../wallet/walletContext'
 import { LevelUpGate } from '../progress/LevelUpGate'
 import { DashboardView } from './DashboardView'
+import { useData } from '../../data/dataContext'
+import { useLoad } from '../../data/useLoad'
 
 /** Your start page. Default export so the router loads it (and the chart library) on its own. */
 export default function DashboardPage() {
@@ -17,6 +19,10 @@ export default function DashboardPage() {
   const { events } = useWallet()
   const weeks = usePlanWeeks()
   const location = useLocation()
+  // Your coach and teammates, as heads. Best effort: no squad is shown when it can't be read.
+  const { source } = useData()
+  const invites = source.invites
+  const squad = useLoad('squad', async () => (invites ? invites.squad() : []))
   // Onboarding sends you here; it says so when this browser couldn't keep your profile.
   const saveFailed = (location.state as { saveFailed?: boolean } | null)?.saveFailed === true
 
@@ -32,6 +38,7 @@ export default function DashboardPage() {
       progress={progress}
       title="Dashboard"
       planned={plannedRunDays(weeks, profile.classChosenOn)}
+      squad={squad.data ?? undefined}
     >
       {saveFailed ? (
         <Notice tone="warning">

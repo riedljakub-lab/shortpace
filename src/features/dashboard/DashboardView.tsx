@@ -36,6 +36,8 @@ import { Heatmap } from '../../ui/Heatmap'
 import { heatmapWeeks } from '../../domain/heatmap'
 import { ChartCard, Legend, LegendItem } from './ChartCard'
 import { SessionMix } from './SessionMix'
+import { SquadHeads } from './SquadHeads'
+import type { SquadHead } from '../../data/inviteDesk'
 import { TrendLine } from '../../ui/charts'
 import { GapTrendChart, LongestChart, PaceChart, TypeGapChart, WeeklyKmChart } from './charts'
 import { CHART_COLORS } from './chartTheme'
@@ -73,6 +75,7 @@ export function DashboardView({
   children,
   nameInBar = false,
   planned,
+  squad,
 }: {
   profile: Profile
   runs: readonly Run[]
@@ -87,6 +90,8 @@ export function DashboardView({
   nameInBar?: boolean
   /** Days the stored plan had a run on, so the heatmap can show what was missed. */
   planned?: ReadonlySet<string>
+  /** Your coach and teammates (your own dashboard, with a coach). */
+  squad?: readonly SquadHead[]
 }) {
   const colors = CHART_COLORS
   const goal = profile.goalPaceSecPerKm
@@ -266,6 +271,7 @@ export function DashboardView({
             weeks={heatmapWeeks(runs, today, planned)}
             today={today}
             subtitle="Last 12 weeks"
+            footer={squad?.length ? <SquadHeads squad={squad} /> : null}
           />
         </div>
 

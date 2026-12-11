@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { SESSION_LABELS } from '../config/runTypes'
 import { formatShortDate } from '../domain/dates'
 import type { HeatDay, HeatValue } from '../domain/heatmap'
@@ -37,7 +38,10 @@ export function Heatmap({
   subtitle,
   icons = true,
   missedLabel = 'Missed',
+  footer,
 }: {
+  /** Desktops only: fills the room the card has next to a tall neighbour. */
+  footer?: ReactNode
   weeks: readonly HeatDay[][]
   today: string
   subtitle: string
@@ -125,6 +129,9 @@ export function Heatmap({
           </span>
         </figcaption>
       </figure>
+      {footer ? (
+        <div className="mt-auto hidden border-t border-hairline pt-4 lg:block">{footer}</div>
+      ) : null}
     </Card>
   )
 }

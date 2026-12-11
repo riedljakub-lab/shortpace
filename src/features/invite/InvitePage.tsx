@@ -206,6 +206,11 @@ function Accept({ code, desk }: { code: string; desk: InviteDesk }) {
             <li>XP, coins, purchases, badges and streaks</li>
             <li>Messages with a former coach</li>
           </ul>
+          <h2 className="mt-4 font-bold">Your squad will see</h2>
+          <p className="mt-2">
+            The coach’s other runners see your nickname and runner, nothing else. You can hide
+            yourself in Settings.
+          </p>
           <p className="mt-4">You can end it any time in Settings. Access stops at once.</p>
         </div>
       </div>
