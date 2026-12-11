@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { heatmapWeeks, squadHeatmap } from './heatmap'
 
-const run = (date: string, min: number, type: 'easy' | 'long' = 'easy') => ({
-  date,
-  durationSec: min * 60,
-  type,
-})
+const run = (
+  date: string,
+  min: number,
+  type: 'easy' | 'long' | 'fast' = 'easy',
+  focus?: 'hills' | 'sprints',
+) => ({ date, durationSec: min * 60, distanceKm: min / 6, type, focus })
 // A Wednesday.
 const today = '2026-12-09'
 
@@ -33,6 +34,12 @@ describe('heatmapWeeks', () => {
     expect(weeks[0]?.[0]?.value).toBe(4)
   })
 
+  it('names what was run, by the longest run of the day', () => {
+    expect(weeks[0]?.[0]?.tag).toBe('long')
+    expect(weeks[1]?.[0]?.tag).toBe('zone2')
+    expect(weeks[0]?.[1]?.tag).toBeUndefined()
+  })
+
   it('marks a past planned day with no run as missed, but not today or later', () => {
     expect(weeks[0]?.[1]?.value).toBe('m')
     expect(weeks[1]?.map((d) => d.value)).toEqual([1, 2, 0, 'f', 'f', 'f', 'f'])
@@ -53,5 +60,19 @@ describe('squadHeatmap', () => {
   it('is darker the more of the squad ran, and missed when nobody did', () => {
     expect(squad[1]?.slice(0, 3).map((d) => d.value)).toEqual([4, 2, 0])
     expect(squad[0]?.[1]?.value).toBe('m')
+  })
+
+  it('names the session most of the squad ran that day', () => {
+    const day = '2026-12-07'
+    const mixed = squadHeatmap(
+      [
+        { runs: [run(day, 30, 'fast', 'hills')], planned: none },
+        { runs: [run(day, 30, 'fast', 'hills')], planned: none },
+        { runs: [run(day, 90, 'long')], planned: none },
+      ],
+      today,
+      1,
+    )
+    expect(mixed[0]?.[0]?.tag).toBe('hills')
   })
 })

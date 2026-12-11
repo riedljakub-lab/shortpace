@@ -1,10 +1,15 @@
+import { SESSION_LABELS } from '../config/runTypes'
 import { formatShortDate } from '../domain/dates'
 import type { HeatDay, HeatValue } from '../domain/heatmap'
 import { Card } from './Card'
 import { PlanIcon } from './icons'
+import { TagIcon } from './RunTag'
 
 const FILL = ['bg-heat-0', 'bg-heat-1', 'bg-heat-2', 'bg-heat-3', 'bg-heat-4'] as const
 const MISSED = 'bg-highlight-soft ring-2 ring-highlight ring-inset'
+/** The icon has to stand out on every shade: dark on the light ones, light on the dark ones. */
+const ICON_ON = ['', 'text-accent', 'text-accent', 'text-on-accent', 'text-on-accent'] as const
+const NAME = Object.fromEntries(SESSION_LABELS.map((l) => [l.id, l.name])) as Record<string, string>
 
 const fill = (value: HeatValue) =>
   value === 'm' ? MISSED : value === 'f' ? 'ring-1 ring-line ring-inset' : FILL[value]
@@ -23,8 +28,8 @@ function months(weeks: readonly HeatDay[][]) {
 }
 
 /**
- * The design's heatmap: one column per week, Monday to Sunday down. Darker green is more running;
- * only vermilion marks a problem (a missed session) or today.
+ * The design's heatmap: one column per week, Monday to Sunday down. Darker green is more running,
+ * the icon says what kind; only vermilion marks a problem (a missed session) or today.
  */
 export function Heatmap({
   weeks,
@@ -38,6 +43,8 @@ export function Heatmap({
   const days = weeks.flat()
   const ran = days.filter((d) => typeof d.value === 'number' && d.value > 0).length
   const missed = days.filter((d) => d.value === 'm').length
+  // Only the kinds that are on the map go in the legend, in the usual order.
+  const kinds = SESSION_LABELS.filter((l) => days.some((d) => d.tag === l.id))
   return (
     <Card
       title="Consistency"
@@ -45,7 +52,7 @@ export function Heatmap({
       icon={<PlanIcon width={20} height={20} />}
       className="h-full"
     >
-      <figure className="grid w-full max-w-lg grid-cols-[16px_minmax(0,1fr)] gap-x-2 gap-y-1.5 text-xs text-muted">
+      <figure className="grid w-full grid-cols-[16px_minmax(0,1fr)] gap-x-2 gap-y-1.5 text-xs text-muted">
         <div aria-hidden="true" className="relative col-start-2 h-4">
           {months(weeks).map((m) => (
             <span
@@ -73,19 +80,33 @@ export function Heatmap({
           {days.map((d) => (
             <span
               key={d.date}
-              title={`${formatShortDate(d.date)}${d.value === 'm' ? ': missed' : ''}`}
-              data-value={d.value}
-              className={`aspect-square rounded-sm ${fill(d.value)} ${
-                d.date === today ? 'outline-2 outline-offset-2 outline-highlight' : ''
+              title={`${formatShortDate(d.date)}${
+                d.value === 'm' ? ': missed' : d.tag ? `: ${NAME[d.tag]}` : ''
               }`}
-            />
+              data-value={d.value}
+              className={`flex aspect-square items-center justify-center rounded-[5px] ${fill(d.value)} ${
+                typeof d.value === 'number' ? ICON_ON[d.value] : ''
+              } ${d.date === today ? 'outline-2 outline-offset-2 outline-highlight' : ''}`}
+            >
+              {d.tag ? <TagIcon id={d.tag} size="62%" /> : null}
+            </span>
           ))}
         </div>
-        <figcaption className="col-start-2 flex items-center justify-between gap-3">
-          <span className="flex items-center gap-1">
-            <i aria-hidden="true" className={`size-2.5 rounded-[3px] ${MISSED}`} /> Missed
+        {/* One row: what the icons mean on the left, how dark means how much on the right. */}
+        <figcaption className="col-span-2 mt-1 flex items-center justify-between gap-3 overflow-hidden whitespace-nowrap">
+          <span className="flex min-w-0 items-center gap-2.5">
+            <span className="flex items-center gap-1">
+              <i aria-hidden="true" className={`size-2.5 rounded-[3px] ${MISSED}`} />
+              <span className="max-sm:sr-only">Missed</span>
+            </span>
+            {kinds.map((k) => (
+              <span key={k.id} title={k.name} className="flex items-center gap-1 text-ink">
+                <TagIcon id={k.id} size={14} />
+                <span className="max-sm:sr-only">{k.name}</span>
+              </span>
+            ))}
           </span>
-          <span className="flex items-center gap-1">
+          <span className="flex shrink-0 items-center gap-1">
             Less
             {FILL.map((c) => (
               <i key={c} aria-hidden="true" className={`size-2.5 rounded-[3px] ${c}`} />

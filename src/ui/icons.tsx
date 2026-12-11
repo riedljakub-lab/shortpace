@@ -70,6 +70,16 @@ export function ShopIcon(props: IconProps) {
 }
 
 /** Zone 2: an easy wave. */
+/** Zone 2: a 2 in a ring, like a heart-rate zone on a watch. */
+export function Zone2Icon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="9.5" />
+      <path d="M9.2 9.6a2.8 2.8 0 0 1 5.6 0c0 2-5.6 3.9-5.6 6.9h5.6" />
+    </Icon>
+  )
+}
+
 export function WaveIcon(props: IconProps) {
   return (
     <Icon {...props}>
