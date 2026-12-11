@@ -5,6 +5,9 @@ import { ProfileContext } from '../profile/profileContext'
 import { RunnerAvatar } from '../ui/RunnerAvatar'
 import { badge, unreadIn, useChat } from '../chat/chatContext'
 import { PendingInvite } from '../features/invite/PendingInvite'
+import { RunnerChip } from '../features/coach/RunnerChip'
+import { runnerPath, useChosenRunner } from '../features/coach/useChosenRunner'
+import { Breadcrumb, type Crumb } from '../ui/Breadcrumb'
 import { Logo } from '../ui/Logo'
 import { GearIcon, ShopIcon } from '../ui/icons'
 import { navItemsFor, type NavItem } from './navItems'
@@ -56,9 +59,44 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
   // The mode is in the address, so refresh and Back just work.
   const { pathname } = useLocation()
   const coachMode = pathname.split('/')[1] === 'coach'
-  const items = navItemsFor(coachMode, account?.isCoach === true, status !== 'unavailable')
   const { chats } = useChat()
-  const unread = unreadIn(chats, coachMode)
+  const chosen = useChosenRunner(coachMode && account?.isCoach === true)
+  const { runnerId, section } = chosen
+  const items = navItemsFor(
+    coachMode,
+    account?.isCoach === true,
+    status !== 'unavailable',
+    runnerId
+      ? {
+          Dashboard: runnerPath('dashboard', runnerId, chats),
+          Plan: runnerPath('plan', runnerId, chats),
+          Messages: runnerPath('messages', runnerId, chats),
+        }
+      : undefined,
+  )
+  // With a runner chosen the Messages tab is their chat, so it counts only theirs.
+  const unread = runnerId
+    ? unreadIn(chats?.filter((c) => c.otherId === runnerId) ?? null, true)
+    : unreadIn(chats, coachMode)
+  const chip =
+    showNav && runnerId ? (
+      <RunnerChip
+        runnerId={runnerId}
+        name={chosen.name}
+        runner={chosen.runner}
+        runners={chosen.runners}
+        section={section}
+      />
+    ) : null
+  // The squad's own dashboard is the top, so it has nothing to point back to.
+  const deeper = section !== null && (runnerId !== null || section !== 'dashboard')
+  const crumbs: Crumb[] | null = deeper
+    ? [
+        { label: 'Squad', to: '/coach' },
+        ...(runnerId ? [{ label: chosen.name, to: runnerPath('dashboard', runnerId, chats) }] : []),
+        { label: { dashboard: 'Dashboard', plan: 'Plan', messages: 'Messages' }[section] },
+      ]
+    : null
   // News on the other side, so a coach in runner mode doesn't miss a trainee.
   const otherSide = unreadIn(chats, !coachMode)
   /** Read aloud: the unread count travels with Messages, and the other side's with the switch. */
@@ -120,6 +158,8 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
             </ul>
           </nav>
         ) : null}
+
+        {chip ? <div className="hidden min-w-0 lg:flex">{chip}</div> : null}
 
         <div className="flex min-w-0 items-center gap-2">
           {/* Logged out: the other way in. On Log in that's a new account, anywhere else Log in. */}
@@ -187,12 +227,17 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
         tabIndex={-1}
         className={`mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-6 text-ink outline-none sm:px-8 sm:pt-8 lg:pb-12`}
       >
+        {crumbs ? (
+          <div className="-mt-2 mb-3 sm:-mt-4">
+            <Breadcrumb crumbs={crumbs} />
+          </div>
+        ) : null}
         <Outlet />
       </main>
 
       {accountsExist ? (
         <footer
-          className={`mx-auto w-full max-w-6xl px-4 text-sm text-muted sm:px-8 ${showNav ? 'pb-28 lg:pb-8' : 'pb-8'}`}
+          className={`mx-auto w-full max-w-6xl px-4 text-sm text-muted sm:px-8 ${showNav ? (chip ? 'pb-40 lg:pb-8' : 'pb-28 lg:pb-8') : 'pb-8'}`}
         >
           <nav aria-label="About ShortPace" className="flex gap-4">
             <Link to="/privacy" className="inline-flex min-h-11 items-center underline">
@@ -205,44 +250,44 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
         </footer>
       ) : null}
 
-      {/* Phones: thumb-friendly green tab bar at the bottom. Hidden from md (768px) up. */}
+      {/* Phones: thumb-friendly green tab bar at the bottom. Hidden from lg (1024px) up. */}
       {showNav ? (
-        <nav
-          aria-label="Main"
-          className="fixed inset-x-0 bottom-0 z-10 rounded-t-xl bg-hero pb-[env(safe-area-inset-bottom)] shadow-hero lg:hidden"
-        >
-          <ul
-            className="mx-auto grid max-w-lg gap-1 px-2 py-1.5"
-            style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
-          >
-            {items.map((item) => (
-              <li key={item.to}>
-                <NavLink
-                  to={item.to}
-                  end={item.to === '/' || item.to === '/coach'}
-                  aria-label={ariaLabel(item)}
-                  className={({ isActive }) =>
-                    // Active tab: a filled pill with Bone text (shape, not only colour).
-                    // The mode switch is always a vermilion pill, so nobody misses it.
-                    `mx-auto flex min-h-13 max-w-22 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 text-[11px] whitespace-nowrap transition-colors sm:text-xs ${
-                      item.switch
-                        ? 'bg-cta font-bold text-on-cta hover:bg-cta-hover'
-                        : isActive
-                          ? 'bg-hero-raised font-bold text-on-hero'
-                          : 'font-medium text-on-hero-muted hover:text-on-hero'
-                    }`
-                  }
-                >
-                  <span className="relative">
-                    <item.Icon width={22} height={22} />
-                    <UnreadBadge count={countOf(item)} corner onCta={item.switch} />
-                  </span>
-                  {item.label}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <div className="fixed inset-x-0 bottom-0 z-10 rounded-t-xl bg-hero pb-[env(safe-area-inset-bottom)] shadow-hero lg:hidden">
+          {chip ? <div className="flex justify-center px-3 pt-2">{chip}</div> : null}
+          <nav aria-label="Main">
+            <ul
+              className="mx-auto grid max-w-lg gap-1 px-2 py-1.5"
+              style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+            >
+              {items.map((item) => (
+                <li key={item.to}>
+                  <NavLink
+                    to={item.to}
+                    end={item.to === '/' || item.to === '/coach'}
+                    aria-label={ariaLabel(item)}
+                    className={({ isActive }) =>
+                      // Active tab: a filled pill with Bone text (shape, not only colour).
+                      // The mode switch is always a vermilion pill, so nobody misses it.
+                      `mx-auto flex min-h-13 max-w-22 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 text-[11px] whitespace-nowrap transition-colors sm:text-xs ${
+                        item.switch
+                          ? 'bg-cta font-bold text-on-cta hover:bg-cta-hover'
+                          : isActive
+                            ? 'bg-hero-raised font-bold text-on-hero'
+                            : 'font-medium text-on-hero-muted hover:text-on-hero'
+                      }`
+                    }
+                  >
+                    <span className="relative">
+                      <item.Icon width={22} height={22} />
+                      <UnreadBadge count={countOf(item)} corner onCta={item.switch} />
+                    </span>
+                    {item.label}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
       ) : null}
     </div>
   )

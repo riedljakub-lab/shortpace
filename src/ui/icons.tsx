@@ -69,6 +69,81 @@ export function ShopIcon(props: IconProps) {
   )
 }
 
+/** Zone 2: an easy wave. */
+export function WaveIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M2 12c2.5-4 4.5-4 7 0s4.5 4 7 0 4.5-4 6-1" />
+    </Icon>
+  )
+}
+
+/** Long: a road to the horizon. */
+export function RoadIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M5 21 9 3M19 21 15 3M12 5v2M12 11v2M12 17v2" />
+    </Icon>
+  )
+}
+
+/** Intervals: again and again. */
+export function RepeatIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M17 3l3 3-3 3" />
+      <path d="M4 11v-1a4 4 0 0 1 4-4h12M7 21l-3-3 3-3" />
+      <path d="M20 13v1a4 4 0 0 1-4 4H4" />
+    </Icon>
+  )
+}
+
+/** Hills. */
+export function MountainIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m3 19 6-11 4 7 2-3 6 7H3Z" />
+    </Icon>
+  )
+}
+
+/** Sprints. */
+export function BoltIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />
+    </Icon>
+  )
+}
+
+/** The coach: a whistle. */
+export function WhistleIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="8.5" cy="14.5" r="5.5" />
+      <path d="M8.5 9H21v4h-7.2M5 4l1.500 2.500M10 3v3" />
+      <circle cx="8.5" cy="14.5" r="1" />
+    </Icon>
+  )
+}
+
+export function RulerIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4" />
+    </Icon>
+  )
+}
+
+export function ClockIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </Icon>
+  )
+}
+
 export function GearIcon(props: IconProps) {
   return (
     <Icon {...props}>
@@ -119,6 +194,30 @@ export function ChevronRightIcon(props: IconProps) {
   return (
     <Icon {...props}>
       <path d="m9 18 6-6-6-6" />
+    </Icon>
+  )
+}
+
+export function ChevronDownIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m6 9 6 6 6-6" />
+    </Icon>
+  )
+}
+
+export function CloseIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M6 6l12 12M18 6 6 18" />
+    </Icon>
+  )
+}
+
+export function ShareIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 15V4M8 8l4-4 4 4M6 12H5v8h14v-8h-1" />
     </Icon>
   )
 }

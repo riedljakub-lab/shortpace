@@ -37,7 +37,7 @@ describe('Overtraining guard in the app', () => {
     expect(screen.getByText(/12 km is 50% longer than your longest run/)).toBeInTheDocument()
 
     type(/^Time/, '1:10:00')
-    fireEvent.click(screen.getByRole('radio', { name: 'Effort 6 of 10' }))
+    fireEvent.click(screen.getByRole('radio', { name: /^Effort 3 of 5/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
 
     expect(screen.getByRole('status')).toHaveTextContent('Saved: 12 km')
@@ -53,7 +53,7 @@ describe('Overtraining guard in the app', () => {
     ])
     const alert = screen.getByRole('region', { name: 'Rest day recommended' })
     expect(alert).toHaveTextContent('Time for a rest day.')
-    expect(alert).toHaveTextContent('felt like 8/10 or harder (Thu, Fri)')
+    expect(alert).toHaveTextContent('felt like 4/5 or harder (Thu, Fri)')
     expect(alert).toHaveTextContent('Take today off.')
     expect(within(alert).queryAllByRole('button')).toEqual([])
     expect(within(alert).queryAllByRole('link')).toEqual([])
@@ -82,7 +82,8 @@ describe('Overtraining guard in the app', () => {
     const saturday = within(screen.getByRole('list', { name: 'Week 1 sessions' })).getAllByRole(
       'listitem',
     )[5]
-    expect(saturday).toHaveTextContent('Long run · 1 km')
+    expect(saturday).toHaveTextContent('Long run')
+    expect(saturday).toHaveTextContent('1 km')
     expect(saturday).not.toHaveTextContent('Big jump.')
   })
 })

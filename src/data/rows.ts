@@ -25,6 +25,7 @@ export function runToRow(r: Run): Row {
       !ACCOUNTS_KEEP_HEART_RATE || r.maxHeartRate === undefined ? null : Math.round(r.maxHeartRate),
     notes: r.notes ?? null,
     splits: r.splitsSecPerKm?.map(Math.round) ?? null,
+    focus: r.focus ?? null,
     source: r.source,
     created_at: r.createdAt,
   }
@@ -45,6 +46,7 @@ export function rowToRun(row: Row): Run | null {
     maxHeartRate: row.max_hr ?? undefined,
     notes: row.notes ?? undefined,
     splitsSecPerKm: row.splits ?? undefined,
+    focus: row.focus ?? undefined,
   })
 }
 

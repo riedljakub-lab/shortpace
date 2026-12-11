@@ -1,4 +1,5 @@
 // Overtraining guard. Friendly warnings that explain why. They never block anything.
+import { effortOf5 } from '../config/runTypes'
 import { GUARD_RULES as G } from '../config/guard'
 import { addDays, formatShortDate } from './dates'
 import { formatKm } from './pace'
@@ -106,6 +107,6 @@ export function restDayMessage(advice: RestAdvice): GuardMessage {
   return {
     tone: 'warning',
     title: 'Time for a rest day.',
-    body: `${advice.toughEasyRuns.length} of your easy runs this week felt like ${G.effortRule.minEffort}/10 or harder (${days}). Easy runs should feel easy; when they don’t, your body is asking for recovery. Take ${advice.restDay} off. Rest days earn XP too.`,
+    body: `${advice.toughEasyRuns.length} of your Zone 2 runs this week felt like ${effortOf5(G.effortRule.minEffort)}/5 or harder (${days}). Zone 2 should feel easy; when they don’t, your body is asking for recovery. Take ${advice.restDay} off. Rest days earn XP too.`,
   }
 }

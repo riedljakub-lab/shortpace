@@ -6,11 +6,11 @@ import { formatKm } from '../../domain/pace'
 import { Button } from '../../ui/Button'
 import { familyLine } from '../../domain/familyVoice'
 
-function Scissors() {
+export function Scissors({ className = 'h-10' }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 48 32"
-      className="h-10 w-auto animate-snip text-highlight"
+      className={`${className} w-auto animate-snip text-highlight`}
       fill="none"
       stroke="currentColor"
       strokeWidth="2.5"

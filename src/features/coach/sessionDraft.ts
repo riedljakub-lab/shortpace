@@ -1,15 +1,22 @@
 import { SESSION_COPY } from '../../config/planRules'
+import { fromLabel, type RunFocus } from '../../config/runTypes'
+import type { TagId } from '../../ui/RunTag'
+import { sessionTag } from '../plan/sessionText'
 import type { SessionEdit } from '../../data/coachDesk'
 import type { PlannedSession, SessionKind } from '../../domain/plan'
 import { parseKm } from '../../domain/pace'
 
-export const KINDS: { id: SessionKind; label: string; title: string; detail: string }[] = [
-  { id: 'easy', label: 'Easy', ...SESSION_COPY.easy },
-  { id: 'long', label: 'Long', ...SESSION_COPY.long },
-  { id: 'quality', label: 'Hard', title: 'Hard session', detail: '' },
-  { id: 'strength', label: 'Strength', ...SESSION_COPY.strength },
-  { id: 'rest', label: 'Rest', ...SESSION_COPY.rest },
-]
+/** What the coach picks from, and the words each one starts with. */
+const TAGS: Record<TagId, { title: string; detail: string }> = {
+  zone2: SESSION_COPY.easy,
+  long: SESSION_COPY.long,
+  intervals: { title: 'Intervals', detail: '' },
+  hills: { title: 'Hill repeats', detail: '' },
+  sprints: { title: 'Sprints', detail: '' },
+  strength: SESSION_COPY.strength,
+  rest: SESSION_COPY.rest,
+}
+export const TAG_IDS = Object.keys(TAGS) as TagId[]
 
 export interface SessionDraft {
   kind: SessionKind
@@ -17,34 +24,44 @@ export interface SessionDraft {
   detail: string
   km: string
   min: string
+  /** Hard sessions only: what the runner will log it as. */
+  focus: RunFocus | ''
 }
 export type SessionErrors = Partial<Record<keyof SessionDraft, string>>
 
-const copyFor = (kind: SessionKind) => KINDS.find((k) => k.id === kind) ?? KINDS[0]
+export const draftTag = (d: SessionDraft) =>
+  sessionTag({ kind: d.kind, focus: d.focus || undefined } as PlannedSession)
 
 export function sessionDraft(s: PlannedSession | null): SessionDraft {
-  const easy = copyFor('easy')
-  if (!s)
-    return { kind: 'easy', title: easy?.title ?? '', detail: easy?.detail ?? '', km: '', min: '' }
+  if (!s) return { kind: 'easy', ...TAGS.zone2, km: '', min: '', focus: '' }
   return {
     kind: s.kind,
     title: s.title,
     detail: s.detail,
     km: s.targetKm === undefined ? '' : String(s.targetKm),
     min: s.targetMin === undefined ? '' : String(s.targetMin),
+    focus: s.focus ?? '',
   }
 }
 
-/** A new type brings its usual words, unless the coach has written their own. */
-export function withKind(d: SessionDraft, kind: SessionKind, original: SessionDraft): SessionDraft {
-  const next = copyFor(kind)
+/** A new label brings its usual words, unless the coach has written their own. */
+export function withTag(d: SessionDraft, tag: TagId, original: SessionDraft): SessionDraft {
+  const run = tag === 'strength' || tag === 'rest' ? null : fromLabel(tag)
+  const kind: SessionKind = !run
+    ? (tag as 'strength' | 'rest')
+    : run.type === 'fast'
+      ? 'quality'
+      : run.type === 'long'
+        ? 'long'
+        : 'easy'
   const untouched = (field: 'title' | 'detail') =>
-    d[field] === original[field] || d[field] === copyFor(d.kind)?.[field]
+    d[field] === original[field] || d[field] === TAGS[draftTag(d)][field]
   return {
     ...d,
     kind,
-    title: untouched('title') ? (next?.title ?? '') : d.title,
-    detail: untouched('detail') ? (next?.detail ?? '') : d.detail,
+    focus: run?.focus ?? '',
+    title: untouched('title') ? TAGS[tag].title : d.title,
+    detail: untouched('detail') ? TAGS[tag].detail : d.detail,
     ...(kind === 'rest' ? { km: '', min: '' } : {}),
   }
 }
@@ -59,7 +76,7 @@ export function validateSession(d: SessionDraft): SessionErrors {
   const e: SessionErrors = {}
   const title = d.title.trim().length
   if (title < 1 || title > 80) e.title = 'Enter a title of up to 80 characters.'
-  if (d.detail.trim().length > 1000) e.detail = 'Keep the description under 1000 characters.'
+  if (d.detail.trim().length > 1000) e.detail = 'Keep the note under 1000 characters.'
   const km = kmOf(d.km)
   if (d.km.trim() && (km === null || km <= 0 || km > 300)) {
     e.km = 'Enter km like 8 or 8.5, or leave it empty.'
@@ -76,5 +93,6 @@ export function draftToSession(d: SessionDraft): SessionEdit {
   const km = kmOf(d.km)
   if (d.km.trim() && km !== null) session.targetKm = km
   if (d.min.trim()) session.targetMin = Number(d.min.trim())
+  if (d.kind === 'quality' && d.focus) session.focus = d.focus
   return session
 }

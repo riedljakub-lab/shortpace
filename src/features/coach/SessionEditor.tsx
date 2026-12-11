@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { RunTagPicker } from '../../ui/RunTag'
 import { flushSync } from 'react-dom'
 import type { SessionEdit } from '../../data/coachDesk'
 import type { PlannedSession } from '../../domain/plan'
 import { Button } from '../../ui/Button'
-import { SelectField, TextArea, TextField } from '../../ui/form'
+import { TextArea, TextField } from '../../ui/form'
 import { Notice } from '../../ui/Notice'
 import {
+  draftTag,
   draftToSession,
-  KINDS,
+  TAG_IDS,
   sessionDraft,
   validateSession,
-  withKind,
+  withTag,
   type SessionDraft,
   type SessionErrors,
 } from './sessionDraft'
-import type { SessionKind } from '../../domain/plan'
 
 export function SessionEditor({
   day,
@@ -39,7 +40,7 @@ export function SessionEditor({
   const working = useRef(false)
   const form = useRef<HTMLFormElement>(null)
 
-  useEffect(() => form.current?.querySelector('select')?.focus(), [])
+  useEffect(() => form.current?.querySelector<HTMLInputElement>('input:checked')?.focus(), [])
 
   function update(patch: Partial<SessionDraft>) {
     setDraft((d) => ({ ...d, ...patch }))
@@ -79,22 +80,17 @@ export function SessionEditor({
       inert={busy}
       className="mt-3 flex flex-col gap-4 rounded-xl bg-canvas p-4"
     >
-      <SelectField
-        id="session-kind"
-        label="Type"
-        value={draft.kind}
-        onChange={(e) => {
-          setDraft(withKind(draft, e.target.value as SessionKind, original))
+      <RunTagPicker
+        label="Session"
+        name="session-tag"
+        options={TAG_IDS}
+        value={draftTag(draft)}
+        onChange={(tag) => {
+          setDraft(withTag(draft, tag, original))
           setErrors({})
           setFailed(false)
         }}
-      >
-        {KINDS.map((k) => (
-          <option key={k.id} value={k.id}>
-            {k.label}
-          </option>
-        ))}
-      </SelectField>
+      />
       <TextField
         id="session-title"
         label="Title"
@@ -129,7 +125,8 @@ export function SessionEditor({
       )}
       <TextArea
         id="session-detail"
-        label="Description"
+        label="Note"
+        placeholder="10 × 1 min sprint, 2 min walk"
         value={draft.detail}
         onChange={(e) => update({ detail: e.target.value })}
         error={errors.detail}

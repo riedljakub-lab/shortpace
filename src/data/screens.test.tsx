@@ -80,10 +80,10 @@ describe('log a run into an account', () => {
       (runs: unknown[]) => (void runs, new Promise<boolean>((r) => (finish = r))),
     )
     show('log', { addRuns })
-    type('Date', '2026-11-20')
+    type(/^Other day/, '2026-11-20')
     type('Distance (km)', '8')
     type(/^Time/, '47:00')
-    fireEvent.click(screen.getByRole('radio', { name: 'Effort 6 of 10' }))
+    fireEvent.click(screen.getByRole('radio', { name: /^Effort 3 of 5/ }))
     const form = screen.getByRole('button', { name: 'Save run' }).closest('form') as HTMLFormElement
     fireEvent.submit(form)
     fireEvent.submit(form) // impatient second press
@@ -225,10 +225,10 @@ describe('reward panel in an account', () => {
   const today = todayIso()
   const paidToday: EarningEvent[] = [{ date: today, kind: 'run', xp: 20, coins: 5, label: 'run' }]
   const logFive = async () => {
-    type('Date', today)
+    type(/^Other day/, today)
     type('Distance (km)', '5')
     type(/^Time/, '30:00')
-    fireEvent.click(screen.getByRole('radio', { name: 'Effort 4 of 10' }))
+    fireEvent.click(screen.getByRole('radio', { name: /^Effort 2 of 5/ }))
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save run' })))
   }
   const panel = () => screen.queryByRole('region', { name: 'What this earned' })
@@ -280,10 +280,10 @@ describe('rewards in an account', () => {
   it('a new run is paid by the server', async () => {
     const settle = vi.fn(async () => ({ events: paid(5), wallet: EMPTY_WALLET }))
     show('log', { bank: bank({ settle }) })
-    type('Date', '2026-11-20')
+    type(/^Other day/, '2026-11-20')
     type('Distance (km)', '8')
     type(/^Time/, '47:00')
-    fireEvent.click(screen.getByRole('radio', { name: 'Effort 6 of 10' }))
+    fireEvent.click(screen.getByRole('radio', { name: /^Effort 3 of 5/ }))
     expect(settle).not.toHaveBeenCalled()
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save run' })))
     expect(settle).toHaveBeenCalledTimes(1)

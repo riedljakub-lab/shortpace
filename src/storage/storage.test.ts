@@ -1,3 +1,4 @@
+import { parseRun } from './runSchema'
 import { describe, expect, it } from 'vitest'
 import { SAMPLE_PROFILE, sampleRun } from '../test/fixtures'
 import {
@@ -179,5 +180,15 @@ describe('badge repository', () => {
     const repo = createBadgeRepository(brokenStore)
     expect(repo.list()).toEqual([])
     expect(() => repo.keep(['a'])).not.toThrow()
+  })
+})
+
+describe('run focus', () => {
+  it('keeps sprints, hills or intervals on fast runs, and refuses it anywhere else', () => {
+    const fast = sampleRun({ type: 'fast', focus: 'hills' })
+    expect(parseRun(fast)?.focus).toBe('hills')
+    expect(parseRun(sampleRun())?.focus).toBeUndefined() // old runs load as they were
+    expect(parseRun({ ...fast, focus: 'swim' })).toBeNull()
+    expect(parseRun({ ...fast, type: 'easy' })).toBeNull()
   })
 })

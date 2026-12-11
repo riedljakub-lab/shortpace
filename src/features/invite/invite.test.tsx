@@ -400,10 +400,43 @@ describe('inviting', () => {
     expect(writeText).toHaveBeenLastCalledWith('K7QM-4XPD')
     expect(screen.getByText('Code copied.')).toBeInTheDocument()
   })
+  it('without a share sheet, offers WhatsApp and email with the code and link', async () => {
+    await alone(<InviteRunner desk={makeDesk()} />)
+    await press('Create invite')
+    const whatsapp = screen.getByRole('link', { name: 'Send on WhatsApp' })
+    const sent = decodeURIComponent(whatsapp.getAttribute('href') ?? '')
+    expect(sent).toContain('wa.me/?text=')
+    expect(sent).toContain('K7QM-4XPD')
+    expect(sent).toContain(inviteLink(CODE))
+    expect(screen.getByRole('link', { name: 'Send by email' }).getAttribute('href')).toMatch(
+      /^mailto:\?subject=/,
+    )
+    expect(screen.queryByRole('button', { name: 'Share invite' })).not.toBeInTheDocument()
+  })
+  it('on a phone, one button opens the share sheet; closing it says nothing', async () => {
+    const original = window.matchMedia
+    const share = vi.fn(async () => {
+      throw Object.assign(new Error('closed'), { name: 'AbortError' })
+    })
+    window.matchMedia = (() => ({ matches: true })) as unknown as typeof window.matchMedia
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true })
+    try {
+      await alone(<InviteRunner desk={makeDesk()} />)
+      await press('Create invite')
+      await press('Share invite')
+      expect(share).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'ShortPace', url: inviteLink(CODE) }),
+      )
+      expect(screen.queryByText(/Sharing didn’t work/)).not.toBeInTheDocument()
+    } finally {
+      window.matchMedia = original
+      Reflect.deleteProperty(navigator, 'share')
+    }
+  })
   it('a browser that cannot copy says what to do', async () => {
     writeText.mockRejectedValue(new Error('no'))
     await alone(<InviteRunner desk={makeDesk()} />)
-    await press('Create a code')
+    await press('Create invite')
     await press('Copy link')
     expect(screen.getByText(/Select the link and copy it by hand/)).toBeInTheDocument()
   })
@@ -416,7 +449,7 @@ describe('inviting', () => {
     desk.create.mockImplementation(create)
     await alone(<InviteRunner desk={desk} />)
     label('Petra')
-    await press('Create a code')
+    await press('Create invite')
     expect(screen.getByText(text)).toBeInTheDocument()
     expect(screen.getByLabelText(/For whom/)).toHaveValue('Petra')
   })
@@ -424,10 +457,10 @@ describe('inviting', () => {
     const desk = makeDesk()
     await alone(<InviteRunner desk={desk} />)
     label('x'.repeat(61))
-    await press('Create a code')
+    await press('Create invite')
     expect(desk.create).not.toHaveBeenCalled()
     label('x'.repeat(60))
-    await press('Create a code')
+    await press('Create invite')
     expect(desk.create).toHaveBeenCalledTimes(1)
   })
   it('lists open ones, cancels, and hides the code it belonged to', async () => {
@@ -438,7 +471,7 @@ describe('inviting', () => {
     expect(within(list).getByText('No note')).toBeInTheDocument()
     expect(within(list).getByText(/^expired/)).toBeInTheDocument()
     expect(within(list).getAllByRole('button')).toHaveLength(1)
-    await press('Create a code')
+    await press('Create invite')
     desk.open.mockResolvedValue([])
     await press(/Cancel invitation: Petra/)
     expect(desk.cancel).toHaveBeenCalledWith('i1')

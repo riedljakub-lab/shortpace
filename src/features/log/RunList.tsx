@@ -1,4 +1,5 @@
-import { runTypeLabel } from '../../config/runTypes'
+import { effortOf5, labelOf } from '../../config/runTypes'
+import { RunTag } from '../../ui/RunTag'
 import { formatShortDate } from '../../domain/dates'
 import { formatDuration, formatKm, formatPace, paceFromTime } from '../../domain/pace'
 import { intensityLabel, intensityOf } from '../../domain/intensity'
@@ -33,7 +34,7 @@ export function RunList({
         const intensity = maxHr === null ? null : intensityOf(run, maxHr)
         const details = [
           intensity ? `Intensity ${intensityLabel(intensity)}` : null,
-          `Effort ${run.effort}/10`,
+          `Effort ${effortOf5(run.effort)}/5`,
           run.elevationGainM !== undefined ? `${run.elevationGainM} m up` : null,
           showHeartRate && run.avgHeartRate ? `${run.avgHeartRate} bpm` : null,
           showHeartRate && run.maxHeartRate ? `max ${run.maxHeartRate} bpm` : null,
@@ -48,7 +49,7 @@ export function RunList({
           >
             <div className="flex min-w-0 flex-col gap-1">
               <p className="text-sm text-muted">
-                {when} · <span className="font-medium text-ink">{runTypeLabel(run.type)}</span>
+                {when} <RunTag id={labelOf(run)} className="ml-1" />
               </p>
               {/* Each value stays on one line; the row wraps between values on small phones. */}
               <p className="flex flex-wrap gap-x-2 text-lg font-semibold tabular-nums">

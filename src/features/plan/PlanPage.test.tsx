@@ -32,10 +32,14 @@ describe('Plan page', () => {
     )
     expect(days).toHaveLength(7)
     // The quality session is placed far from the Saturday long run.
-    expect(days[1]).toHaveTextContent('Tempo run')
-    expect(days[3]).toHaveTextContent('Easy run · 40 min')
+    expect(days[1]).toHaveTextContent('Tempo intervals')
+    expect(days[3]).toHaveTextContent('Zone 2 run')
+    expect(days[3]).toHaveTextContent('40:00')
+    // The note sits with the session.
+    expect(days[3]).toHaveTextContent('Relaxed pace. You should be able to chat.')
     // Long run: 8 km recent longest + 10% = 8.8 → rounded down to 8.5 km.
-    expect(days[5]).toHaveTextContent('Long run · 8.5 km')
+    expect(days[5]).toHaveTextContent('Long run')
+    expect(days[5]).toHaveTextContent('8.5 km')
     expect(days[5]).toHaveTextContent('Key run')
     expect(screen.queryByText('Hard')).toBeNull()
     expect(days[5]).toHaveAttribute('aria-current', 'date')
@@ -55,7 +59,7 @@ describe('Plan page', () => {
     open('#/plan', { ...SAMPLE_PROFILE, canRun30Min: false })
     expect(screen.getByRole('heading', { name: 'Week 1 · Base phase' })).toBeInTheDocument()
     expect(screen.getByText(/Harder sessions start in week 5/)).toBeInTheDocument()
-    expect(screen.queryByText('Tempo run')).not.toBeInTheDocument()
+    expect(screen.queryByText('Tempo intervals')).not.toBeInTheDocument()
   })
 
   it('shows today’s session on Home', () => {

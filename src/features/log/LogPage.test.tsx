@@ -24,7 +24,7 @@ describe('Log a run', () => {
 
   it('"Did it" on the plan arrives with date, km and type filled in; you add time and effort', () => {
     openLog([], '#/log?date=2026-11-20&km=8.5&type=long')
-    expect(screen.getByLabelText('Date')).toHaveValue('2026-11-20')
+    expect(screen.getByLabelText(/^Other day/)).toHaveValue('2026-11-20')
     expect(screen.getByLabelText('Distance (km)')).toHaveValue('8.5')
     expect(screen.getByRole('radio', { name: /^Long/ })).toBeChecked()
     expect(screen.getByLabelText(/^Time/)).toHaveFocus()
@@ -37,11 +37,11 @@ describe('Log a run', () => {
 
   it('saves what you finish, and every prefilled value is yours to change', () => {
     openLog([], '#/log?date=2026-11-20&km=8&type=easy')
-    type('Date', '2026-11-20')
+    type(/^Other day/, '2026-11-20')
     type('Distance (km)', '8.5')
     fireEvent.click(screen.getByRole('radio', { name: /^Long/ }))
     type(/^Time/, '50:00')
-    fireEvent.click(screen.getByRole('radio', { name: 'Effort 6 of 10' }))
+    fireEvent.click(screen.getByRole('radio', { name: /^Effort 3 of 5/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
     expect(savedRuns()).toEqual([
       expect.objectContaining({
@@ -57,12 +57,12 @@ describe('Log a run', () => {
     openLog()
     expect(screen.getByText('No runs yet. Log your first one above.')).toBeInTheDocument()
 
-    type('Date', '2026-11-20')
+    type(/^Other day/, '2026-11-20')
     type('Distance (km)', '8,5')
     type(/^Time/, '47:00')
     expect(screen.getByText('5:32 /km')).toBeInTheDocument() // live pace
     fireEvent.click(screen.getByRole('radio', { name: /^Long/ }))
-    fireEvent.click(screen.getByRole('radio', { name: 'Effort 6 of 10' }))
+    fireEvent.click(screen.getByRole('radio', { name: /^Effort 3 of 5/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
 
     expect(screen.getByRole('status')).toHaveTextContent('Saved: 8.5 km in 47:00 (5:32 /km).')
@@ -85,7 +85,7 @@ describe('Log a run', () => {
     openLog()
     fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
     expect(screen.getByText('Enter the distance in km, like 8 or 8.5.')).toBeInTheDocument()
-    expect(screen.getByText('Rate how hard it felt, from 1 to 10.')).toBeInTheDocument()
+    expect(screen.getByText('Rate how hard it felt, from 1 to 5.')).toBeInTheDocument()
     expect(screen.getByLabelText('Distance (km)')).toHaveFocus()
     expect(savedRuns()).toEqual([])
   })
@@ -94,7 +94,7 @@ describe('Log a run', () => {
     openLog()
     type('Distance (km)', '5')
     type(/^Time/, '25:00')
-    fireEvent.click(screen.getByRole('radio', { name: 'Effort 7 of 10' }))
+    fireEvent.click(screen.getByRole('radio', { name: /^Effort 4 of 5/ }))
     fireEvent.click(screen.getByText('More details (optional)'))
     type(/Km splits/, '5:00, quick')
     fireEvent.click(screen.getByText('More details (optional)')) // close it again
@@ -119,10 +119,10 @@ describe('Log a run', () => {
   it('opens More details when the climbing is wrong, and shows climbing in the list', () => {
     openLog([sampleRun({ elevationGainM: 0 })])
     expect(screen.getByText(/0 m up/)).toBeInTheDocument()
-    type('Date', '2026-11-20')
+    type(/^Other day/, '2026-11-20')
     type('Distance (km)', '8')
     type(/^Time/, '47:00')
-    fireEvent.click(screen.getByRole('radio', { name: 'Effort 6 of 10' }))
+    fireEvent.click(screen.getByRole('radio', { name: /^Effort 3 of 5/ }))
     type('Climbing (m)', 'lots')
     fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
     expect(screen.getByLabelText('Climbing (m)').closest('details')).toHaveAttribute('open')
@@ -135,10 +135,10 @@ describe('Log a run', () => {
   it('shows intensity live and in the list, and never without beats', () => {
     openLog([sampleRun({ id: 'plain' })])
     expect(screen.queryByText(/Intensity/)).not.toBeInTheDocument()
-    type('Date', '2026-11-20')
+    type(/^Other day/, '2026-11-20')
     type('Distance (km)', '8')
     type(/^Time/, '47:00')
-    fireEvent.click(screen.getByRole('radio', { name: 'Effort 6 of 10' }))
+    fireEvent.click(screen.getByRole('radio', { name: /^Effort 3 of 5/ }))
     type('Average heart rate (bpm)', '150')
     expect(screen.getByText('4 Threshold')).toBeInTheDocument()
     type('Highest heart rate (bpm)', '176')
@@ -148,5 +148,89 @@ describe('Log a run', () => {
       maxHeartRate: 176,
     })
     expect(screen.getByText(/Intensity 5 Extreme.*max 176 bpm/)).toBeInTheDocument()
+  })
+
+  describe('the quick form', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(2026, 10, 21, 12)) // Sat 21 Nov 2026
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it('picks the date with Today, Yesterday or the calendar', () => {
+      openLog()
+      expect(screen.getByRole('radio', { name: /^Today/ })).toBeChecked()
+      fireEvent.click(screen.getByRole('radio', { name: /^Yesterday/ }))
+      type('Distance (km)', '5')
+      type(/^Time/, '30:00')
+      fireEvent.click(screen.getByRole('radio', { name: /^Effort 2 of 5/ }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
+      expect(savedRuns()[0]).toMatchObject({ date: '2026-11-20', effort: 4 })
+
+      type(/^Other day/, '2026-11-12')
+      expect(screen.getByLabelText(/^Other day, Thu 12 Nov/)).toBeInTheDocument()
+    })
+
+    it('one tap on a label says what the run was', () => {
+      openLog()
+      fireEvent.click(screen.getByRole('radio', { name: 'Hills' }))
+      type('Distance (km)', '7')
+      type(/^Time/, '40:00')
+      fireEvent.click(screen.getByRole('radio', { name: /^Effort 4 of 5/ }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
+      expect(savedRuns()[0]).toMatchObject({ type: 'fast', focus: 'hills', effort: 8 })
+      expect(screen.getByRole('radio', { name: /^Today,.*7 km logged/ })).toBeInTheDocument()
+    })
+
+    it('picks an earlier day from the tiles', () => {
+      openLog()
+      fireEvent.click(screen.getByRole('radio', { name: /Wed 18 Nov/ }))
+      type('Distance (km)', '5')
+      type(/^Time/, '30:00')
+      fireEvent.click(screen.getByRole('radio', { name: /^Effort 2 of 5/ }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
+      expect(savedRuns()[0]).toMatchObject({ date: '2026-11-18', type: 'easy' })
+    })
+
+    it('a run planned with km and time is one tap on Done', () => {
+      openLog(
+        [],
+        '#/log?date=2026-11-20&km=6.5&min=45&type=fast&focus=hills&title=Hills&coach=1&note=10+x+1+min',
+      )
+      const card = screen.getByRole('region', { name: 'Hills' })
+      expect(within(card).getByRole('img', { name: 'From your coach' })).toBeInTheDocument()
+      expect(card).toHaveTextContent('Hills')
+      expect(card).toHaveTextContent('6.5 km')
+      expect(card).toHaveTextContent('45:00')
+      expect(card).toHaveTextContent('10 x 1 min')
+      fireEvent.click(within(card).getByRole('button', { name: 'Done' }))
+      expect(savedRuns()).toEqual([
+        expect.objectContaining({
+          date: '2026-11-20',
+          distanceKm: 6.5,
+          durationSec: 2700,
+          type: 'fast',
+          focus: 'hills',
+          effort: 8,
+        }),
+      ])
+    })
+
+    it('after saving, the plan details leave the address so Done cannot log it twice', () => {
+      openLog([], '#/log?date=2026-11-20&km=6.5&min=45&type=easy&title=Easy+run')
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+      expect(window.location.hash).toBe('#/log')
+    })
+
+    it('Adjust opens the filled-in form to change what went differently', () => {
+      openLog([], '#/log?date=2026-11-20&km=8&min=48&type=easy&title=Easy+run')
+      fireEvent.click(screen.getByRole('button', { name: 'Adjust' }))
+      expect(screen.queryByRole('region', { name: 'Easy run' })).toBeNull()
+      expect(screen.getByLabelText('Distance (km)')).toHaveValue('8')
+      expect(screen.getByLabelText('Distance (km)')).toHaveFocus()
+      type('Distance (km)', '8.4')
+      fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
+      expect(savedRuns()[0]).toMatchObject({ distanceKm: 8.4, durationSec: 2880, effort: 4 })
+    })
   })
 })

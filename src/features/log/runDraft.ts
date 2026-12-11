@@ -1,6 +1,6 @@
 // The "Log a run" form while it's being filled in, plus its validation.
 import { LOG_LIMITS as L } from '../../config/logRules'
-import { RUN_TYPE_IDS, type RunType } from '../../config/runTypes'
+import { RUN_FOCUS_IDS, RUN_TYPE_IDS, type RunFocus, type RunType } from '../../config/runTypes'
 import { isCalendarDate, isIsoDate } from '../../domain/dates'
 import { formatPace, paceFromTime, parseDuration, parseKm, parsePace } from '../../domain/pace'
 import { intensityOf, personalMaxHr } from '../../domain/intensity'
@@ -11,7 +11,9 @@ export interface RunDraft {
   distanceKm: string
   duration: string
   type: RunType
-  /** '1'…'10', or '' until chosen. */
+  /** Fast runs only; '' = not said. */
+  focus: RunFocus | ''
+  /** '1'…'5' as the form shows it, or '' until chosen. Saved as 2, 4, 6, 8, 10. */
   effort: string
   avgHeartRate: string
   maxHeartRate: string
@@ -30,6 +32,7 @@ export function emptyRunDraft(today: string): RunDraft {
     distanceKm: '',
     duration: '',
     type: 'easy',
+    focus: '',
     effort: '',
     avgHeartRate: '',
     maxHeartRate: '',
@@ -40,9 +43,10 @@ export function emptyRunDraft(today: string): RunDraft {
 }
 
 /**
- * The form, started from a planned run ("Did it" on the plan): `?date=2026-12-03&km=8&type=easy`.
- * Anything odd is ignored rather than trusted: a bad or future date becomes today, an impossible
- * distance stays empty, an unknown type stays Easy. Time is never prefilled: only you know it.
+ * The form, started from a planned run ("Did it" on the plan):
+ * `?date=2026-12-03&km=8&min=45&type=fast&focus=hills`. The plan's minutes fill the time, so a run
+ * that went as planned is one tap. Anything odd is ignored rather than trusted: a bad or future
+ * date becomes today, an impossible distance or time stays empty, an unknown type stays Easy.
  */
 export function prefilledRunDraft(params: URLSearchParams, today: string): RunDraft {
   const draft = emptyRunDraft(today)
@@ -52,7 +56,26 @@ export function prefilledRunDraft(params: URLSearchParams, today: string): RunDr
   if (km && km <= L.maxDistanceKm) draft.distanceKm = String(km)
   const type = params.get('type')
   if (RUN_TYPE_IDS.some((t) => t === type)) draft.type = type as RunType
+  const focus = params.get('focus')
+  if (draft.type === 'fast' && RUN_FOCUS_IDS.some((f) => f === focus))
+    draft.focus = focus as RunFocus
+  const min = Number(params.get('min'))
+  if (Number.isInteger(min) && min > 0 && min < 24 * 60) draft.duration = minutesText(min)
+  // Planned and done: effort as the type usually feels, so Done needs no extra tap.
+  if (draft.distanceKm && draft.duration) draft.effort = String(DEFAULT_EFFORT[draft.type])
   return draft
+}
+
+/** The form's 1–5 effort → stored 1–10 (`effortOf5` in config/runTypes goes back). */
+export const effortToStored = (five: number) => five * 2
+/** On the 1–5 scale. Kept under 4 for easy and long runs: 4+ is what triggers rest-day advice. */
+export const DEFAULT_EFFORT: Record<RunType, number> = { easy: 2, long: 3, fast: 4, race: 5 }
+
+/** 45 → "45:00", 90 → "1:30:00". */
+export function minutesText(min: number): string {
+  const h = Math.floor(min / 60)
+  const m = min % 60
+  return h ? `${h}:${String(m).padStart(2, '0')}:00` : `${m}:00`
 }
 
 /** "5:31, 5:28; 5:40" → [331, 328, 340]. Commas, semicolons or spaces. null if any part is invalid. */
@@ -107,7 +130,7 @@ export function validateRunDraft(d: RunDraft, today: string): RunDraftErrors {
     }
   }
 
-  if (d.effort === '') e.effort = 'Rate how hard it felt, from 1 to 10.'
+  if (!/^[1-5]$/.test(d.effort)) e.effort = 'Rate how hard it felt, from 1 to 5.'
 
   if (d.avgHeartRate.trim() !== '') {
     const hr = Number(d.avgHeartRate.trim())
@@ -159,7 +182,7 @@ export function draftToRun(d: RunDraft, opts: { id: string; now: Date; today: st
     distanceKm: km,
     durationSec: sec,
     type: d.type,
-    effort: Number(d.effort),
+    effort: effortToStored(Number(d.effort)),
     source: 'manual',
     createdAt: opts.now.toISOString(),
   }
@@ -167,6 +190,7 @@ export function draftToRun(d: RunDraft, opts: { id: string; now: Date; today: st
   if (d.maxHeartRate.trim()) run.maxHeartRate = Number(d.maxHeartRate.trim())
   if (d.climbM.trim()) run.elevationGainM = Number(d.climbM.trim())
   if (d.notes.trim()) run.notes = d.notes.trim()
+  if (d.type === 'fast' && d.focus) run.focus = d.focus
   const splits = d.splits.trim() ? parseSplits(d.splits) : null
   if (splits?.length) run.splitsSecPerKm = splits
   return run

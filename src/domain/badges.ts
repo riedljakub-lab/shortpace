@@ -70,7 +70,7 @@ function measure(rule: BadgeRule, s: BadgeStats): { have: number; need: number; 
     case 'rest-days':
       return { have: s.restDays, need: rule.count, unit: 'rest days' }
     case 'easy-runs':
-      return { have: s.easyRuns.get(rule.maxEffort) ?? 0, need: rule.count, unit: 'easy runs' }
+      return { have: s.easyRuns.get(rule.maxEffort) ?? 0, need: rule.count, unit: 'Zone 2 runs' }
   }
 }
 

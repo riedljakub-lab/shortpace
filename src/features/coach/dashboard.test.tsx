@@ -63,7 +63,7 @@ describe('coach dashboard', () => {
       '18 km on Mon 30 Nov, 125% longer than the longest run in the 30 days before (8 km).',
     )
     expect(needy[2]).toHaveTextContent(
-      '2 easy runs felt hard (Sun 29 Nov: 8/10, Tue 1 Dec: 9/10), no rest day since.',
+      '2 Zone 2 runs felt hard (Sun 29 Nov: 4/5, Tue 1 Dec: 5/5), no rest day since.',
     )
     const rest = within(list('Everyone else')).getAllByRole('link')
     expect(rest).toHaveLength(1)

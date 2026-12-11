@@ -33,14 +33,25 @@ describe('what a plan day asks of you', () => {
 })
 
 describe('"Did it" and "Adjust"', () => {
-  it('"Did it" opens Log with date, km and the run type', () => {
-    expect(logLinkFor(day('2026-12-03'))).toBe('/log?date=2026-12-03&type=easy&km=8')
-    expect(logLinkFor(day('2026-12-03', { kind: 'quality', targetKm: 6.5 }))).toBe(
-      '/log?date=2026-12-03&type=fast&km=6.5',
-    )
+  it('"Did it" opens Log filled in from the plan: date, type, km, minutes, focus, title', () => {
+    expect(logLinkFor(day('2026-12-03'))).toBe('/log?date=2026-12-03&type=easy&km=8&title=Easy+run')
+    expect(
+      logLinkFor(
+        day(
+          '2026-12-03',
+          { kind: 'quality', title: 'Hills', targetKm: 6.5, targetMin: 45, focus: 'hills' },
+          { editedByCoach: true },
+        ),
+      ),
+    ).toBe('/log?date=2026-12-03&type=fast&km=6.5&min=45&focus=hills&title=Hills&coach=1')
+    expect(
+      new URLSearchParams(
+        logLinkFor(day('2026-12-03', { detail: '10 × 1 min sprint\n2 min walk' })).split('?')[1],
+      ).get('note'),
+    ).toBe('10 × 1 min sprint\n2 min walk')
     expect(
       logLinkFor(day('2026-12-03', { kind: 'long', targetKm: undefined, targetMin: 90 })),
-    ).toBe('/log?date=2026-12-03&type=long')
+    ).toBe('/log?date=2026-12-03&type=long&min=90&title=Easy+run')
   })
   it('"Adjust" starts a message about that session, for you to finish', () => {
     expect(adjustText(day('2026-12-03'))).toBe('About Thu 3 Dec, Easy run 8 km: ')

@@ -30,7 +30,9 @@ const type = (label: RegExp | string, value: string) =>
 function logRun(km: string, time: string, effort = 4) {
   type('Distance (km)', km)
   type(/^Time/, time)
-  fireEvent.click(screen.getByRole('radio', { name: `Effort ${effort} of 10` }))
+  fireEvent.click(
+    screen.getByRole('radio', { name: new RegExp(`^Effort ${Math.ceil(effort / 2)} of 5`) }),
+  )
   fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
 }
 

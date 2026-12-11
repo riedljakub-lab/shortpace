@@ -27,7 +27,7 @@ import { WalletProvider } from '../../wallet/WalletProvider'
 import { HomePage } from '../../pages/HomePage'
 import { PlanPage } from '../plan/PlanPage'
 import { CoachOnly } from './CoachOnly'
-import { draftToSession, sessionDraft, validateSession, withKind } from './sessionDraft'
+import { draftToSession, sessionDraft, validateSession, withTag } from './sessionDraft'
 import { TraineePlanPage } from './TraineePlanPage'
 import { TraineesPage } from './TraineesPage'
 import { CoachDashboardPage } from './CoachDashboardPage'
@@ -218,6 +218,53 @@ describe('the coach switch', () => {
   })
 })
 
+describe('working on one runner', () => {
+  const tabs = () =>
+    screen.getAllByRole('navigation', { name: 'Main' }).map((menu) =>
+      within(menu)
+        .getAllByRole('link')
+        .map((l) => l.getAttribute('href')),
+    )
+  const SQUAD = ['/coach', '/coach/plan', '/coach/messages', '/']
+  const ANNA = ['/coach/runner/Anna', '/coach/plan/Anna', '/coach/messages', '/']
+  const crumbs = () => screen.getByRole('navigation', { name: 'Breadcrumb' })
+
+  beforeEach(() => window.sessionStorage.clear())
+
+  it('points every tab at that runner, with a breadcrumb back up', async () => {
+    open('/coach/plan/Anna', makeDesk())
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    expect(tabs()).toEqual([ANNA, ANNA])
+    expect(crumbs()).toHaveTextContent('SquadAnnaPlan')
+    expect(within(crumbs()).getByRole('link', { name: 'Squad' })).toHaveAttribute('href', '/coach')
+    expect(within(crumbs()).getByRole('link', { name: 'Anna' })).toHaveAttribute(
+      'href',
+      '/coach/runner/Anna',
+    )
+  })
+  it('× lets go of the runner and goes back to the squad', async () => {
+    open('/coach/plan/Anna', makeDesk())
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    const [close] = screen.getAllByRole('link', { name: 'Back to the whole squad' })
+    await act(async () => fireEvent.click(close as HTMLElement))
+    expect(tabs()).toEqual([SQUAD, SQUAD])
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+  })
+  it('switches runner and stays on the same kind of page', async () => {
+    open('/coach/plan/Anna', makeDesk())
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    const [pick] = screen.getAllByRole('combobox', { name: 'Runner you’re looking at' })
+    await act(async () => fireEvent.change(pick as HTMLElement, { target: { value: 'Bob' } }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bob' })).toBeInTheDocument()
+  })
+  it('keeps the runner on pages that belong to nobody', async () => {
+    window.sessionStorage.setItem('shortpace:coachRunner', 'Anna')
+    open('/coach/plan/Anna', makeDesk())
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    expect(window.sessionStorage.getItem('shortpace:coachRunner')).toBe('Anna')
+  })
+})
+
 describe('whose plan (the Plan tab)', () => {
   it('lists nickname and real name, linking to the plan', async () => {
     open('/coach/plan', makeDesk())
@@ -241,9 +288,10 @@ describe('whose plan (the Plan tab)', () => {
 })
 
 describe('the trainee’s plan', () => {
-  it('shows "Your plan" with the nickname; past days cannot be edited', async () => {
+  it('is titled with the runner, never "Your plan"; past days cannot be edited', async () => {
     open('/coach/plan/Anna', makeDesk())
-    expect(await screen.findByText('Anna')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Anna' })).toBeInTheDocument()
+    expect(screen.queryByText('Your plan')).not.toBeInTheDocument()
     const days = within(screen.getByRole('list', { name: /sessions/ })).getAllByRole('listitem')
     expect(days.map((d) => Boolean(within(d).queryByRole('button')))).toEqual([
       false,
@@ -258,10 +306,10 @@ describe('the trainee’s plan', () => {
   it('saves a session and reads the plan again', async () => {
     const desk = makeDesk()
     open('/coach/plan/Anna', desk)
-    await screen.findByText('Anna')
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
     await click('Edit Thu 3 Dec')
-    expect(screen.getByLabelText('Type')).toHaveFocus()
-    type('Type', 'quality')
+    expect(screen.getByRole('radio', { name: 'Zone 2' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('radio', { name: 'Hills' }))
     type('Title', ' Hills ')
     type('Distance (km)', '8,5')
     await click('Save')
@@ -271,9 +319,10 @@ describe('the trainee’s plan', () => {
       detail: '',
       targetKm: 8.5,
       targetMin: 30,
+      focus: 'hills',
     })
     expect(screen.getByText('Saved Thu 3 Dec.')).toBeInTheDocument()
-    expect(screen.queryByLabelText('Type')).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Zone 2' })).not.toBeInTheDocument()
     expect(desk.plan).toHaveBeenCalledTimes(2)
   })
   it.each([
@@ -282,7 +331,7 @@ describe('the trainee’s plan', () => {
   ])('a %s save keeps what the coach wrote', async (_how, saveSession) => {
     const desk = makeDesk({ saveSession })
     open('/coach/plan/Anna', desk)
-    await screen.findByText('Anna')
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
     await click('Edit Thu 3 Dec')
     type('Title', 'My words')
     await click('Save')
@@ -293,7 +342,7 @@ describe('the trainee’s plan', () => {
   it('a double press saves once', async () => {
     const desk = makeDesk()
     open('/coach/plan/Anna', desk)
-    await screen.findByText('Anna')
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
     await click('Edit Thu 3 Dec')
     const form = screen.getByRole('form', { name: 'Edit Thu 3 Dec' })
     await act(async () => {
@@ -305,7 +354,7 @@ describe('the trainee’s plan', () => {
   it('sends nothing invalid, and points at the mistake', async () => {
     const desk = makeDesk()
     open('/coach/plan/Anna', desk)
-    await screen.findByText('Anna')
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
     await click('Edit Thu 3 Dec')
     type('Time (min)', '0')
     await click('Save')
@@ -315,7 +364,7 @@ describe('the trainee’s plan', () => {
   it('removing asks first', async () => {
     const desk = makeDesk()
     open('/coach/plan/Anna', desk)
-    await screen.findByText('Anna')
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
     await click('Edit Thu 3 Dec')
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     await click('Remove')
@@ -328,7 +377,7 @@ describe('the trainee’s plan', () => {
     const days = [0, 1, 2, 4, 5, 6].map((i) => row(i))
     const desk = makeDesk({ plan: vi.fn(async (id: string) => planOf(id, [week(days)])) })
     open('/coach/plan/Anna', desk)
-    await screen.findByText('Anna')
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
     await click('Add a session on Thu 3 Dec')
     expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
     await click('Add session')
@@ -341,7 +390,7 @@ describe('the trainee’s plan', () => {
   it('a week that is not stored must be started first', async () => {
     const desk = makeDesk()
     open('/coach/plan/Anna', desk)
-    await screen.findByText('Anna')
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
     await click('Next week')
     expect(screen.getByText(/only a preview/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument()
@@ -354,14 +403,14 @@ describe('the trainee’s plan', () => {
   })
   it('says when starting a week fails', async () => {
     open('/coach/plan/Anna', makeDesk({ prepareWeek: async () => false }))
-    await screen.findByText('Anna')
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
     await click('Next week')
     await click('Start editing this week')
     expect(screen.getByText(/couldn’t start this week/)).toBeInTheDocument()
   })
   it('goes four weeks ahead and no further', async () => {
     open('/coach/plan/Anna', makeDesk())
-    await screen.findByText('Anna')
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
     for (let i = 0; i < 4; i++) await click('Next week')
     expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled()
   })
@@ -372,11 +421,11 @@ describe('the trainee’s plan', () => {
   it('an open editor never moves on to the next trainee', async () => {
     const desk = makeDesk()
     open('/coach/plan/Anna', desk)
-    await screen.findByText('Anna')
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
     await click('Edit Thu 3 Dec')
     type('Title', 'Only for Anna')
     await act(async () => fireEvent.click(screen.getByText('jump to Bob')))
-    await screen.findByText('Bob')
+    await screen.findByRole('heading', { level: 1, name: 'Bob' })
     expect(screen.queryByLabelText('Title')).not.toBeInTheDocument()
   })
   it('Message opens the active chat with exactly this runner', async () => {
@@ -405,7 +454,7 @@ describe('the trainee’s plan', () => {
         {tree('/coach/plan/Anna', makeDesk())}
       </ChatContext>,
     )
-    await screen.findByText('Anna')
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
     expect(screen.getByRole('link', { name: 'Message' })).toHaveAttribute(
       'href',
       '/coach/messages/4',
@@ -413,7 +462,7 @@ describe('the trainee’s plan', () => {
   })
   it('marks only Plan in the menu', async () => {
     open('/coach/plan/Anna', makeDesk())
-    await screen.findByText('Anna')
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
     for (const menu of screen.getAllByRole('navigation', { name: 'Main' })) {
       const current = within(menu).getAllByRole('link', { current: 'page' })
       expect(current.map((l) => l.textContent)).toEqual(['Plan'])
@@ -430,7 +479,7 @@ describe('the trainee’s plan', () => {
     const end = async (desk: InviteDesk, yes = true) => {
       vi.spyOn(window, 'confirm').mockReturnValue(yes)
       open('/coach/plan/Anna', makeDesk(), { invites: desk })
-      await screen.findByText('Anna')
+      await screen.findByRole('heading', { level: 1, name: 'Anna' })
       await click('End coaching')
     }
     it('asks first', async () => {
@@ -482,10 +531,10 @@ describe('the trainee’s plan', () => {
     })
     open('/coach/plan/Anna', desk)
     await act(async () => fireEvent.click(screen.getByText('jump to Bob')))
-    await screen.findByText('Bob')
+    await screen.findByRole('heading', { level: 1, name: 'Bob' })
     await act(async () => late(planOf('Anna')))
-    expect(screen.getByText('Bob')).toBeInTheDocument()
-    expect(screen.queryByText('Anna')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Bob' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Anna' })).not.toBeInTheDocument()
   })
 })
 
@@ -500,7 +549,7 @@ describe('the runner’s side', () => {
   )
   it('marks coach edits, and does not warn about them', () => {
     open('/', null, { weeks: [edited] })
-    expect(screen.getAllByText('From your coach')).toHaveLength(1)
+    expect(screen.getAllByRole('img', { name: 'From your coach' })).toHaveLength(1)
     const day = screen.getByText('Coach idea').closest('li') as HTMLElement
     expect(day).toHaveTextContent('40 km')
     expect(day).not.toHaveTextContent(/jump|longer than/i)
@@ -531,7 +580,7 @@ describe('the runner’s side', () => {
     const didIt = days.map((d) => within(d).queryByRole('link', { name: /^Did it/ }))
     // Mon to Wed (today) are to do; Thursday on is not yet.
     expect(didIt.map(Boolean)).toEqual([true, true, true, false, false, false, false])
-    expect(didIt[2]).toHaveAttribute('href', '/log?date=2026-12-02&type=easy')
+    expect(didIt[2]?.getAttribute('href')).toMatch(/^\/log\?date=2026-12-02&type=easy&/)
     const adjust = within(days[2] as HTMLElement).getByRole('link', { name: /^Adjust/ })
     expect(adjust).toHaveAttribute(
       'href',
@@ -585,9 +634,9 @@ describe('session draft', () => {
   })
   it('a new type brings its words, but never overwrites the coach’s', () => {
     const d = sessionDraft(s)
-    expect(withKind(d, 'long', d).title).toBe('Long run')
-    expect(withKind({ ...d, title: 'Mine' }, 'long', d).title).toBe('Mine')
-    expect(withKind({ ...d, km: '8' }, 'rest', d)).toMatchObject({ km: '', min: '' })
+    expect(withTag(d, 'long', d).title).toBe('Long run')
+    expect(withTag({ ...d, title: 'Mine' }, 'long', d).title).toBe('Mine')
+    expect(withTag({ ...d, km: '8' }, 'rest', d)).toMatchObject({ km: '', min: '' })
   })
   it('knows the limits', () => {
     const errors = (over: object) => Object.keys(validateSession({ ...sessionDraft(s), ...over }))
@@ -678,8 +727,18 @@ describe('the coach desk', () => {
       p_detail: '',
       p_target_km: null,
       p_target_min: null,
+      p_focus: null,
       p_today: '2026-12-02',
     })
+    await desk.saveSession('w', '2026-12-03', {
+      kind: 'quality',
+      title: 'Hills',
+      detail: '',
+      targetKm: 7,
+      targetMin: 45,
+      focus: 'hills',
+    })
+    expect(d.rpc.mock.lastCall?.[1]).toMatchObject({ p_kind: 'quality', p_focus: 'hills' })
     await desk.removeSession('w', '2026-12-03')
     expect(d.rpc.mock.lastCall?.[0]).toBe('coach_remove_session')
     await desk.prepareWeek('a', week())

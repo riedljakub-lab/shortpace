@@ -56,8 +56,8 @@ describe('where you are missing', () => {
       at('f1', '2026-11-03', 295, { type: 'fast' }),
     ]
     expect(gapByType(runs, GOAL)).toEqual([
-      { type: 'easy', label: 'Easy', runs: 2, avgGapSec: 50 },
-      { type: 'fast', label: 'Fast', runs: 1, avgGapSec: -5 },
+      { type: 'zone2', label: 'Zone 2', runs: 2, avgGapSec: 50 },
+      { type: 'intervals', label: 'Intervals', runs: 1, avgGapSec: -5 },
     ])
   })
 

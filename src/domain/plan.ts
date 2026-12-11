@@ -5,6 +5,7 @@ import {
   SESSION_COPY,
   type QualityKind,
 } from '../config/planRules'
+import type { RunFocus } from '../config/runTypes'
 import { QUALITY_BY_CATEGORY } from '../config/terrain'
 import { addDays, mondayOf, sortWeekdays, WEEKDAY_IDS, type Weekday } from './dates'
 import { isNovice } from './novice'
@@ -21,6 +22,8 @@ export interface PlannedSession {
   targetKm?: number
   targetMin?: number
   qualityKind?: QualityKind
+  /** Quality sessions only: what the runner logs it as (sprints, hills, intervals). */
+  focus?: RunFocus
 }
 
 export interface DayPlan {
@@ -172,6 +175,7 @@ export function generateWeekPlan(input: {
       case 'quality': {
         const qk = order[qualityDays.indexOf(day) % order.length] ?? 'tempo'
         session = { kind, ...QUALITY_SESSIONS[qk], hard: true, qualityKind: qk }
+        session.focus = qk === 'tempo' ? 'intervals' : qk
         break
       }
       case 'easy':

@@ -1,4 +1,5 @@
-import type { RunType } from '../../config/runTypes'
+import { labelOf, type RunType } from '../../config/runTypes'
+import type { TagId } from '../../ui/RunTag'
 import { formatShortDate } from '../../domain/dates'
 import { formatKm } from '../../domain/pace'
 import type { DayPlan, PlannedSession, SessionKind } from '../../domain/plan'
@@ -22,6 +23,12 @@ const LOGGED_AS: Partial<Record<SessionKind, RunType>> = {
   quality: 'fast',
 }
 
+/** The label a session shows. */
+export function sessionTag(session: PlannedSession): TagId {
+  if (session.kind === 'strength' || session.kind === 'rest') return session.kind
+  return labelOf({ type: LOGGED_AS[session.kind] ?? 'easy', focus: session.focus })
+}
+
 /**
  * What a day of the plan asks of you now:
  * - 'done': a run is logged that day;
@@ -38,13 +45,21 @@ export function dayAction(
   return day.date <= today ? 'todo' : null
 }
 
-/** "Did it": the Log form with date, distance and type of the planned run. */
+/**
+ * "Did it": the Log form filled in from the planned run (date, km, minutes, type, focus, title, note),
+ * so a run that went as planned is one tap on Done.
+ */
 export function logLinkFor(day: DayPlan): string {
   const params = new URLSearchParams({
     date: day.date,
     type: LOGGED_AS[day.session.kind] ?? 'easy',
   })
   if (day.session.targetKm !== undefined) params.set('km', String(day.session.targetKm))
+  if (day.session.targetMin !== undefined) params.set('min', String(day.session.targetMin))
+  if (day.session.focus) params.set('focus', day.session.focus)
+  params.set('title', day.session.title)
+  if (day.session.detail) params.set('note', day.session.detail)
+  if (day.editedByCoach) params.set('coach', '1')
   return `/log?${params.toString()}`
 }
 

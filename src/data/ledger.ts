@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { isRunnerId } from '../config/runners'
 import type { DistanceClassId } from '../config/distances'
 import { PLAN_RULES } from '../config/planRules'
+import { RUN_FOCUS_IDS } from '../config/runTypes'
 import { addDays, mondayOf, WEEKDAY_IDS } from '../domain/dates'
 import type { EarningEvent } from '../domain/economy'
 import { longestRecentKm } from '../domain/history'
@@ -74,6 +75,7 @@ export function weekToRow(week: WeekPlan): Row {
       detail: s.detail,
       target_km: s.targetKm ?? null,
       target_min: s.targetMin ?? null,
+      focus: s.focus ?? null,
     })),
   }
 }
@@ -96,6 +98,8 @@ export function rowsToWeek(monday: string, rows: readonly Row[], profile: Profil
     }
     if (row.target_km !== null) session.targetKm = Number(row.target_km)
     if (row.target_min !== null) session.targetMin = Number(row.target_min)
+    const focus = RUN_FOCUS_IDS.find((id) => id === row.focus)
+    if (kind === 'quality' && focus) session.focus = focus
     return row.edited_by ? { day, date, session, editedByCoach: true } : { day, date, session }
   })
   const phase = weekNumber <= baseWeeksFor(profile) ? 'base' : 'build'

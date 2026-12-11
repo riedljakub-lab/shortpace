@@ -74,7 +74,7 @@ export const BADGES = [
   {
     id: 'easy-10',
     name: 'Truly easy',
-    about: '10 easy runs at effort 4 or lower.',
+    about: '10 Zone 2 runs at effort 2 of 5 or lower.',
     rule: { kind: 'easy-runs', count: 10, maxEffort: 4 },
   },
 ] as const satisfies readonly { id: string; name: string; about: string; rule: BadgeRule }[]
