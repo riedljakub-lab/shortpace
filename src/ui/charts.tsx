@@ -124,6 +124,7 @@ export function TrendLine({
   plan = [],
   labels,
   today,
+  now = true,
   label,
   height = 180,
   doneLabel = 'Logged',
@@ -133,6 +134,8 @@ export function TrendLine({
   plan?: number[]
   labels: string[]
   today: number
+  /** false: a week that is over, so no day is called Today. */
+  now?: boolean
   label: string
   height?: number
   doneLabel?: string
@@ -212,7 +215,7 @@ export function TrendLine({
         {values.map((v, i) =>
           i <= today && v != null ? (
             <g key={i}>
-              {i === today ? (
+              {i === today && now ? (
                 <circle
                   cx={x(i)}
                   cy={y(v)}
@@ -225,9 +228,9 @@ export function TrendLine({
               <circle
                 cx={x(i)}
                 cy={y(v)}
-                r={i === today ? 6 : 4}
-                strokeWidth={i === today ? 0 : 2.5}
-                className={i === today ? 'fill-highlight' : 'fill-hero stroke-highlight'}
+                r={i === today && now ? 6 : 4}
+                strokeWidth={i === today && now ? 0 : 2.5}
+                className={i === today && now ? 'fill-highlight' : 'fill-hero stroke-highlight'}
               />
               <text
                 x={x(i)}
@@ -246,9 +249,9 @@ export function TrendLine({
             x={x(i)}
             y={height - 6}
             textAnchor="middle"
-            className={`text-xs ${i === today ? 'fill-on-hero font-bold' : 'fill-on-hero-muted'}`}
+            className={`text-xs ${i === today && now ? 'fill-on-hero font-bold' : 'fill-on-hero-muted'}`}
           >
-            {i === today ? 'Today' : l}
+            {i === today && now ? 'Today' : l}
           </text>
         ))}
       </svg>

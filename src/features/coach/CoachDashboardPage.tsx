@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useChat } from '../../chat/chatContext'
 import { runLabel } from '../../config/runTypes'
 import type { CoachDesk, RunnerData } from '../../data/coachDesk'
@@ -17,10 +17,10 @@ import {
 import { plannedRunDays } from '../../domain/dayState'
 import { squadHeatmap } from '../../domain/heatmap'
 import { formatKm } from '../../domain/pace'
-import { Card, EmptyState, Eyebrow, HeroBar, HeroCard, PageHead } from '../../ui/Card'
+import { Card, EmptyState, Eyebrow, HeroBar, HeroCard } from '../../ui/Card'
 import { DayBars, TrendLine } from '../../ui/charts'
 import { Heatmap } from '../../ui/Heatmap'
-import { ChartIcon, PeopleIcon } from '../../ui/icons'
+import { ChartIcon, ChevronLeftIcon, ChevronRightIcon, PeopleIcon } from '../../ui/icons'
 import { Notice } from '../../ui/Notice'
 import { CoachError, CoachLoading } from './CoachLoad'
 import { InviteRunner } from './InviteRunner'
@@ -66,27 +66,37 @@ export function CoachDashboardPage() {
   )
 }
 
+const WEEK_BUTTON =
+  'flex size-10 items-center justify-center rounded-full border border-hero-line bg-hero-raised text-on-hero hover:bg-hero disabled:opacity-35'
+
 type Row = RunnerData & { overview: RunnerOverview }
 
 const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
+/** How many weeks back the hero can go: the plan and runs loaded reach that far. */
+export const WEEKS_BACK = 10
+
 function Squad({ data }: { data: RunnerData[] }) {
   const { chats } = useChat()
-  const today = todayIso()
-  const monday = mondayOf(today)
+  const realToday = todayIso()
+  const [back, setBack] = useState(0)
+  // A past week is looked at from its Sunday, so all of it counts as done.
+  const monday = addDays(mondayOf(realToday), -7 * back)
+  const today = back ? addDays(monday, 6) : realToday
   const todayIndex = daysBetween(monday, today)
+  // The cards are about now; the hero and the bars about the week picked.
   const rows: Row[] = data.map((d) => ({ ...d, overview: runnerOverview(d) }))
   const needy = rows.filter((r) => r.overview.attention.length > 0)
   const fine = rows.filter((r) => r.overview.attention.length === 0)
-  const squad = squadWeek(
-    rows.map((r) => r.overview),
-    today,
-  )
+  const picked = back
+    ? data.map((d) => runnerOverview({ ...d, today }))
+    : rows.map((r) => r.overview)
+  const squad = squadWeek(picked, today)
   const week = squad.days.slice(7)
   const ran = (d: (typeof squad.days)[number]) => d.easy + d.long + d.hard
   const longest = rows.reduce<{ name: string; km: number; date: string; type: string } | null>(
     (best, r) => {
-      const run = r.overview.longest
+      const run = picked[rows.indexOf(r)]?.longest
       if (!run || (best && best.km >= run.km)) return best
       return { name: r.trainee.nickname, km: run.km, date: run.date, type: runLabel(run) }
     },
@@ -114,24 +124,50 @@ function Squad({ data }: { data: RunnerData[] }) {
 
   return (
     <>
-      <PageHead
-        eyebrow={`Week ${isoWeek(monday)} · ${formatDateRange(monday, addDays(monday, 6))}`}
-        title="Your squad this week"
-        stats={[
-          { label: 'Runs done', value: `${squad.done}/${squad.planned}` },
-          squad.onPlanPct === null
-            ? { label: 'On plan', value: '–' }
-            : { label: 'On plan', value: squad.onPlanPct, unit: '%' },
-          squad.avgEffort === null
-            ? { label: 'Avg effort', value: '–' }
-            : { label: 'Avg effort', value: squad.avgEffort, unit: '/5' },
-        ]}
-      />
       <div className="grid gap-4 lg:grid-cols-12 lg:gap-6">
         <div className="min-w-0 lg:col-span-7">
           <HeroCard
             label="Squad km this week"
-            eyebrow="Squad · km this week"
+            head={
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <Eyebrow onHero>
+                    Week {isoWeek(monday)} · {formatDateRange(monday, addDays(monday, 6))}
+                  </Eyebrow>
+                  <h1
+                    tabIndex={-1}
+                    className="mt-1 font-display text-2xl font-bold tracking-tight outline-none sm:text-3xl"
+                  >
+                    {back === 0
+                      ? 'Your squad this week'
+                      : back === 1
+                        ? 'Your squad last week'
+                        : `Your squad ${back} weeks ago`}
+                  </h1>
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  <button
+                    type="button"
+                    aria-label="Previous week"
+                    disabled={back >= WEEKS_BACK}
+                    onClick={() => setBack(back + 1)}
+                    className={WEEK_BUTTON}
+                  >
+                    <ChevronLeftIcon width={18} height={18} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next week"
+                    disabled={back === 0}
+                    onClick={() => setBack(back - 1)}
+                    className={WEEK_BUTTON}
+                  >
+                    <ChevronRightIcon width={18} height={18} />
+                  </button>
+                </div>
+              </div>
+            }
+            eyebrow="Squad · km"
             value={formatKm(squad.km)}
             unit="km"
             meta={
@@ -164,6 +200,36 @@ function Squad({ data }: { data: RunnerData[] }) {
               </>
             }
           >
+            <dl
+              aria-label="The squad’s week in numbers"
+              className="mb-5 grid grid-cols-3 divide-x divide-hero-line rounded-lg border border-hero-line bg-hero-raised"
+            >
+              {[
+                { label: 'Runs done', value: `${squad.done}/${squad.planned}`, unit: '' },
+                {
+                  label: 'On plan',
+                  value: squad.onPlanPct ?? '–',
+                  unit: squad.onPlanPct === null ? '' : '%',
+                },
+                {
+                  label: 'Avg effort',
+                  value: squad.avgEffort ?? '–',
+                  unit: squad.avgEffort === null ? '' : '/5',
+                },
+              ].map((st) => (
+                <div key={st.label} className="flex min-w-0 flex-col gap-0.5 px-3 py-2.5 sm:px-4">
+                  <dt className="truncate text-xs text-on-hero-muted">{st.label}</dt>
+                  <dd className="font-display text-xl font-bold tabular-nums sm:text-2xl">
+                    {st.value}
+                    {st.unit ? (
+                      <span className="ml-0.5 text-sm font-semibold text-on-hero-muted">
+                        {st.unit}
+                      </span>
+                    ) : null}
+                  </dd>
+                </div>
+              ))}
+            </dl>
             <TrendLine
               label={`Squad km per day: ${week
                 .slice(0, todayIndex + 1)
@@ -173,6 +239,7 @@ function Squad({ data }: { data: RunnerData[] }) {
               plan={week.map((d) => d.planned)}
               labels={WEEKDAY_SHORT}
               today={todayIndex}
+              now={back === 0}
               height={200}
             />
           </HeroCard>
@@ -211,7 +278,7 @@ function Squad({ data }: { data: RunnerData[] }) {
             ...d,
             label: (WEEKDAY_SHORT[i % 7] as string).charAt(0),
             full: formatShortDate(d.date),
-            today: d.date === today,
+            today: d.date === realToday,
             ahead: d.date > today,
           }))}
         />

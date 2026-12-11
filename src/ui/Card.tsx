@@ -161,6 +161,7 @@ export function PageHead({
  */
 export function HeroCard({
   label,
+  head,
   eyebrow,
   value,
   unit,
@@ -170,6 +171,8 @@ export function HeroCard({
   children,
 }: {
   label: string
+  /** Above everything: e.g. the page's heading and a week picker. */
+  head?: ReactNode
   eyebrow?: ReactNode
   value: ReactNode
   unit?: ReactNode
@@ -188,6 +191,7 @@ export function HeroCard({
         className="pointer-events-none absolute -top-50 -right-30 size-105 rounded-full bg-hero-raised opacity-90 blur-[60px]"
         aria-hidden="true"
       />
+      {head ? <div className="relative">{head}</div> : null}
       <div className="relative flex flex-wrap items-end justify-between gap-6">
         <div className="min-w-0">
           {eyebrow ? <Eyebrow onHero>{eyebrow}</Eyebrow> : null}

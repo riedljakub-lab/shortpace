@@ -107,6 +107,20 @@ describe('coach dashboard', () => {
       within(screen.getByRole('region', { name: 'Km by session' })).getByRole('img'),
     ).toHaveAccessibleName(/Mon 30 Nov 7.5 km, Tue 1 Dec 12 km/)
   })
+  it('leafs back through past weeks in the hero, while the cards stay on now', async () => {
+    const anna = runner('Anna', { runs: [run('2026-11-24', 9), run('2026-11-30', 5)] })
+    await page(async () => [anna])
+    const hero = () => screen.getByRole('region', { name: 'Squad km this week' })
+    expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Previous week' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Your squad last week' })).toBeVisible()
+    expect(hero()).toHaveTextContent('Week 48 · 23–29 Nov')
+    expect(hero()).toHaveTextContent('Anna · 9 km')
+    expect(hero()).not.toHaveTextContent('Today')
+    expect(cards('Your runners')[0]).toHaveTextContent('5 km this week')
+    fireEvent.click(screen.getByRole('button', { name: 'Next week' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Your squad this week' })).toBeVisible()
+  })
   it('says so when all is well or nobody is there', async () => {
     await page(async () => [runner('Anna')])
     expect(screen.getByText('Nobody needs your attention right now.')).toBeVisible()
