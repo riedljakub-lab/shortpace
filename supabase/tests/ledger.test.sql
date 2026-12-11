@@ -60,7 +60,7 @@ select is(pg_temp.settle(),'115 xp 40 coins','nor does importing a backup');
 -- Done when: changing a plan never changes past XP.
 select pg_temp.login('c1');
 reset role;
-update plan_session set kind='easy', title='Coach changed this'; -- even if past days were edited somehow
+update plan_session set kind='easy', title='Coach changed this', focus=null; -- even if past days were edited somehow
 set local role authenticated;
 select is((select count(*)::int from plan_session where edited_by is null),0,'coach edits are signed');
 select is((select count(*)::int from ledger_entry),0,'the coach cannot see the ledger');

@@ -424,11 +424,32 @@ describe('the trainee’s plan', () => {
     await click('Start editing this week')
     expect(screen.getByText(/couldn’t start this week/)).toBeInTheDocument()
   })
-  it('goes four weeks ahead and no further', async () => {
+  it('plans a far day from the month view, storing the week on save', async () => {
+    const stored = { ...week(), id: 'w9', startDate: '2027-02-08' }
+    const weeks = [week()]
+    const desk = makeDesk({ plan: vi.fn(async (id: string) => planOf(id, [...weeks])) })
+    open('/coach/plan/Anna', desk)
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    await act(async () => fireEvent.click(screen.getByRole('radio', { name: 'Month' })))
+    await click('Next month')
+    await click('Next month')
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /^Wed 10 Feb/ })))
+    expect(desk.prepareWeek).not.toHaveBeenCalled()
+    weeks.push(stored)
+    await click(screen.queryByRole('button', { name: 'Add session' }) ? 'Add session' : 'Save')
+    expect(desk.prepareWeek).toHaveBeenCalledWith(
+      'Anna',
+      expect.objectContaining({ startDate: '2027-02-08' }),
+    )
+    expect(desk.saveSession).toHaveBeenCalledWith('w9', '2027-02-10', expect.anything())
+  })
+  it('leafs a year of months from this one and no further', async () => {
     open('/coach/plan/Anna', makeDesk())
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    for (let i = 0; i < 4; i++) await click('Next week')
-    expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled()
+    await act(async () => fireEvent.click(screen.getByRole('radio', { name: 'Month' })))
+    expect(screen.getByRole('button', { name: 'Previous month' })).toBeDisabled()
+    for (let i = 0; i < 11; i++) await click('Next month')
+    expect(screen.getByRole('button', { name: 'Next month' })).toBeDisabled()
   })
   it('an ended coaching shows nothing of the runner', async () => {
     open('/coach/plan/Anna', makeDesk({ plan: vi.fn(async () => null) }))

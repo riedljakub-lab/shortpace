@@ -236,7 +236,8 @@ export function PlanPage() {
   const recentLongest = longestRecentKm({
     profile,
     runs,
-    onDate: weeksAhead === 0 ? today : weekOf,
+    // A future week is built on the fitness you have now, not on an empty month before it.
+    onDate: today,
   })
   const plan = weekPlanFor(weeks, { profile, weekOf, longestRecentKm: recentLongest })
   // Spike guard on planned runs too (rare: the generator already stays within +10%).

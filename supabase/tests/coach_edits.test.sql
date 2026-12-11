@@ -33,7 +33,7 @@ select pg_temp.login('c1');
 select lives_ok($$select pg_temp.prepare(0), pg_temp.prepare(1), pg_temp.prepare(4)$$,'coach starts this week and weeks ahead');
 select is((select count(*)::int from plan_session),21,'seven days each');
 select is((select count(*)::int from plan_session where edited_by is not null),0,'generating is not editing');
-select throws_ok($$select pg_temp.prepare(5)$$,'23514',null,'not five weeks ahead');
+select throws_ok($$select pg_temp.prepare(53)$$,'23514',null,'not more than a year ahead');
 select throws_ok($$select pg_temp.prepare(-1)$$,'23514',null,'not the past');
 select throws_ok($$select pg_temp.prepare(0,'a2')$$,'42501',null,'not for a stranger');
 insert into pg_temp.wk select id, week_start from plan_week;
@@ -70,10 +70,10 @@ select throws_ok($$select coach_remove_session('00000000-0000-0000-0000-00000000
 
 select throws_ok($$select pg_temp.save(-1,4,'easy','x',pg_temp.mon(-1)+4)$$,'23514',null,'nor with a date faked by a few days');
 reset role;
-insert into plan_week (id,account_id,week_start) values ('00000000-0000-0000-0000-00000000d005','00000000-0000-0000-0000-0000000000a1',pg_temp.mon(5));
+insert into plan_week (id,account_id,week_start) values ('00000000-0000-0000-0000-00000000d005','00000000-0000-0000-0000-0000000000a1',pg_temp.mon(53));
 set local role authenticated;
-insert into pg_temp.wk values ('00000000-0000-0000-0000-00000000d005',pg_temp.mon(5));
-select throws_ok($$select pg_temp.save(5,0)$$,'23514',null,'more than four weeks ahead is closed, even if such a week exists');
+insert into pg_temp.wk values ('00000000-0000-0000-0000-00000000d005',pg_temp.mon(53));
+select throws_ok($$select pg_temp.save(53,0)$$,'23514',null,'more than a year ahead is closed, even if such a week exists');
 
 -- everyone else
 select pg_temp.login('c2');
