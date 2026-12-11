@@ -1,5 +1,5 @@
 import { useContext, type MouseEvent } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/authContext'
 import { ProfileContext } from '../profile/profileContext'
 import { RunnerAvatar } from '../ui/RunnerAvatar'
@@ -9,6 +9,8 @@ import { RunnerChip } from '../features/coach/RunnerChip'
 import { runnerPath, useChosenRunner } from '../features/coach/useChosenRunner'
 import { Breadcrumb, type Crumb } from '../ui/Breadcrumb'
 import { Logo } from '../ui/Logo'
+import { parseRange } from '../domain/range'
+import { RangeButton } from '../features/dashboard/RangeButton'
 import { GearIcon, ShopIcon } from '../ui/icons'
 import { navItemsFor, type NavItem } from './navItems'
 
@@ -59,6 +61,10 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
   // The mode is in the address, so refresh and Back just work.
   const { pathname } = useLocation()
   const coachMode = pathname.split('/')[1] === 'coach'
+  // Below desktop width the dashboard's time range lives up here, in the address like always.
+  const [params, setParams] = useSearchParams()
+  const ownDashboard = pathname === '/' && profile !== null && status !== 'out'
+  const hasRange = ownDashboard || pathname.startsWith('/coach/runner/')
   const { chats } = useChat()
   const chosen = useChosenRunner(coachMode && account?.isCoach === true)
   const { runnerId, section } = chosen
@@ -121,7 +127,14 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
         Skip to content
       </a>
 
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 pt-4 sm:px-8 sm:pt-6">
+      <header
+        className={`mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 pt-4 sm:px-8 sm:pt-6 ${
+          // Your own dashboard has no title row, so the bar with the range is what stays.
+          ownDashboard
+            ? 'max-lg:sticky max-lg:top-0 max-lg:z-20 max-lg:bg-canvas/90 max-lg:pb-2 max-lg:backdrop-blur'
+            : ''
+        }`}
+      >
         <Link
           to={status === 'out' ? '/login' : coachMode ? '/coach' : '/'}
           aria-label="ShortPace home"
@@ -197,12 +210,28 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
               )}
             </NavLink>
           ) : null}
+          {hasRange ? (
+            <RangeButton
+              value={parseRange(params.get('range'))}
+              onChange={(id) =>
+                setParams(
+                  (p) => {
+                    p.set('range', id)
+                    return p
+                  },
+                  { replace: true },
+                )
+              }
+            />
+          ) : null}
           {profile && !coachMode && status !== 'out' ? (
             <NavLink
               to="/shop"
               aria-label="Shop"
               title="Shop"
-              className={({ isActive }) => `${ROUND} ${isActive ? 'bg-accent-soft' : ''}`}
+              className={({ isActive }) =>
+                `${ROUND} max-lg:hidden ${isActive ? 'bg-accent-soft' : ''}`
+              }
             >
               <ShopIcon width={18} height={18} />
             </NavLink>
@@ -237,7 +266,7 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
 
       {accountsExist ? (
         <footer
-          className={`mx-auto w-full max-w-6xl px-4 text-sm text-muted sm:px-8 ${showNav ? (chip ? 'pb-40 lg:pb-8' : 'pb-28 lg:pb-8') : 'pb-8'}`}
+          className={`mx-auto w-full max-w-6xl px-4 text-sm text-muted sm:px-8 ${showNav ? 'pb-28 lg:pb-8' : 'pb-8'}`}
         >
           <nav aria-label="About ShortPace" className="flex gap-4">
             <Link to="/privacy" className="inline-flex min-h-11 items-center underline">
@@ -253,7 +282,6 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
       {/* Phones: thumb-friendly green tab bar at the bottom. Hidden from lg (1024px) up. */}
       {showNav ? (
         <div className="fixed inset-x-0 bottom-0 z-10 rounded-t-xl bg-hero pb-[env(safe-area-inset-bottom)] shadow-hero lg:hidden">
-          {chip ? <div className="flex justify-center px-3 pt-2">{chip}</div> : null}
           <nav aria-label="Main">
             <ul
               className="mx-auto grid max-w-lg gap-1 px-2 py-1.5"

@@ -1,6 +1,13 @@
 // The "Log a run" form while it's being filled in, plus its validation.
 import { LOG_LIMITS as L } from '../../config/logRules'
-import { RUN_FOCUS_IDS, RUN_TYPE_IDS, type RunFocus, type RunType } from '../../config/runTypes'
+import {
+  labelOf,
+  LABEL_EFFORT,
+  RUN_FOCUS_IDS,
+  RUN_TYPE_IDS,
+  type RunFocus,
+  type RunType,
+} from '../../config/runTypes'
 import { isCalendarDate, isIsoDate } from '../../domain/dates'
 import { formatPace, paceFromTime, parseDuration, parseKm, parsePace } from '../../domain/pace'
 import { intensityOf, personalMaxHr } from '../../domain/intensity'
@@ -61,15 +68,13 @@ export function prefilledRunDraft(params: URLSearchParams, today: string): RunDr
     draft.focus = focus as RunFocus
   const min = Number(params.get('min'))
   if (Number.isInteger(min) && min > 0 && min < 24 * 60) draft.duration = minutesText(min)
-  // Planned and done: effort as the type usually feels, so Done needs no extra tap.
-  if (draft.distanceKm && draft.duration) draft.effort = String(DEFAULT_EFFORT[draft.type])
+  // Planned and done: effort as the session usually feels, so Done needs no extra tap.
+  if (draft.distanceKm && draft.duration) draft.effort = String(LABEL_EFFORT[labelOf(draft)])
   return draft
 }
 
 /** The form's 1–5 effort → stored 1–10 (`effortOf5` in config/runTypes goes back). */
 export const effortToStored = (five: number) => five * 2
-/** On the 1–5 scale. Kept under 4 for easy and long runs: 4+ is what triggers rest-day advice. */
-export const DEFAULT_EFFORT: Record<RunType, number> = { easy: 2, long: 3, fast: 4, race: 5 }
 
 /** 45 → "45:00", 90 → "1:30:00". */
 export function minutesText(min: number): string {

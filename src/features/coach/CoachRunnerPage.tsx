@@ -8,6 +8,7 @@ import { buttonClass } from '../../ui/buttonClass'
 import { MessageIcon, PlanIcon } from '../../ui/icons'
 import { DashboardView } from '../dashboard/DashboardView'
 import { CoachError, CoachLoading } from './CoachLoad'
+import { RunnerSwitch } from './RunnerSwitch'
 
 const LINK = 'font-semibold text-accent underline-offset-4 hover:underline'
 
@@ -49,21 +50,29 @@ export default function CoachRunnerPage() {
       today={todayIso()}
       progress={null}
       title={trainee.nickname}
+      titleMenu={<RunnerSwitch />}
       eyebrow={trainee.realName}
-    >
-      <div className="flex flex-wrap items-center gap-3">
-        <Link to={`/coach/plan/${trainee.id}`} className={buttonClass('primary')}>
-          <PlanIcon width={18} height={18} />
-          Their plan
-        </Link>
-        <Link
-          to={chatId ? `/coach/messages/${chatId}` : '/coach/messages'}
-          className={buttonClass('secondary')}
-        >
-          <MessageIcon width={18} height={18} />
-          Message
-        </Link>
-      </div>
-    </DashboardView>
+      subject={trainee.realName}
+      actions={
+        <>
+          <Link
+            to={`/coach/plan/${trainee.id}`}
+            className={`${buttonClass('primary')} max-lg:size-11 max-lg:rounded-full max-lg:px-0`}
+            title="Their plan"
+          >
+            <PlanIcon width={18} height={18} />
+            <span className="max-lg:sr-only">Their plan</span>
+          </Link>
+          <Link
+            to={chatId ? `/coach/messages/${chatId}` : '/coach/messages'}
+            className={`${buttonClass('secondary')} max-lg:size-11 max-lg:rounded-full max-lg:px-0`}
+            title="Message"
+          >
+            <MessageIcon width={18} height={18} />
+            <span className="max-lg:sr-only">Message</span>
+          </Link>
+        </>
+      }
+    />
   )
 }

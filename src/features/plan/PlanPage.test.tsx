@@ -24,7 +24,7 @@ describe('Plan page', () => {
 
   it('shows the draft label and this week’s 7 days', () => {
     open('#/plan')
-    expect(screen.getByText('Draft plan, coach review pending')).toBeInTheDocument()
+    expect(screen.queryByText(/Draft plan/)).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Week 1 · Build phase' })).toBeInTheDocument()
 
     const days = within(screen.getByRole('list', { name: 'Week 1 sessions' })).getAllByRole(

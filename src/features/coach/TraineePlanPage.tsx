@@ -17,7 +17,7 @@ import type { WeekPlan } from '../../domain/plan'
 import type { Run } from '../../domain/types'
 import { weekProgress } from '../../domain/weekProgress'
 import { buttonClass } from '../../ui/buttonClass'
-import { HeroBar, HeroCard, PageHead } from '../../ui/Card'
+import { Eyebrow, HeroBar, HeroCard } from '../../ui/Card'
 import { DayPills } from '../../ui/charts'
 import { MessageIcon } from '../../ui/icons'
 import { RunnerAvatar } from '../../ui/RunnerAvatar'
@@ -28,6 +28,7 @@ import { MAX_WEEKS_AHEAD, sessionTag } from '../plan/sessionText'
 import { SessionRow } from '../../ui/SessionRow'
 import { minutesText } from '../log/runDraft'
 import { CoachError, CoachLoading } from './CoachLoad'
+import { RunnerSwitch } from './RunnerSwitch'
 import { END_WARNING } from '../invite/code'
 import { SessionEditor } from './SessionEditor'
 import { useLoad } from '../../data/useLoad'
@@ -142,7 +143,8 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
 
   return (
     <section className="flex flex-col gap-6">
-      <div className="flex min-w-0 items-start gap-4">
+      {/* Phones: only the name and the Message button, stuck to the top. */}
+      <div className="flex items-center gap-4 max-sm:sticky max-sm:top-0 max-sm:z-20 max-sm:-mx-4 max-sm:bg-canvas/90 max-sm:px-4 max-sm:py-2 max-sm:backdrop-blur">
         <RunnerAvatar
           runner={data.trainee.look.runner}
           sex={data.trainee.sex}
@@ -150,24 +152,30 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
           crop="square"
           size={56}
           decorative
-          className="shrink-0 rounded-full"
+          className="shrink-0 rounded-full max-sm:hidden"
         />
-        <div className="min-w-0 flex-1">
-          <PageHead
-            eyebrow={`Week ${plan.weekNumber} · ${formatDateRange(plan.startDate, addDays(plan.startDate, 6))}`}
-            title={data.trainee.nickname}
-            intro={<p className="break-all">{data.trainee.realName}</p>}
-            aside={
-              <Link
-                to={chatId ? `/coach/messages/${chatId}` : '/coach/messages'}
-                className={buttonClass('secondary')}
-              >
-                <MessageIcon width={18} height={18} />
-                Message
-              </Link>
-            }
-          />
+        <div className="relative flex min-w-0 flex-1 items-center gap-1">
+          <h1
+            tabIndex={-1}
+            className="min-w-0 truncate font-display text-2xl font-bold tracking-tight outline-none sm:text-4xl"
+          >
+            {data.trainee.nickname}
+          </h1>
+          <RunnerSwitch />
         </div>
+        <Link
+          to={chatId ? `/coach/messages/${chatId}` : '/coach/messages'}
+          className={`${buttonClass('secondary')} shrink-0 max-sm:rounded-full max-sm:px-3`}
+        >
+          <MessageIcon width={18} height={18} />
+          <span className="max-sm:sr-only">Message</span>
+        </Link>
+      </div>
+      <div className="-mt-3 flex flex-col gap-1">
+        <Eyebrow>{`Week ${plan.weekNumber} · ${formatDateRange(plan.startDate, addDays(plan.startDate, 6))}`}</Eyebrow>
+        {data.trainee.realName ? (
+          <p className="break-all text-muted">{data.trainee.realName}</p>
+        ) : null}
       </div>
 
       {ahead === 0 ? <RunnerWeek plan={plan} runs={data.runs} today={today} /> : null}

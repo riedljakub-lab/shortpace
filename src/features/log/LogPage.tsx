@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useSearchParams } from 'react-router'
-import { fromLabel, labelOf, runLabel, SESSION_LABELS } from '../../config/runTypes'
+import { fromLabel, LABEL_EFFORT, labelOf, runLabel, SESSION_LABELS } from '../../config/runTypes'
 import { formatShortDate, isIsoDate, todayIso } from '../../domain/dates'
 import { checkSpike, restDayAdvice, spikeMessage, type GuardMessage } from '../../domain/guard'
 import { intensityLabel, personalMaxHr } from '../../domain/intensity'
@@ -364,7 +364,7 @@ export function LogPage() {
             name="run-label"
             options={LABEL_IDS}
             value={labelOf(draft)}
-            onChange={(id) => update(fromLabel(id))}
+            onChange={(id) => update({ ...fromLabel(id), effort: String(LABEL_EFFORT[id]) })}
           />
 
           <RadioChips

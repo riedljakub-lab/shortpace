@@ -185,7 +185,7 @@ describe('the plan fills the form', () => {
   it('fills time from minutes, focus for fast runs, and an effort, so Done is one tap', () => {
     const d = at('date=2026-11-20&km=6.5&min=45&type=fast&focus=hills')
     expect(d).toMatchObject({ distanceKm: '6.5', duration: '45:00', type: 'fast', focus: 'hills' })
-    expect(d.effort).toBe('4')
+    expect(d.effort).toBe('3') // hills
     expect(at('min=90&type=long&km=16').duration).toBe('1:30:00')
   })
   it('ignores a focus that is unknown or not on a fast run, and odd minutes', () => {

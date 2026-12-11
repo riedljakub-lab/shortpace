@@ -1,11 +1,8 @@
 /*
  * TRAINING PLAN RULES. Everything the plan generator decides comes from this file.
  * DRAFT: every number below is a PLACEHOLDER until a running coach reviews it.
- * The app shows "Draft plan, coach review pending" while this is true.
  */
 import type { DistanceClassId } from './distances'
-
-export const PLAN_IS_DRAFT = true
 
 export const PLAN_RULES = {
   /** Most runs per week. Novices: 3. Experienced: up to 5 (never more than the days they picked). */

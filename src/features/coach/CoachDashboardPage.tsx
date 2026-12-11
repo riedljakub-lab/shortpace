@@ -42,19 +42,21 @@ export function CoachDashboardPage() {
   const monday = mondayOf(today)
   return (
     <section className="flex flex-col gap-6">
-      <PageHead
-        eyebrow={`This week · ${formatDateRange(monday, addDays(monday, 6))}`}
-        title="Dashboard"
-        stats={
-          cards.length
-            ? [
-                { label: 'Runners', value: cards.length },
-                { label: 'Run days', value: `${squad.done}/${squad.planned}` },
-                { label: 'Need you', value: squad.needYou },
-              ]
-            : undefined
-        }
-      />
+      <div className="max-lg:sr-only">
+        <PageHead
+          eyebrow={`This week · ${formatDateRange(monday, addDays(monday, 6))}`}
+          title="Dashboard"
+          stats={
+            cards.length
+              ? [
+                  { label: 'Runners', value: cards.length },
+                  { label: 'Run days', value: `${squad.done}/${squad.planned}` },
+                  { label: 'Need you', value: squad.needYou },
+                ]
+              : undefined
+          }
+        />
+      </div>
       {failed ? <CoachError onRetry={reload} /> : !data ? <CoachLoading /> : null}
       {data && !cards.length ? (
         <EmptyState title="Invite your first runner" icon={<PeopleIcon width={28} height={28} />}>
@@ -64,7 +66,12 @@ export function CoachDashboardPage() {
       {cards.length ? (
         <HeroCard
           label="Your squad this week"
-          eyebrow="Squad · km this week"
+          eyebrow={
+            <>
+              <span className="lg:hidden">{formatDateRange(monday, addDays(monday, 6))} · </span>
+              Squad · km this week
+            </>
+          }
           value={formatKm(squad.km)}
           unit="km"
           meta={

@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link, Navigate } from 'react-router'
-import { PLAN_IS_DRAFT } from '../../config/planRules'
 import {
   addDays,
   formatDateRange,
@@ -137,7 +136,15 @@ function ThisWeek({ plan, today }: { plan: WeekPlan; today: string }) {
   return (
     <HeroCard
       label="This week"
-      eyebrow="Km this week"
+      eyebrow={
+        <>
+          <span className="lg:hidden">
+            Week {plan.weekNumber} ·{' '}
+            {formatDateRange(plan.days[0]?.date ?? today, plan.days[6]?.date ?? today)} ·{' '}
+          </span>
+          Km this week
+        </>
+      }
       value={formatKm(w.doneKm)}
       unit="km"
       meta={
@@ -249,17 +256,13 @@ export function PlanPage() {
   const thisWeek = weeksAhead === 0
   return (
     <div className="flex flex-col gap-6">
-      <PageHead
-        eyebrow={`Week ${plan.weekNumber} · ${formatDateRange(firstDay, lastDay)}`}
-        title="Your plan"
-        aside={
-          PLAN_IS_DRAFT ? (
-            <Badge tone="warning" dot>
-              Draft plan, coach review pending
-            </Badge>
-          ) : null
-        }
-      />
+      {/* Below desktop width the card says the week, so the heading is for screen readers. */}
+      <div className="max-lg:sr-only">
+        <PageHead
+          eyebrow={`Week ${plan.weekNumber} · ${formatDateRange(firstDay, lastDay)}`}
+          title="Your plan"
+        />
+      </div>
 
       <LevelUpGate
         level={progression(profile, runs, today, events).level}

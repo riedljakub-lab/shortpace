@@ -7,7 +7,7 @@ import type { PlannedSession, SessionKind } from '../../domain/plan'
 import { parseKm } from '../../domain/pace'
 
 /** What the coach picks from, and the words each one starts with. */
-const TAGS: Record<TagId, { title: string; detail: string }> = {
+const TAGS: Record<Exclude<TagId, 'race'>, { title: string; detail: string }> = {
   zone2: SESSION_COPY.easy,
   long: SESSION_COPY.long,
   intervals: { title: 'Intervals', detail: '' },
@@ -16,7 +16,9 @@ const TAGS: Record<TagId, { title: string; detail: string }> = {
   strength: SESSION_COPY.strength,
   rest: SESSION_COPY.rest,
 }
-export const TAG_IDS = Object.keys(TAGS) as TagId[]
+/** Races aren't planned here, only logged. */
+export type CoachTag = keyof typeof TAGS
+export const TAG_IDS = Object.keys(TAGS) as CoachTag[]
 
 export interface SessionDraft {
   kind: SessionKind
@@ -30,7 +32,7 @@ export interface SessionDraft {
 export type SessionErrors = Partial<Record<keyof SessionDraft, string>>
 
 export const draftTag = (d: SessionDraft) =>
-  sessionTag({ kind: d.kind, focus: d.focus || undefined } as PlannedSession)
+  sessionTag({ kind: d.kind, focus: d.focus || undefined } as PlannedSession) as CoachTag
 
 export function sessionDraft(s: PlannedSession | null): SessionDraft {
   if (!s) return { kind: 'easy', ...TAGS.zone2, km: '', min: '', focus: '' }
@@ -45,7 +47,7 @@ export function sessionDraft(s: PlannedSession | null): SessionDraft {
 }
 
 /** A new label brings its usual words, unless the coach has written their own. */
-export function withTag(d: SessionDraft, tag: TagId, original: SessionDraft): SessionDraft {
+export function withTag(d: SessionDraft, tag: CoachTag, original: SessionDraft): SessionDraft {
   const run = tag === 'strength' || tag === 'rest' ? null : fromLabel(tag)
   const kind: SessionKind = !run
     ? (tag as 'strength' | 'rest')

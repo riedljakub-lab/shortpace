@@ -34,6 +34,7 @@ import { RunnerAvatar } from '../../ui/RunnerAvatar'
 import { Notice } from '../../ui/Notice'
 import { EmptyState, Eyebrow, HeroCard } from '../../ui/Card'
 import { familyLine } from '../../domain/familyVoice'
+import { Heatmap } from '../../ui/Heatmap'
 import { ChartCard, Legend, LegendItem } from './ChartCard'
 import {
   GapTrendChart,
@@ -73,7 +74,10 @@ export function DashboardView({
   eyebrow,
   aside,
   children,
-  titleOnPhone = true,
+  titleMenu,
+  titleHidden = false,
+  actions,
+  subject,
 }: {
   profile: Profile
   runs: readonly Run[]
@@ -84,8 +88,14 @@ export function DashboardView({
   aside?: ReactNode
   /** Shown under the page head, e.g. notices. */
   children?: ReactNode
-  /** false on the runner's own start page: the bottom navigation already says Dashboard. */
-  titleOnPhone?: boolean
+  /** Makes the title a runner switcher (coach view). */
+  titleMenu?: ReactNode
+  /** Below desktop width: the app bar and the tabs already say where you are. */
+  titleHidden?: boolean
+  /** Buttons at the right of the title (coach view). */
+  actions?: ReactNode
+  /** Whose numbers these are, named in the hero below desktop width. */
+  subject?: string
 }) {
   const colors = CHART_COLORS
   const goal = profile.goalPaceSecPerKm
@@ -148,28 +158,41 @@ export function DashboardView({
 
   return (
     <div className="flex flex-col gap-4 lg:gap-6">
-      {/* One heading row, never a second bar: centred on tablets, title left and range right on
-          desktops. Only phones keep the range stuck to the top while the charts scroll. */}
-      <div className="sticky top-0 z-20 -mx-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 bg-canvas/90 px-4 py-2 backdrop-blur sm:static sm:mx-0 sm:flex-col sm:items-center sm:bg-transparent sm:p-0 sm:backdrop-blur-none lg:flex-row lg:items-end">
-        <div
-          className={`flex min-w-0 flex-col gap-1.5 sm:max-lg:items-center sm:max-lg:text-center ${titleOnPhone ? '' : 'max-sm:sr-only'}`}
-        >
-          {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
-          <h1
-            tabIndex={-1}
-            className="font-display text-3xl font-bold tracking-tight wrap-anywhere outline-none sm:text-4xl"
-          >
-            {title}
-          </h1>
+      {/* Desktop: title left, range right. Below that the range is in the app bar; a coach keeps
+          the runner's name (stuck to the top on phones), and your own page starts with the card. */}
+      <div
+        className={
+          titleHidden
+            ? 'flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-lg:sr-only'
+            : 'flex items-center justify-between gap-x-6 gap-y-3 max-sm:sticky max-sm:top-0 max-sm:z-20 max-sm:-mx-4 max-sm:bg-canvas/90 max-sm:px-4 max-sm:py-2 max-sm:backdrop-blur lg:flex-wrap lg:items-end'
+        }
+      >
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          {eyebrow ? (
+            <div className="max-lg:hidden">
+              <Eyebrow>{eyebrow}</Eyebrow>
+            </div>
+          ) : null}
+          <div className="flex min-w-0 items-center justify-between gap-3">
+            <div className="relative flex min-w-0 items-center gap-1">
+              <h1
+                tabIndex={-1}
+                className="min-w-0 truncate font-display text-2xl font-bold tracking-tight outline-none sm:text-4xl"
+              >
+                {title}
+              </h1>
+              {titleMenu}
+            </div>
+            {actions ? <div className="flex shrink-0 gap-2 lg:gap-3">{actions}</div> : null}
+          </div>
         </div>
-        <div className="flex w-full flex-col gap-1.5 sm:w-auto sm:items-center lg:items-end">
+        <div className="flex flex-col items-end gap-1.5 max-lg:hidden">
           <Segmented
             label="Time range"
             name="range"
             options={RANGES}
             value={range}
             onChange={setRange}
-            phoneMore={['ytd', '2y', '5y']}
           />
           {firstRun !== null && firstRun > start ? (
             <p className="text-sm text-muted">
@@ -194,7 +217,12 @@ export function DashboardView({
         <div className={progress ? 'min-w-0 lg:col-span-2' : 'min-w-0 lg:col-span-3'}>
           <HeroCard
             label={`Gap to goal pace (${formatPace(goal)} /km)`}
-            eyebrow={`Gap to goal pace · ${formatPace(goal)} /km`}
+            eyebrow={
+              <>
+                {subject ? <span className="lg:hidden">{subject} · </span> : null}
+                Gap to goal pace · {formatPace(goal)} /km
+              </>
+            }
             value={gap ? Math.max(0, gap.currentSec) : '–'}
             unit={gap ? (gap.currentSec <= 0 ? 's/km · On goal pace' : 's/km slower') : undefined}
             meta={
@@ -225,6 +253,7 @@ export function DashboardView({
                 </span>
               )
             }
+            panelTone="deep"
             panel={
               <section aria-labelledby="ghost-title" className="flex flex-col gap-0.5">
                 <h2 id="ghost-title">
@@ -232,18 +261,19 @@ export function DashboardView({
                 </h2>
                 {ghost ? (
                   <>
-                    <p className="font-display text-2xl font-bold tabular-nums">
-                      {formatKm(ghost.behindKm)}{' '}
-                      <span className="font-sans text-sm font-semibold text-on-hero-muted">
-                        km behind
-                      </span>
+                    <p className="font-display text-4xl font-extrabold tracking-tight text-highlight tabular-nums">
+                      {formatDuration(ghost.yourSec)}
+                    </p>
+                    <p className="text-sm font-semibold">
+                      {ghost.fromRuns
+                        ? `${progress ? 'Your best' : 'Best'} ${ghost.distanceLabel}, estimated`
+                        : `${ghost.distanceLabel} from the starting time`}
                     </p>
                     <p
                       className="text-sm text-on-hero-muted tabular-nums"
                       title={`When the Record Ghost finishes the ${ghost.distanceLabel}, you’d be at ${formatKm(ghost.yourKmAtGhostFinish)} km. Czech national record pace, ${ghostCategory(profile.sex)}${profile.sex === 'unspecified' ? ' (neutral default)' : ''}. Reference only.`}
                     >
-                      {ghost.distanceLabel}: {formatDuration(ghost.ghostSec)} · you{' '}
-                      {formatDuration(ghost.yourSec)}
+                      {formatKm(ghost.behindKm)} km behind · record {formatDuration(ghost.ghostSec)}
                     </p>
                   </>
                 ) : (
@@ -251,7 +281,9 @@ export function DashboardView({
                 )}
               </section>
             }
-          />
+          >
+            <Heatmap runs={runs} today={today} />
+          </HeroCard>
         </div>
 
         {/* Level: the runner's own business, so not on the coach's view. */}

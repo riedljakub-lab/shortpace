@@ -166,6 +166,7 @@ export function HeroCard({
   unit,
   meta,
   panel,
+  panelTone = 'raised',
   children,
 }: {
   label: string
@@ -174,6 +175,8 @@ export function HeroCard({
   unit?: ReactNode
   meta?: ReactNode
   panel?: ReactNode
+  /** 'deep' is darker, so big vermilion text on it keeps 3:1. */
+  panelTone?: 'raised' | 'deep'
   children?: ReactNode
 }) {
   return (
@@ -202,7 +205,9 @@ export function HeroCard({
           ) : null}
         </div>
         {panel ? (
-          <div className="min-w-48 rounded-lg border border-hero-line bg-hero-raised px-4 py-3">
+          <div
+            className={`min-w-48 rounded-lg border border-hero-line px-4 py-3 ${panelTone === 'deep' ? 'bg-hero' : 'bg-hero-raised'}`}
+          >
             {panel}
           </div>
         ) : null}

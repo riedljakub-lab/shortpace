@@ -3,7 +3,15 @@
 // Rest and strength aren't runs: a quiet grey tag, no meter.
 import type { ComponentType, SVGProps } from 'react'
 import { SESSION_LABELS, type LabelId } from '../config/runTypes'
-import { BoltIcon, MountainIcon, RepeatIcon, RoadIcon, WaveIcon, WhistleIcon } from './icons'
+import {
+  BoltIcon,
+  FlagIcon,
+  MountainIcon,
+  RepeatIcon,
+  RoadIcon,
+  WaveIcon,
+  WhistleIcon,
+} from './icons'
 
 export type TagId = LabelId | 'strength' | 'rest'
 
@@ -13,10 +21,18 @@ const ICONS: Record<LabelId, ComponentType<SVGProps<SVGSVGElement>>> = {
   intervals: RepeatIcon,
   hills: MountainIcon,
   sprints: BoltIcon,
+  race: FlagIcon,
 }
 
 /** How hard each one is, out of 4. */
-const EFFORT: Record<LabelId, number> = { zone2: 1, long: 2, intervals: 3, hills: 3, sprints: 4 }
+const EFFORT: Record<LabelId, number> = {
+  zone2: 1,
+  long: 2,
+  intervals: 3,
+  hills: 3,
+  sprints: 4,
+  race: 4,
+}
 
 const NAMES = Object.fromEntries([
   ...SESSION_LABELS.map((l) => [l.id, l.name]),
