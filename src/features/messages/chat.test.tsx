@@ -157,8 +157,9 @@ describe('the badge', () => {
     unmount()
     await open(d.desk, '/coach/messages', true)
     expect(screen.getAllByRole('link', { name: 'My stats, switch to runner' })).toHaveLength(2)
-    // The bar has no icon for the section you're on, so only the bottom tab says it.
-    expect(screen.getAllByRole('link', { name: 'Messages, 3 unread' })).toHaveLength(1)
+    // Both menus say it; the bar has no icon for the section you're on.
+    expect(screen.getAllByRole('link', { name: 'Messages, 3 unread' })).toHaveLength(2)
+    expect(screen.queryByRole('link', { name: /^Go to messages/ })).not.toBeInTheDocument()
   })
 })
 

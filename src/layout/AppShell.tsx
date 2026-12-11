@@ -5,7 +5,6 @@ import { ProfileContext } from '../profile/profileContext'
 import { RunnerAvatar } from '../ui/RunnerAvatar'
 import { badge, unreadIn, useChat } from '../chat/chatContext'
 import { PendingInvite } from '../features/invite/PendingInvite'
-import { RunnerSwitch } from '../features/coach/RunnerSwitch'
 import { runnerPath, useChosenRunner } from '../features/coach/useChosenRunner'
 import { Logo } from '../ui/Logo'
 import { parseRange } from '../domain/range'
@@ -115,6 +114,34 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
       }
     />
   ) : null
+  const desktopNav = (
+    <nav aria-label="Main" className="hidden lg:block">
+      <ul className="flex gap-0.5 rounded-full border border-hairline bg-paper p-1 shadow-card">
+        {items.map((item) => (
+          <li key={item.to} className={`flex ${item.switch ? 'ml-1' : ''}`}>
+            <NavLink
+              to={item.to}
+              end={item.to === '/' || item.to === '/coach'}
+              aria-label={ariaLabel(item)}
+              className={({ isActive }) =>
+                `inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm whitespace-nowrap transition-colors ${
+                  item.switch
+                    ? 'bg-cta font-semibold text-on-cta shadow-cta hover:bg-cta-hover'
+                    : isActive
+                      ? 'bg-accent font-semibold text-on-accent'
+                      : 'font-medium text-muted hover:bg-canvas hover:text-ink'
+                }`
+              }
+            >
+              <item.Icon width={16} height={16} />
+              {item.label}
+              <UnreadBadge count={countOf(item)} onCta={item.switch} />
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
   return (
     <div className="flex min-h-svh flex-col">
       <PendingInvite />
@@ -127,11 +154,16 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
       </a>
 
       {coachBar ? (
-        <header className="sticky top-0 z-20 bg-canvas/90 backdrop-blur">
-          <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-8">
-            <RunnerSwitch chosen={chosen} />
-            <div className="flex shrink-0 items-center gap-2">
+        // Phones keep it in reach while scrolling; desktops have room, so it stays on top.
+        <header className="sticky top-0 z-20 bg-canvas/90 backdrop-blur lg:static lg:bg-transparent lg:backdrop-blur-none">
+          <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-8 lg:pt-6">
+            <Link to="/coach" aria-label="ShortPace home" className="shrink-0 rounded-md">
+              <Logo sub="Coach" compact />
+            </Link>
+            {desktopNav}
+            <div className="flex min-w-0 items-center gap-2">
               {range}
+              {/* Phones and tablets: the two other sections; desktops have the nav above. */}
               {items
                 .filter((i) => !i.switch && i.label !== here)
                 .map((i) => (
@@ -142,7 +174,7 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
                       i.label === 'Messages' && unread ? `, ${badge(unread)} unread` : ''
                     }`}
                     title={i.label}
-                    className={ROUND}
+                    className={`${ROUND} lg:hidden`}
                   >
                     <span className="relative">
                       <i.Icon width={18} height={18} />
@@ -150,21 +182,14 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
                     </span>
                   </Link>
                 ))}
-              {/* Phones and tablets switch back in the bottom tabs; desktops have none. */}
-              {items
-                .filter((i) => i.switch)
-                .map((i) => (
-                  <Link
-                    key={i.label}
-                    to={i.to}
-                    aria-label={ariaLabel(i)}
-                    className="ml-1 inline-flex min-h-10 items-center gap-1.5 rounded-full bg-cta px-4 text-sm font-semibold text-on-cta shadow-cta hover:bg-cta-hover max-lg:hidden"
-                  >
-                    <i.Icon width={16} height={16} />
-                    {i.label}
-                    <UnreadBadge count={countOf(i)} onCta />
-                  </Link>
-                ))}
+              {/* Whose pages these are. Tapping goes back to the whole squad. */}
+              <Link
+                to="/coach"
+                title="All runners"
+                className="ml-1 min-w-0 truncate rounded-md font-display text-xl font-bold tracking-tight hover:underline sm:text-2xl"
+              >
+                {runnerId ? chosen.name : 'Squad'}
+              </Link>
             </div>
           </div>
         </header>
@@ -185,34 +210,7 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
             <Logo sub={coachMode ? 'Coach' : undefined} />
           </Link>
 
-          {showNav ? (
-            <nav aria-label="Main" className="hidden lg:block">
-              <ul className="flex gap-0.5 rounded-full border border-hairline bg-paper p-1 shadow-card">
-                {items.map((item) => (
-                  <li key={item.to} className={`flex ${item.switch ? 'ml-1' : ''}`}>
-                    <NavLink
-                      to={item.to}
-                      end={item.to === '/' || item.to === '/coach'}
-                      aria-label={ariaLabel(item)}
-                      className={({ isActive }) =>
-                        `inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm whitespace-nowrap transition-colors ${
-                          item.switch
-                            ? 'bg-cta font-semibold text-on-cta shadow-cta hover:bg-cta-hover'
-                            : isActive
-                              ? 'bg-accent font-semibold text-on-accent'
-                              : 'font-medium text-muted hover:bg-canvas hover:text-ink'
-                        }`
-                      }
-                    >
-                      <item.Icon width={16} height={16} />
-                      {item.label}
-                      <UnreadBadge count={countOf(item)} onCta={item.switch} />
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          ) : null}
+          {showNav ? desktopNav : null}
 
           <div className="flex min-w-0 items-center gap-2">
             {/* Logged out: the other way in. On Log in that's a new account, anywhere else Log in. */}

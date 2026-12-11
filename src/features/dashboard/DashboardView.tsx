@@ -5,7 +5,6 @@ import {
   bucketPacePoints,
   comparablePace,
   gapByType,
-  gapSummary,
   ghostGap,
   kmByPeriod,
   longestByPeriod,
@@ -21,7 +20,6 @@ import {
   rangeStart,
   runsInRange,
   type Period,
-  type RangeId,
 } from '../../domain/range'
 import { Segmented } from '../../ui/Segmented'
 import { addDays, daysBetween, formatShortDate } from '../../domain/dates'
@@ -87,16 +85,8 @@ export function DashboardView({
   const colors = CHART_COLORS
   const goal = profile.goalPaceSecPerKm
   // The range lives in the address (?range=1y), so refresh, Back and shared links keep it.
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const range = parseRange(params.get('range'))
-  const setRange = (id: RangeId) =>
-    setParams(
-      (p) => {
-        p.set('range', id)
-        return p
-      },
-      { replace: true },
-    )
   const start = rangeStart(range, today, runs)
   const bucket = bucketFor(start, today)
   const unit = bucket === 'month' ? 'month' : 'week'
@@ -109,7 +99,15 @@ export function DashboardView({
   const ghost = ghostGap(profile, runs, today, start)
   // Climbing is judged on all your runs, so a short range doesn't change how a run counts.
   const paceOf = comparablePace(profile, runs, today)
-  const gap = gapSummary(inRange, goal, paceOf)
+  // The hero follows the range: the average over every run in it.
+  const gap = inRange.length
+    ? Math.round(inRange.reduce((sum, r) => sum + paceOf(r) - goal, 0) / inRange.length)
+    : null
+  const rangeName = RANGES.find((r) => r.id === range)?.name.toLowerCase() ?? ''
+  const since =
+    firstRun !== null && firstRun > start
+      ? ` · since ${formatShortDate(firstRun)}${firstRun.slice(0, 4) === today.slice(0, 4) ? '' : ` ${firstRun.slice(0, 4)}`}`
+      : ''
   const change = rangeChange(inRange, goal, paceOf)
   const points = bucketPacePoints(
     pacePoints(runs, goal, Infinity, paceOf).filter((p) => p.date >= start && p.date <= today),
@@ -144,8 +142,7 @@ export function DashboardView({
 
   return (
     <div className="flex flex-col gap-4 lg:gap-6">
-      {/* Desktop: title left, range right. Below that the range is in the app bar and the page
-          starts with its card. */}
+      {/* Desktop: the title. The range is in the app bar on every size. */}
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-lg:sr-only">
         <div className="flex min-w-0 flex-col gap-1.5">
           {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
@@ -160,29 +157,6 @@ export function DashboardView({
             {title}
           </h1>
         </div>
-        <div className="flex flex-col items-end gap-1.5 max-lg:hidden">
-          <Segmented
-            label="Time range"
-            name="range"
-            options={RANGES}
-            value={range}
-            onChange={setRange}
-          />
-          {firstRun !== null && firstRun > start ? (
-            <p className="text-sm text-muted">
-              {/* No level means a coach is looking, so these aren't "your" runs. */}
-              {range === 'all'
-                ? progress
-                  ? 'Since your first run'
-                  : 'Since the first run'
-                : progress
-                  ? 'Your runs start'
-                  : 'Runs start'}{' '}
-              {formatShortDate(firstRun)}
-              {firstRun.slice(0, 4) === today.slice(0, 4) ? '' : ` ${firstRun.slice(0, 4)}`}.
-            </p>
-          ) : null}
-        </div>
       </div>
       {aside}
       {children}
@@ -191,14 +165,18 @@ export function DashboardView({
         <div className="min-w-0 lg:col-span-7">
           <HeroCard
             label={`Gap to goal pace (${formatPace(goal)} /km)`}
-            eyebrow={<>Gap to goal pace · {formatPace(goal)} /km</>}
-            value={gap ? Math.max(0, gap.currentSec) : '–'}
-            unit={gap ? (gap.currentSec <= 0 ? 's/km · On goal pace' : 's/km slower') : undefined}
+            eyebrow={
+              <>
+                Gap to goal pace · {formatPace(goal)} /km · {rangeName}
+              </>
+            }
+            value={gap === null ? '–' : Math.max(0, gap)}
+            unit={gap === null ? undefined : gap <= 0 ? 's/km · On goal pace' : 's/km slower'}
             meta={
-              gap ? (
+              gap !== null ? (
                 <span>
-                  Average of the last {Math.min(5, inRange.length)}{' '}
-                  {inRange.length === 1 ? 'run' : 'runs'}
+                  Average of {inRange.length} {inRange.length === 1 ? 'run' : 'runs'}
+                  {since}
                   {typeNote ? ', adjusted for climbing' : ''}.{' '}
                   {change === null ? (
                     'Log another run to see how it moves.'

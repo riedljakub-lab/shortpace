@@ -47,11 +47,12 @@ export function LogoTile({ size = 'md' }: { size?: 'md' | 'lg' }) {
 }
 
 /** Tile + "ShortPace" in the display face. `sub` is a small line under the name. */
-export function Logo({ sub }: { sub?: string }) {
+export function Logo({ sub, compact = false }: { sub?: string; compact?: boolean }) {
   return (
     <span className="flex items-center gap-2.5 text-ink">
       <LogoTile />
-      <span className="min-w-0 max-[359px]:sr-only">
+      {/* compact: only the tile on phones, where the bar needs the room. */}
+      <span className={`min-w-0 ${compact ? 'max-sm:sr-only' : 'max-[359px]:sr-only'}`}>
         <span className="block font-display text-xl leading-6 font-extrabold tracking-tight">
           ShortPace
         </span>
