@@ -62,7 +62,7 @@ export function EffortPicker({
         </p>
       ) : (
         <p id="run-effort-hint" className="text-sm text-muted">
-          {picked ? WORDS[picked - 1] : '1 very easy · 5 all-out'}
+          {picked ? WORDS[picked - 1] : 'From very easy to all-out'}
         </p>
       )}
     </fieldset>
