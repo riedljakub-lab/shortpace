@@ -7,13 +7,12 @@ import { useLoad } from '../../data/useLoad'
 import { runnerOverview } from '../../domain/coachOverview'
 import { formatPace } from '../../domain/pace'
 import { CARD, EmptyState, PageHead } from '../../ui/Card'
-import { SelectField } from '../../ui/form'
-import { ChevronRightIcon, PeopleIcon } from '../../ui/icons'
+import { ChevronRightIcon, DistanceIcon, PeopleIcon } from '../../ui/icons'
 import { RunnerAvatar } from '../../ui/RunnerAvatar'
 import { CoachError, CoachLoading } from './CoachLoad'
 
 const CHIP =
-  'min-h-9 rounded-full border border-control px-3.5 text-sm font-semibold hover:bg-accent-soft aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent'
+  'inline-flex min-h-10 items-center gap-2 rounded-full border border-control px-3.5 text-sm font-semibold hover:bg-accent-soft aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent'
 
 /**
  * The start of the coach's Plan tab: everyone's goal and how well they kept the plan, filtered by
@@ -24,16 +23,8 @@ export function TraineesPage() {
   const desk = source.coach as CoachDesk // CoachOnly guards these screens
   const { data, failed, reload } = useLoad('squad-plans', () => desk.overview())
   const [distance, setDistance] = useState<DistanceClassId | ''>('')
-  // Empty: everyone. Otherwise only the runners picked.
-  const [people, setPeople] = useState<string[]>([])
   const rows = (data ?? []).map((d) => ({ ...d, kept: runnerOverview(d).kept }))
-  const shown = rows.filter(
-    (r) =>
-      (!distance || r.profile.distanceClass === distance) &&
-      (!people.length || people.includes(r.trainee.id)),
-  )
-  const toggle = (id: string) =>
-    setPeople((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
+  const shown = rows.filter((r) => !distance || r.profile.distanceClass === distance)
 
   return (
     <section className="flex flex-col gap-6">
@@ -58,44 +49,27 @@ export function TraineesPage() {
       ) : null}
       {data?.length ? (
         <>
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-            <SelectField
-              id="plan-distance"
-              label="Distance"
-              value={distance}
-              onChange={(e) => setDistance(e.target.value as DistanceClassId | '')}
-            >
-              <option value="">All distances</option>
-              {DISTANCE_CLASSES.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.label}
-                </option>
-              ))}
-            </SelectField>
-            <fieldset className="flex min-w-0 flex-col gap-1">
-              <legend className="mb-1 text-sm font-semibold">Runners</legend>
-              <div className="flex flex-wrap gap-2">
+          {/* Goals as icons: a ring that fills up with the distance. Each shows how many runners. */}
+          <div role="group" aria-label="Goal" className="flex flex-wrap gap-2">
+            {[{ id: '' as const, label: 'All goals', km: 0 }, ...DISTANCE_CLASSES].map((d) => {
+              const count = d.id
+                ? rows.filter((r) => r.profile.distanceClass === d.id).length
+                : rows.length
+              return (
                 <button
+                  key={d.id || 'all'}
                   type="button"
-                  aria-pressed={!people.length}
-                  onClick={() => setPeople([])}
+                  aria-pressed={distance === d.id}
+                  aria-label={`${d.label}, ${count} ${count === 1 ? 'runner' : 'runners'}`}
+                  onClick={() => setDistance(d.id)}
                   className={CHIP}
                 >
-                  Everyone
+                  {d.id ? <DistanceIcon km={d.km} width={18} height={18} /> : null}
+                  {d.label}
+                  <span className="font-normal opacity-70 tabular-nums">{count}</span>
                 </button>
-                {rows.map((r) => (
-                  <button
-                    key={r.trainee.id}
-                    type="button"
-                    aria-pressed={people.includes(r.trainee.id)}
-                    onClick={() => toggle(r.trainee.id)}
-                    className={CHIP}
-                  >
-                    {r.trainee.nickname}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
+              )
+            })}
           </div>
 
           {shown.length ? (
@@ -162,7 +136,7 @@ export function TraineesPage() {
               })}
             </ul>
           ) : (
-            <p className="text-muted">Nobody matches. Try another distance or more runners.</p>
+            <p className="text-muted">Nobody has this goal yet.</p>
           )}
         </>
       ) : null}

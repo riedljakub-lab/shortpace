@@ -309,16 +309,15 @@ describe('whose plan (the Plan tab)', () => {
     expect(anna).toHaveTextContent('Plan kept · 4 weeks')
     expect(anna).toHaveTextContent(/\d+ %/)
   })
-  it('filters by distance and by runner', async () => {
+  it('filters by goal', async () => {
     open('/coach/plan', squad())
     await screen.findByRole('list', { name: 'Your trainees' })
     expect(cards()).toHaveLength(2)
-    fireEvent.change(screen.getByLabelText('Distance'), { target: { value: 'marathon' } })
+    const goals = screen.getByRole('group', { name: 'Goal' })
+    expect(within(goals).getByRole('button', { name: 'Marathon, 1 runner' })).toBeInTheDocument()
+    fireEvent.click(within(goals).getByRole('button', { name: 'Marathon, 1 runner' }))
     expect(cards().map((c) => c.getAttribute('href'))).toEqual(['/coach/plan/Bob'])
-    fireEvent.change(screen.getByLabelText('Distance'), { target: { value: '' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Anna' }))
-    expect(cards().map((c) => c.getAttribute('href'))).toEqual(['/coach/plan/Anna'])
-    fireEvent.click(screen.getByRole('button', { name: 'Everyone' }))
+    fireEvent.click(within(goals).getByRole('button', { name: 'All goals, 2 runners' }))
     expect(cards()).toHaveLength(2)
   })
   it('says so when there are none', async () => {
