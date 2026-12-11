@@ -93,7 +93,6 @@ function Squad({ data }: { data: RunnerData[] }) {
     : rows.map((r) => r.overview)
   const squad = squadWeek(picked, today)
   const week = squad.days.slice(7)
-  const ran = (d: (typeof squad.days)[number]) => d.easy + d.long + d.hard
   const longest = rows.reduce<{ name: string; km: number; date: string; type: string } | null>(
     (best, r) => {
       const run = picked[rows.indexOf(r)]?.longest
@@ -230,13 +229,18 @@ function Squad({ data }: { data: RunnerData[] }) {
                 </div>
               ))}
             </dl>
+            {/* Activities, not km: how many runs the squad logged each day against the plan. */}
             <TrendLine
-              label={`Squad km per day: ${week
-                .slice(0, todayIndex + 1)
-                .map((d, i) => `${WEEKDAY_SHORT[i]} ${Math.round(ran(d) * 10) / 10} km`)
+              label={`Squad runs per day, logged of planned: ${week
+                .map((d, i) =>
+                  i <= todayIndex
+                    ? `${WEEKDAY_SHORT[i]} ${d.runs} of ${d.dueRuns}`
+                    : `${WEEKDAY_SHORT[i]} ${d.dueRuns} planned`,
+                )
                 .join(', ')}`}
-              values={week.map((d, i) => (i <= todayIndex ? Math.round(ran(d) * 10) / 10 : null))}
-              plan={week.map((d) => d.planned)}
+              values={week.map((d, i) => (i <= todayIndex ? d.runs : null))}
+              plan={week.map((d) => d.dueRuns)}
+              planAll
               labels={WEEKDAY_SHORT}
               today={todayIndex}
               now={back === 0}
@@ -251,9 +255,11 @@ function Squad({ data }: { data: RunnerData[] }) {
                 runs: r.runs,
                 planned: plannedRunDays(r.weeks, r.profile.classChosenOn),
               })),
-              today,
+              realToday,
             )}
-            today={today}
+            icons={false}
+            missedLabel="Under half ran"
+            today={realToday}
             subtitle="Whole squad · last 12 weeks"
           />
         </div>

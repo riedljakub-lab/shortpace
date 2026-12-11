@@ -35,16 +35,22 @@ export function Heatmap({
   weeks,
   today,
   subtitle,
+  icons = true,
+  missedLabel = 'Missed',
 }: {
   weeks: readonly HeatDay[][]
   today: string
   subtitle: string
+  /** One runner: what was run, as icons. A squad is colour only. */
+  icons?: boolean
+  /** What vermilion means here. */
+  missedLabel?: string
 }) {
   const days = weeks.flat()
   const ran = days.filter((d) => typeof d.value === 'number' && d.value > 0).length
   const missed = days.filter((d) => d.value === 'm').length
   // Only the kinds that are on the map go in the legend, in the usual order.
-  const kinds = SESSION_LABELS.filter((l) => days.some((d) => d.tag === l.id))
+  const kinds = icons ? SESSION_LABELS.filter((l) => days.some((d) => d.tag === l.id)) : []
   return (
     <Card
       title="Consistency"
@@ -73,7 +79,7 @@ export function Heatmap({
         </div>
         <div
           role="img"
-          aria-label={`Training days, last ${weeks.length} weeks: ${ran} run days, ${missed} missed`}
+          aria-label={`Training days, last ${weeks.length} weeks: ${ran} run days, ${missed} ${missedLabel.toLowerCase()}`}
           className="col-start-2 grid grid-flow-col grid-rows-7 gap-1"
           style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}
         >
@@ -81,14 +87,18 @@ export function Heatmap({
             <span
               key={d.date}
               title={`${formatShortDate(d.date)}${
-                d.value === 'm' ? ': missed' : d.tag ? `: ${NAME[d.tag]}` : ''
+                d.value === 'm'
+                  ? `: ${missedLabel.toLowerCase()}`
+                  : icons && d.tag
+                    ? `: ${NAME[d.tag]}`
+                    : ''
               }`}
               data-value={d.value}
               className={`flex aspect-square items-center justify-center rounded-[5px] ${fill(d.value)} ${
                 typeof d.value === 'number' ? ICON_ON[d.value] : ''
               } ${d.date === today ? 'outline-2 outline-offset-2 outline-highlight' : ''}`}
             >
-              {d.tag ? <TagIcon id={d.tag} size="62%" /> : null}
+              {icons && d.tag ? <TagIcon id={d.tag} size="62%" /> : null}
             </span>
           ))}
         </div>
@@ -97,7 +107,7 @@ export function Heatmap({
           <span className="flex min-w-0 items-center gap-2.5">
             <span className="flex items-center gap-1">
               <i aria-hidden="true" className={`size-2.5 rounded-[3px] ${MISSED}`} />
-              <span className="max-sm:sr-only">Missed</span>
+              <span className={icons ? 'max-sm:sr-only' : undefined}>{missedLabel}</span>
             </span>
             {kinds.map((k) => (
               <span key={k.id} title={k.name} className="flex items-center gap-1 text-ink">

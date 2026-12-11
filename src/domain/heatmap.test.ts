@@ -62,6 +62,23 @@ describe('squadHeatmap', () => {
     expect(squad[0]?.[1]?.value).toBe('m')
   })
 
+  it('turns vermilion when fewer than half of those due ran', () => {
+    const day = '2026-12-07'
+    const due = new Set([day])
+    const of = (ran: number, planned: number) =>
+      squadHeatmap(
+        Array.from({ length: planned }, (_, i) => ({
+          runs: i < ran ? [run(day, 30)] : [],
+          planned: due,
+        })),
+        today,
+        1,
+      )[0]?.[0]?.value
+    expect(of(1, 3)).toBe('m')
+    expect(of(1, 2)).toBe(2)
+    expect(of(3, 3)).toBe(4)
+  })
+
   it('names the session most of the squad ran that day', () => {
     const day = '2026-12-07'
     const mixed = squadHeatmap(

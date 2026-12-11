@@ -125,6 +125,7 @@ export function TrendLine({
   labels,
   today,
   now = true,
+  planAll = false,
   label,
   height = 180,
   doneLabel = 'Logged',
@@ -136,6 +137,8 @@ export function TrendLine({
   today: number
   /** false: a week that is over, so no day is called Today. */
   now?: boolean
+  /** Draw the plan as its own line over every day, not only the days ahead. */
+  planAll?: boolean
   label: string
   height?: number
   doneLabel?: string
@@ -165,7 +168,8 @@ export function TrendLine({
   const ahead: string[] = []
   values.forEach((v, i) => {
     if (i <= today && v != null) done.push(`${x(i)},${y(v)}`)
-    if (i >= today) ahead.push(`${x(i)},${y(i === today ? (v ?? 0) : (plan[i] ?? 0))}`)
+    if (planAll) ahead.push(`${x(i)},${y(plan[i] ?? 0)}`)
+    else if (i >= today) ahead.push(`${x(i)},${y(i === today ? (v ?? 0) : (plan[i] ?? 0))}`)
   })
   return (
     <figure ref={box}>

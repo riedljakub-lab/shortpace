@@ -23,6 +23,10 @@ export interface DayLoad {
   planned: number
   /** The plan has a run that day. */
   due: boolean
+  /** Runs logged that day. */
+  runs: number
+  /** Runners the plan had running that day (0 or 1 for one runner). */
+  dueRuns: number
 }
 
 export interface RunnerOverview {
@@ -116,6 +120,8 @@ export function runnerOverview(input: OverviewInput): RunnerOverview {
       hard: km(on.filter((r) => r.type === 'fast' || r.type === 'race')),
       planned: due ? (day.session.targetKm ?? 0) : 0,
       due,
+      runs: on.length,
+      dueRuns: due ? 1 : 0,
     }
   })
   const week = between(monday, today)
@@ -174,6 +180,8 @@ export function squadWeek(overviews: readonly RunnerOverview[], today: string) {
         hard: of((d) => d.hard),
         planned: ahead ? of((d) => d.planned) : 0,
         due: overviews.some((o) => o.days[i]?.due),
+        runs: of((d) => d.runs),
+        dueRuns: of((d) => d.dueRuns),
       }
     }),
   }

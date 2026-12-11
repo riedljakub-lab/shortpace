@@ -103,6 +103,10 @@ describe('coach dashboard', () => {
     expect(screen.getByRole('region', { name: 'Consistency' })).toHaveTextContent(
       'Whole squad · last 12 weeks',
     )
+    // Activities, not km: runs logged against runs planned.
+    expect(within(hero).getAllByRole('img')[0]).toHaveAccessibleName(
+      /^Squad runs per day, logged of planned: Mon 1 of \d+, Tue 1 of \d+, Wed 0 of \d+/,
+    )
     expect(
       within(screen.getByRole('region', { name: 'Km by session' })).getByRole('img'),
     ).toHaveAccessibleName(/Mon 30 Nov 7.5 km, Tue 1 Dec 12 km/)

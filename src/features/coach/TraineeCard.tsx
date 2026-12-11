@@ -48,7 +48,11 @@ export function TraineeCard({
   const { thisWeek, attention, lastRun } = overview
   const km = formatKm(Math.round(thisWeek.km * 10) / 10)
   return (
-    <article aria-label={trainee.nickname} className={`${CARD} flex h-full flex-col gap-4 p-5`}>
+    // The whole card opens their dashboard; Message and Open plan sit above that link.
+    <article
+      aria-label={trainee.nickname}
+      className={`${CARD} relative flex h-full flex-col gap-4 p-5 transition-shadow hover:shadow-hero`}
+    >
       <div className="flex items-center gap-3">
         <RunnerAvatar
           runner={trainee.look.runner}
@@ -60,7 +64,10 @@ export function TraineeCard({
         />
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-lg font-semibold">
-            <Link to={`/coach/runner/${trainee.id}`} className="underline-offset-4 hover:underline">
+            <Link
+              to={`/coach/runner/${trainee.id}`}
+              className="rounded-md after:absolute after:inset-0 after:rounded-xl"
+            >
               {trainee.nickname}
             </Link>
           </h3>
@@ -98,7 +105,7 @@ export function TraineeCard({
           <p key={a.kind}>{reason(a)}</p>
         ))}
       </div>
-      <div className="mt-auto flex gap-2">
+      <div className="relative z-10 mt-auto flex gap-2">
         <Link
           to={chat}
           aria-label={`Message ${trainee.nickname}`}

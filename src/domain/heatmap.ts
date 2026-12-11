@@ -74,7 +74,10 @@ export function heatmapWeeks(
   )
 }
 
-/** A squad: darker when more of the runners ran. Missed: someone was due and nobody ran. */
+/**
+ * A squad: darker when more of the runners ran. Vermilion when the day went badly: runners were
+ * due and fewer than half of them ran.
+ */
 export function squadHeatmap(
   runners: readonly { runs: readonly HeatRun[]; planned: ReadonlySet<string> }[],
   today: string,
@@ -86,8 +89,10 @@ export function squadHeatmap(
     weeks,
     (date) => {
       const ran = ranOn.filter((days) => days.has(date)).length
-      if (ran) return Math.ceil((ran / runners.length) * 4) as 1 | 2 | 3 | 4
-      return date < today && runners.some((r) => r.planned.has(date)) ? 'm' : 0
+      const due = runners.filter((r) => r.planned.has(date))
+      const dueRan = due.filter((r) => ranOn[runners.indexOf(r)]?.has(date)).length
+      if (date < today && due.length && dueRan * 2 < due.length) return 'm'
+      return ran ? (Math.ceil((ran / runners.length) * 4) as 1 | 2 | 3 | 4) : 0
     },
     (date) => mostRun(runners.flatMap((r) => r.runs.filter((run) => run.date === date))),
   )
