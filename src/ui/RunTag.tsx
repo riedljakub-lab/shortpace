@@ -6,17 +6,17 @@ import { SESSION_LABELS, type LabelId } from '../config/runTypes'
 import {
   BoltIcon,
   FlagIcon,
+  HeartPulseIcon,
   MountainIcon,
   RepeatIcon,
   RoadIcon,
-  WaveIcon,
   WhistleIcon,
 } from './icons'
 
 export type TagId = LabelId | 'strength' | 'rest'
 
 const ICONS: Record<LabelId, ComponentType<SVGProps<SVGSVGElement>>> = {
-  zone2: WaveIcon,
+  zone2: HeartPulseIcon,
   long: RoadIcon,
   intervals: RepeatIcon,
   hills: MountainIcon,

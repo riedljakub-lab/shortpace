@@ -69,11 +69,12 @@ export function ShopIcon(props: IconProps) {
   )
 }
 
-/** Zone 2: an easy wave. */
-export function WaveIcon(props: IconProps) {
+/** Zone 2: a heart-rate zone, so a heart with a calm pulse. */
+export function HeartPulseIcon(props: IconProps) {
   return (
     <Icon {...props}>
-      <path d="M2 12c2.5-4 4.5-4 7 0s4.5 4 7 0 4.5-4 6-1" />
+      <path d="M12 20.5 4.6 13.3a4.7 4.7 0 0 1 7.4-5.9 4.7 4.7 0 0 1 7.4 5.9Z" />
+      <path d="M8 13h2l1-2 2 4 1-2h2" />
     </Icon>
   )
 }
