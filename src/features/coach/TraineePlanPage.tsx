@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import type { CoachDesk } from '../../data/coachDesk'
+import type { CoachDesk, SessionEdit } from '../../data/coachDesk'
 import { useChat } from '../../chat/chatContext'
 import { useData } from '../../data/dataContext'
 import { weekPlanFor } from '../../data/ledger'
@@ -31,7 +31,15 @@ import { CoachError, CoachLoading } from './CoachLoad'
 import { RunnerSwitch } from './RunnerSwitch'
 import { END_WARNING } from '../invite/code'
 import { SessionEditor } from './SessionEditor'
+import { MonthGrid } from './MonthGrid'
+import { weeksOfMonth } from '../../domain/month'
+import { Segmented } from '../../ui/Segmented'
 import { useLoad } from '../../data/useLoad'
+
+const VIEWS = [
+  { id: 'week', label: 'Week' },
+  { id: 'month', label: 'Month' },
+] as const
 
 /** Another trainee is another page: no open editor or message may carry over. */
 export function TraineePlanPage() {
@@ -59,6 +67,9 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
   const [starting, setStarting] = useState(false)
   const busy = useRef(false)
   const today = todayIso()
+  const [view, setView] = useState<'week' | 'month'>('week')
+  const [month, setMonth] = useState(() => `${today.slice(0, 7)}-01`)
+  const [picked, setPicked] = useState<string | null>(null)
 
   const back = (
     <Link to="/coach" className="font-semibold text-accent underline-offset-4 hover:underline">
@@ -79,17 +90,30 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
     )
   }
 
-  const weekOf = addDays(mondayOf(today), ahead * 7)
-  const plan = weekPlanFor(data.weeks, {
-    profile: data.profile,
-    weekOf,
-    longestRecentKm: longestRecentKm({
-      profile: data.profile,
-      runs: data.runs,
-      onDate: ahead === 0 ? today : weekOf,
-    }),
-  })
+  const { profile, runs, weeks } = data
+  // A future week is built on the fitness they have now, not on an empty month before it.
+  const longest = longestRecentKm({ profile, runs, onDate: today })
+  const planOf = (weekOf: string) =>
+    weekPlanFor(weeks, { profile, weekOf, longestRecentKm: longest })
+  const plan = planOf(addDays(mondayOf(today), ahead * 7))
   const weekId = plan.id
+
+  const monthDays = view === 'month' ? weeksOfMonth(month).flatMap((m) => planOf(m).days) : []
+  const pickedDay = monthDays.find((d) => d.date === picked)
+
+  /** The stored week's id. A week that was only a preview is stored first, on the first save. */
+  async function weekIdFor(date: string): Promise<string | null> {
+    const week = planOf(mondayOf(date))
+    if (week.id) return week.id
+    if (!(await desk.prepareWeek(traineeId, week))) return null
+    const fresh = await desk.plan(traineeId)
+    return fresh?.weeks.find((w) => w.startDate === week.startDate)?.id ?? null
+  }
+  async function saveOn(date: string, session: SessionEdit | null) {
+    const id = await weekIdFor(date).catch(() => null)
+    if (!id) return false
+    return session ? desk.saveSession(id, date, session) : desk.removeSession(id, date)
+  }
 
   function goTo(week: number) {
     setAhead(week)
@@ -135,6 +159,7 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
     const ok = await action
     if (ok) {
       setEditing(null)
+      setPicked(null)
       setMessage({ tone: 'info', text: done })
       reload()
     }
@@ -178,101 +203,161 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
         ) : null}
       </div>
 
-      {ahead === 0 ? <RunnerWeek plan={plan} runs={data.runs} today={today} /> : null}
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold">Week {plan.weekNumber}</h2>
-          <p className="text-sm text-muted">
-            {formatShortDate(plan.startDate)} – {formatShortDate(addDays(plan.startDate, 6))}
-            {ahead === 0 ? ' · this week' : ''}
-            {weekId ? '' : ' · preview'}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => goTo(ahead - 1)}
-            disabled={ahead === 0}
-          >
-            Previous
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => goTo(ahead + 1)}
-            disabled={ahead === MAX_WEEKS_AHEAD}
-          >
-            Next week
-          </Button>
-        </div>
-      </div>
+      <Segmented
+        size="sm"
+        label="Plan shown"
+        name="plan-view"
+        options={VIEWS}
+        value={view}
+        onChange={(id) => {
+          setView(id)
+          setEditing(null)
+          setPicked(null)
+          setMessage(null)
+        }}
+      />
 
       <div role="status">
         {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
       </div>
-      {weekId ? null : (
-        <div className="flex flex-col gap-3 rounded-xl border border-hairline bg-surface shadow-card p-4">
-          <p className="wrap-anywhere">
-            This week is only a preview. Once you start editing it, it stays as you leave it, even
-            if {data.trainee.nickname} changes their run days.
-          </p>
-          <div>
-            <Button variant="cta" onClick={() => void startEditing()} disabled={starting}>
-              {starting ? 'One moment…' : 'Start editing this week'}
-            </Button>
-          </div>
-        </div>
-      )}
 
-      <ol aria-label={`Week ${plan.weekNumber} sessions`} className="flex flex-col gap-3">
-        {plan.days.map((day) => {
-          const { session } = day
-          const when = formatShortDate(day.date)
-          const past = day.date < today
-          return (
-            <li key={day.date} aria-current={day.date === today ? 'date' : undefined}>
-              <SessionRow
-                today={day.date === today}
-                past={past}
-                tag={sessionTag(session)}
-                date={day.date}
-                title={session.title}
-                km={session.targetKm === undefined ? undefined : formatKm(session.targetKm)}
-                time={session.targetMin === undefined ? undefined : minutesText(session.targetMin)}
-                note={session.detail}
-                coach={day.editedByCoach ? 'Set by coach' : null}
+      {view === 'month' ? (
+        <>
+          <MonthGrid
+            month={month}
+            days={monthDays}
+            today={today}
+            selected={picked}
+            onMonth={(m) => {
+              setMonth(m)
+              setPicked(null)
+              setMessage(null)
+            }}
+            onSelect={(date) => {
+              setPicked(date)
+              setMessage(null)
+            }}
+          />
+          {pickedDay ? (
+            <SessionEditor
+              key={pickedDay.date}
+              day={formatShortDate(pickedDay.date)}
+              session={pickedDay.free ? null : pickedDay.session}
+              onSave={(s) =>
+                change(saveOn(pickedDay.date, s), `Saved ${formatShortDate(pickedDay.date)}.`)
+              }
+              onRemove={() =>
+                change(
+                  saveOn(pickedDay.date, null),
+                  `${formatShortDate(pickedDay.date)} is a free day now.`,
+                )
+              }
+              onCancel={() => setPicked(null)}
+            />
+          ) : (
+            <p className="text-sm text-muted">Tap a day from today on to edit it.</p>
+          )}
+        </>
+      ) : (
+        <>
+          {ahead === 0 ? <RunnerWeek plan={plan} runs={data.runs} today={today} /> : null}
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold">Week {plan.weekNumber}</h2>
+              <p className="text-sm text-muted">
+                {formatShortDate(plan.startDate)} – {formatShortDate(addDays(plan.startDate, 6))}
+                {ahead === 0 ? ' · this week' : ''}
+                {weekId ? '' : ' · preview'}
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => goTo(ahead - 1)}
+                disabled={ahead === 0}
               >
-                {weekId && !past && editing !== day.date ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    aria-label={`${day.free ? 'Add a session on' : 'Edit'} ${when}`}
-                    onClick={() => {
-                      setEditing(day.date)
-                      setMessage(null)
-                    }}
+                Previous
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => goTo(ahead + 1)}
+                disabled={ahead === MAX_WEEKS_AHEAD}
+              >
+                Next week
+              </Button>
+            </div>
+          </div>
+
+          {weekId ? null : (
+            <div className="flex flex-col gap-3 rounded-xl border border-hairline bg-surface shadow-card p-4">
+              <p className="wrap-anywhere">
+                This week is only a preview. Once you start editing it, it stays as you leave it,
+                even if {data.trainee.nickname} changes their run days.
+              </p>
+              <div>
+                <Button variant="cta" onClick={() => void startEditing()} disabled={starting}>
+                  {starting ? 'One moment…' : 'Start editing this week'}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          <ol aria-label={`Week ${plan.weekNumber} sessions`} className="flex flex-col gap-3">
+            {plan.days.map((day) => {
+              const { session } = day
+              const when = formatShortDate(day.date)
+              const past = day.date < today
+              return (
+                <li key={day.date} aria-current={day.date === today ? 'date' : undefined}>
+                  <SessionRow
+                    today={day.date === today}
+                    past={past}
+                    tag={sessionTag(session)}
+                    date={day.date}
+                    title={session.title}
+                    km={session.targetKm === undefined ? undefined : formatKm(session.targetKm)}
+                    time={
+                      session.targetMin === undefined ? undefined : minutesText(session.targetMin)
+                    }
+                    note={session.detail}
+                    coach={day.editedByCoach ? 'Set by coach' : null}
                   >
-                    {day.free ? 'Add' : 'Edit'}
-                  </Button>
-                ) : null}
-              </SessionRow>
-              {weekId && editing === day.date ? (
-                <SessionEditor
-                  day={when}
-                  session={day.free ? null : session}
-                  onSave={(s) => change(desk.saveSession(weekId, day.date, s), `Saved ${when}.`)}
-                  onRemove={() =>
-                    change(desk.removeSession(weekId, day.date), `${when} is a free day now.`)
-                  }
-                  onCancel={() => setEditing(null)}
-                />
-              ) : null}
-            </li>
-          )
-        })}
-      </ol>
+                    {weekId && !past && editing !== day.date ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        aria-label={`${day.free ? 'Add a session on' : 'Edit'} ${when}`}
+                        onClick={() => {
+                          setEditing(day.date)
+                          setMessage(null)
+                        }}
+                      >
+                        {day.free ? 'Add' : 'Edit'}
+                      </Button>
+                    ) : null}
+                  </SessionRow>
+                  {weekId && editing === day.date ? (
+                    <SessionEditor
+                      day={when}
+                      session={day.free ? null : session}
+                      onSave={(s) =>
+                        change(desk.saveSession(weekId, day.date, s), `Saved ${when}.`)
+                      }
+                      onRemove={() =>
+                        change(desk.removeSession(weekId, day.date), `${when} is a free day now.`)
+                      }
+                      onCancel={() => setEditing(null)}
+                    />
+                  ) : null}
+                </li>
+              )
+            })}
+          </ol>
+        </>
+      )}
 
       {source.invites ? (
         <div className="border-t border-line pt-6">

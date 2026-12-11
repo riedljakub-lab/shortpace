@@ -5,8 +5,8 @@ import { formatKm } from '../../domain/pace'
 import type { DayPlan, PlannedSession, SessionKind } from '../../domain/plan'
 import type { Run } from '../../domain/types'
 
-/** How far ahead a runner can look and a coach can edit (also checked in the database). */
-export const MAX_WEEKS_AHEAD = 4
+/** How far ahead a runner can look and a coach can plan (also checked in the database). */
+export const MAX_WEEKS_AHEAD = 52
 
 /** "11 km", "40 min", "11 km · 60 min", or '' for rest days. */
 export function sessionTarget(session: PlannedSession): string {

@@ -42,6 +42,19 @@ const NAMES = Object.fromEntries([
 
 const isRun = (id: TagId): id is LabelId => id !== 'strength' && id !== 'rest'
 
+/** Just the icon, for tight places like a month grid. Nothing for rest. */
+export function TagIcon({ id }: { id: TagId }) {
+  const Icon = isRun(id) ? ICONS[id] : null
+  if (id === 'rest') return null
+  return Icon ? (
+    <Icon width={16} height={16} aria-hidden="true" className="text-danger" />
+  ) : (
+    <span aria-hidden="true" className="text-xs font-bold text-muted">
+      S
+    </span>
+  )
+}
+
 function Meter({ level, on }: { level: number; on: boolean }) {
   return (
     <span aria-hidden="true" className="flex h-4 shrink-0 items-end gap-0.5">
