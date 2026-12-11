@@ -34,6 +34,15 @@ export function isCalendarDate(value: unknown): value is string {
   return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d
 }
 
+/** The ISO week number of the year: week 1 holds the first Thursday. */
+export function isoWeek(date: string): number {
+  const day = new Date(`${date}T00:00:00Z`)
+  // The Thursday of the same week decides which year the week belongs to.
+  day.setUTCDate(day.getUTCDate() + 3 - ((day.getUTCDay() + 6) % 7))
+  const jan1 = Date.UTC(day.getUTCFullYear(), 0, 1)
+  return Math.floor((day.getTime() - jan1) / (7 * 86_400_000)) + 1
+}
+
 /** Today's local date as YYYY-MM-DD. */
 export function todayIso(now: Date = new Date()): string {
   const y = now.getFullYear()

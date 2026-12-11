@@ -266,44 +266,111 @@ export function TrendLine({
   )
 }
 
-/** Simple bars, e.g. km per week. Darker is more; the numbers are read aloud. */
-export function WeekBars({
-  bars,
+export type BarDay = {
+  /** One letter under the bar. */
+  label: string
+  /** Read aloud and shown on hover. */
+  full: string
+  easy: number
+  long: number
+  hard: number
+  planned: number
+  today?: boolean
+  ahead?: boolean
+}
+
+const SEGMENTS = [
+  { id: 'easy', name: 'Zone 2', fill: 'bg-chart-easy' },
+  { id: 'long', name: 'Long', fill: 'bg-chart-long' },
+  { id: 'hard', name: 'Hard', fill: 'bg-chart-hard' },
+] as const
+
+/**
+ * Km per day, stacked by how hard, with the average so far as a dashed line. Days ahead show the
+ * plan as outlines. Every bar is also read aloud.
+ */
+export function DayBars({
+  days,
   label,
-  height = 64,
-  unit = 'km',
+  height = 160,
 }: {
-  bars: { label: string; value: number; current?: boolean }[]
+  days: readonly BarDay[]
   label: string
   height?: number
-  unit?: string
 }) {
-  const max = Math.max(...bars.map((b) => b.value), 1)
+  const ran = (d: BarDay) => d.easy + d.long + d.hard
+  const total = (d: BarDay) => (d.ahead ? d.planned : ran(d))
+  const max = Math.max(...days.map(total), 1)
+  const px = (v: number) => Math.max(4, Math.round((v / max) * (height - 8)))
+  const done = days.filter((d) => !d.ahead)
+  const avg = done.length ? done.reduce((s, d) => s + ran(d), 0) / done.length : 0
+  const km = (v: number) => Math.round(v * 10) / 10
   return (
-    <figure className="flex flex-col gap-1.5">
+    <figure className="flex min-w-0 flex-col gap-3">
+      <figcaption className="flex flex-wrap items-center gap-4 text-xs text-muted">
+        {SEGMENTS.map((s) => (
+          <span key={s.id} className="inline-flex items-center gap-1.5">
+            <span aria-hidden="true" className={`size-2.5 rounded-[3px] ${s.fill}`} />
+            {s.name}
+          </span>
+        ))}
+      </figcaption>
       <div
         role="img"
-        aria-label={`${label}: ${bars.map((b) => `${b.label} ${b.value} ${unit}`).join(', ')}`}
-        className="grid auto-cols-fr grid-flow-col items-end gap-1.5 border-b border-line"
+        aria-label={`${label}. ${days
+          .map((d) => `${d.full} ${km(total(d))} km${d.ahead ? ' planned' : ''}`)
+          .join(', ')}`}
+        className="relative grid auto-cols-fr grid-flow-col items-end gap-1 border-b border-line sm:gap-1.5"
         style={{ height }}
       >
-        {bars.map((b) => (
+        {days.map((d) => (
           <span
-            key={b.label}
-            className={`block rounded-t-sm ${b.value ? (b.current ? 'bg-chart-hard' : 'bg-chart-long') : 'bg-line'}`}
-            style={{
-              height: b.value ? Math.max(4, Math.round((b.value / max) * (height - 4))) : 3,
-            }}
-          />
+            key={d.full}
+            title={`${d.full}: ${km(total(d))} km${d.ahead ? ' planned' : ''}`}
+            className="flex h-full flex-col-reverse gap-0.5"
+          >
+            {!total(d) ? (
+              <span className="h-1 rounded-sm bg-line" />
+            ) : d.ahead ? (
+              <span
+                className="rounded-sm border-[1.5px] border-dashed border-control"
+                style={{ height: px(d.planned) }}
+              />
+            ) : (
+              SEGMENTS.map((s) =>
+                d[s.id] ? (
+                  <span
+                    key={s.id}
+                    className={`rounded-sm ${s.fill}`}
+                    style={{ height: px(d[s.id]) }}
+                  />
+                ) : null,
+              )
+            )}
+          </span>
         ))}
+        {avg ? (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 border-t-[1.5px] border-dashed border-chart-grid"
+            style={{ bottom: px(avg) }}
+          >
+            <span className="absolute right-0 bottom-0.5 text-[11px] text-muted">
+              avg {Math.round(avg)} km
+            </span>
+          </span>
+        ) : null}
       </div>
       <div
         aria-hidden="true"
-        className="grid auto-cols-fr grid-flow-col gap-1.5 text-center text-xs text-muted tabular-nums"
+        className="grid auto-cols-fr grid-flow-col gap-1 text-center text-xs text-muted sm:gap-1.5"
       >
-        {bars.map((b) => (
-          <span key={b.label} className={b.current ? 'font-bold text-ink' : undefined}>
-            {b.value}
+        {days.map((d) => (
+          <span key={d.full} className={d.today ? 'font-bold text-ink' : undefined}>
+            {d.label}
+            {d.today ? (
+              <span className="mx-auto mt-0.5 block size-1.5 rounded-full bg-highlight" />
+            ) : null}
           </span>
         ))}
       </div>

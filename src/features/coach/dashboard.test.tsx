@@ -45,6 +45,7 @@ const page = async (overview: () => Promise<RunnerData[]>) => {
   await act(async () => undefined)
 }
 const list = (name: string) => screen.getByRole('list', { name })
+const cards = (name: string) => within(list(name)).getAllByRole('article')
 
 describe('coach dashboard', () => {
   it('puts who needs attention first, with the reason in words', async () => {
@@ -54,41 +55,57 @@ describe('coach dashboard', () => {
     })
     const away = runner('Away', { coachedSince: '2026-06-01' })
     await page(async () => [runner('Anna'), away, jumpy, tired])
-    const needy = within(list('Needs attention')).getAllByRole('link')
-    expect(needy.map((l) => l.getAttribute('href'))).toEqual(
-      ['Away', 'Jumpy', 'Tired'].map((n) => `/coach/runner/${n}`),
-    )
+    const needy = cards('Needs attention')
+    expect(needy.map((c) => c.getAttribute('aria-label'))).toEqual(['Away', 'Jumpy', 'Tired'])
+    expect(needy[0]).toHaveTextContent('Missed 3')
     expect(needy[0]).toHaveTextContent('3 of 3 planned runs missing in the last 7 days.')
+    expect(needy[1]).toHaveTextContent('Big jump')
     expect(needy[1]).toHaveTextContent(
       '18 km on Mon 30 Nov, 125% longer than the longest run in the 30 days before (8 km).',
     )
     expect(needy[2]).toHaveTextContent(
       '2 Zone 2 runs felt hard (Sun 29 Nov: 4/5, Tue 1 Dec: 5/5), no rest day since.',
     )
-    const rest = within(list('Everyone else')).getAllByRole('link')
+    const rest = cards('Everyone else')
     expect(rest).toHaveLength(1)
-    expect(rest[0]).toHaveTextContent('Anna Real Anna This week: 0 of 3 run days, 0 km')
+    expect(rest[0]).toHaveTextContent('On track')
+    expect(rest[0]).toHaveTextContent('0 km this week · no runs yet')
   })
-  it('reads the bars out as text, and an empty month is not a broken bar', async () => {
-    const runs = [run('2026-11-12', 10.4), run('2026-11-30', 7.25)]
-    await page(async () => [runner('Anna', { runs }), runner('Bob')])
-    const text = 'Km per week: 9 Nov 10 km, 16 Nov 0 km, 23 Nov 0 km, This week 7.3 km.'
-    const [anna, bob] = within(list('Your runners')).getAllByRole('link')
-    expect(anna).toHaveTextContent(text)
-    expect(screen.getAllByText(/^Km per week/)[0]).toHaveClass('sr-only')
-    const heights = (el?: HTMLElement) =>
-      [...(el?.querySelectorAll<HTMLElement>('[data-bar]') ?? [])].map((b) => b.style.height)
-    expect(heights(anna)[0]).toBe('100%')
-    expect(parseFloat(heights(anna)[3] ?? '')).toBeCloseTo((7.25 / 10.4) * 100, 1)
-    expect(heights(bob)).toEqual(['0px', '0px', '0px', '0px'])
-    // This week is the darker bar, so it reads as "now" in greyscale too.
-    const bars = [...(anna?.querySelectorAll('[data-bar]') ?? [])]
-    expect(bars.map((b) => b.classList.contains('bg-chart-hard'))).toEqual([
-      false,
-      false,
-      false,
-      true,
-    ])
+  it('gives each runner three ways in: stats, plan and chat', async () => {
+    await page(async () => [runner('Anna')])
+    const card = within(cards('Your runners')[0] as HTMLElement)
+    expect(card.getByRole('link', { name: 'Anna' })).toHaveAttribute('href', '/coach/runner/Anna')
+    expect(card.getByRole('link', { name: 'Open plan of Anna' })).toHaveAttribute(
+      'href',
+      '/coach/plan/Anna',
+    )
+    expect(card.getByRole('link', { name: 'Message Anna' })).toHaveAttribute(
+      'href',
+      '/coach/messages',
+    )
+  })
+  it('opens with the squad’s week, as in the design', async () => {
+    const anna = runner('Anna', { runs: [run('2026-11-30', 7.5, { effort: 6 })] })
+    const bob = runner('Bob', { runs: [run('2026-12-01', 12, { type: 'long' })] })
+    await page(async () => [anna, bob])
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Your squad this week' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Week 49 · 30 Nov–6 Dec')).toBeInTheDocument()
+    const stat = (label: string) => screen.getByText(label, { selector: 'dt' }).parentElement
+    expect(stat('Runs done')).toHaveTextContent('2/6')
+    expect(stat('On plan')).toHaveTextContent('%')
+    expect(stat('Avg effort')).toHaveTextContent('/5')
+    const hero = screen.getByRole('region', { name: 'Squad km this week' })
+    expect(hero).toHaveTextContent('19.5')
+    expect(hero).toHaveTextContent('Bob · 12 km')
+    expect(hero).toHaveTextContent('Tue 1 Dec · Long')
+    expect(screen.getByRole('region', { name: 'Consistency' })).toHaveTextContent(
+      'Whole squad · last 12 weeks',
+    )
+    expect(
+      within(screen.getByRole('region', { name: 'Km by session' })).getByRole('img'),
+    ).toHaveAccessibleName(/Mon 30 Nov 7.5 km, Tue 1 Dec 12 km/)
   })
   it('says so when all is well or nobody is there', async () => {
     await page(async () => [runner('Anna')])
@@ -108,7 +125,7 @@ describe('coach dashboard', () => {
     await page(overview)
     expect(screen.getByRole('alert')).toBeVisible()
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Try again' })))
-    expect(screen.getByText('Anna')).toBeVisible()
+    expect(screen.getByRole('article', { name: 'Anna' })).toBeVisible()
     expect(screen.queryByRole('alert')).toBeNull()
   })
   it('shows loading, not an empty list, while waiting', async () => {
@@ -127,7 +144,7 @@ describe('coach dashboard', () => {
     state.mockReturnValue('visible')
     overview.mockResolvedValue([])
     await change()
-    expect(screen.queryByText('Anna')).toBeNull()
+    expect(screen.queryByRole('article')).toBeNull()
     state.mockRestore()
   })
 })

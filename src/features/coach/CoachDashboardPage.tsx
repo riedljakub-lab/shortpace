@@ -1,27 +1,33 @@
 import { useEffect } from 'react'
-import { effortOf5 } from '../../config/runTypes'
-import { Link } from 'react-router'
-import type { CoachDesk, Trainee } from '../../data/coachDesk'
+import { useChat } from '../../chat/chatContext'
+import { runLabel } from '../../config/runTypes'
+import type { CoachDesk, RunnerData } from '../../data/coachDesk'
 import { useData } from '../../data/dataContext'
 import { useLoad } from '../../data/useLoad'
+import { runnerOverview, squadWeek, type RunnerOverview } from '../../domain/coachOverview'
 import {
-  runnerOverview,
-  squadWeek,
-  type Attention,
-  type RunnerOverview,
-} from '../../domain/coachOverview'
-import { addDays, formatDateRange, formatShortDate, mondayOf, todayIso } from '../../domain/dates'
+  addDays,
+  daysBetween,
+  formatDateRange,
+  formatShortDate,
+  isoWeek,
+  mondayOf,
+  todayIso,
+} from '../../domain/dates'
+import { plannedRunDays } from '../../domain/dayState'
+import { squadHeatmap } from '../../domain/heatmap'
 import { formatKm } from '../../domain/pace'
-import { RunnerAvatar } from '../../ui/RunnerAvatar'
-import { Badge } from '../../ui/Badge'
-import { EmptyState, Eyebrow, HeroBar, HeroCard, PageHead } from '../../ui/Card'
-import { ProgressRing } from '../../ui/charts'
-import { CheckIcon, PeopleIcon } from '../../ui/icons'
+import { Card, EmptyState, Eyebrow, HeroBar, HeroCard, PageHead } from '../../ui/Card'
+import { DayBars, TrendLine } from '../../ui/charts'
+import { Heatmap } from '../../ui/Heatmap'
+import { ChartIcon, PeopleIcon } from '../../ui/icons'
 import { Notice } from '../../ui/Notice'
 import { CoachError, CoachLoading } from './CoachLoad'
 import { InviteRunner } from './InviteRunner'
+import { TraineeCard } from './TraineeCard'
+import { runnerPath } from './useChosenRunner'
 
-/** The coach's start page: who needs you first, then everyone else, then invitations. */
+/** The design's coach dashboard: the squad's week, then who needs you, then everyone else. */
 export function CoachDashboardPage() {
   const { source } = useData()
   const desk = source.coach as CoachDesk // CoachOnly guards these screens
@@ -34,217 +40,181 @@ export function CoachDashboardPage() {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [reload])
 
-  const cards = data?.map((d) => ({ trainee: d.trainee, overview: runnerOverview(d) })) ?? []
-  const needy = cards.filter((c) => c.overview.attention.length > 0)
-  const fine = cards.filter((c) => c.overview.attention.length === 0)
-  const squad = squadWeek(cards.map((c) => c.overview))
-  const today = todayIso()
-  const monday = mondayOf(today)
   return (
     <section className="flex flex-col gap-6">
-      <div className="max-lg:sr-only">
-        <PageHead
-          eyebrow={`This week · ${formatDateRange(monday, addDays(monday, 6))}`}
-          title="Dashboard"
-          stats={
-            cards.length
-              ? [
-                  { label: 'Runners', value: cards.length },
-                  { label: 'Run days', value: `${squad.done}/${squad.planned}` },
-                  { label: 'Need you', value: squad.needYou },
-                ]
-              : undefined
-          }
-        />
-      </div>
       {failed ? <CoachError onRetry={reload} /> : !data ? <CoachLoading /> : null}
-      {data && !cards.length ? (
+      {/* With runners the page head has the heading. */}
+      {data?.length ? null : (
+        <h1 tabIndex={-1} className="sr-only">
+          Your squad this week
+        </h1>
+      )}
+      {data && !data.length ? (
         <EmptyState title="Invite your first runner" icon={<PeopleIcon width={28} height={28} />}>
           <p>Create an invitation below. Runners show up here once they accept.</p>
         </EmptyState>
       ) : null}
-      {cards.length ? (
-        <HeroCard
-          label="Your squad this week"
-          eyebrow={
-            <>
-              <span className="lg:hidden">{formatDateRange(monday, addDays(monday, 6))} · </span>
-              Squad · km this week
-            </>
-          }
-          value={formatKm(squad.km)}
-          unit="km"
-          meta={
-            <>
-              {squad.planned ? (
-                <HeroBar
-                  value={squad.done}
-                  goal={squad.planned}
-                  label={`${squad.done} of ${squad.planned} planned run days done`}
-                />
-              ) : null}
-              <span>
-                <strong className="font-semibold text-on-hero">
-                  {squad.done} of {squad.planned} run days
-                </strong>{' '}
-                so far
-              </span>
-            </>
-          }
-          panel={
-            <>
-              <Eyebrow onHero>Needs you</Eyebrow>
-              <p className="mt-0.5 font-display text-2xl font-bold tabular-nums">
-                {squad.needYou}{' '}
-                <span className="font-sans text-sm font-semibold text-on-hero-muted">
-                  of {cards.length} {cards.length === 1 ? 'runner' : 'runners'}
-                </span>
-              </p>
-            </>
-          }
-        />
-      ) : null}
-      {needy.length ? <Group title="Needs attention" cards={needy} /> : null}
-      {cards.length && !needy.length ? (
-        <Notice>Nobody needs your attention right now.</Notice>
-      ) : null}
-      {fine.length ? (
-        <Group title={needy.length ? 'Everyone else' : 'Your runners'} cards={fine} />
-      ) : null}
-      {cards.length ? (
+      {data?.length ? <Squad data={data} /> : null}
+      {/* After the squad, so the page has one loading state. */}
+      {source.invites && data ? <InviteRunner desk={source.invites} /> : null}
+      {data?.length ? (
         <p className="text-sm text-muted">
           Based on logged runs only. Runs logged late can clear a warning. Not medical advice.
         </p>
       ) : null}
-      {/* After the squad, so the page has one loading state. */}
-      {source.invites && data ? <InviteRunner desk={source.invites} /> : null}
     </section>
   )
 }
 
-type Card = { trainee: Trainee; overview: RunnerOverview }
+type Row = RunnerData & { overview: RunnerOverview }
 
-function Group({ title, cards }: { title: string; cards: Card[] }) {
-  return (
+const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+
+function Squad({ data }: { data: RunnerData[] }) {
+  const { chats } = useChat()
+  const today = todayIso()
+  const monday = mondayOf(today)
+  const todayIndex = daysBetween(monday, today)
+  const rows: Row[] = data.map((d) => ({ ...d, overview: runnerOverview(d) }))
+  const needy = rows.filter((r) => r.overview.attention.length > 0)
+  const fine = rows.filter((r) => r.overview.attention.length === 0)
+  const squad = squadWeek(
+    rows.map((r) => r.overview),
+    today,
+  )
+  const week = squad.days.slice(7)
+  const ran = (d: (typeof squad.days)[number]) => d.easy + d.long + d.hard
+  const longest = rows.reduce<{ name: string; km: number; date: string; type: string } | null>(
+    (best, r) => {
+      const run = r.overview.longest
+      if (!run || (best && best.km >= run.km)) return best
+      return { name: r.trainee.nickname, km: run.km, date: run.date, type: runLabel(run) }
+    },
+    null,
+  )
+  const cards = (list: Row[]) => (title: string) => (
     <div className="flex flex-col gap-3">
       <h2 className="text-xl font-bold">
-        {title} <span className="font-normal text-muted">({cards.length})</span>
+        {title} <span className="font-normal text-muted">({list.length})</span>
       </h2>
-      <ul aria-label={title} className="grid gap-3 lg:grid-cols-2">
-        {cards.map((c) => (
-          <li key={c.trainee.id} className="min-w-0">
-            <RunnerCard {...c} />
+      <ul aria-label={title} className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {list.map((r) => (
+          <li key={r.trainee.id} className="min-w-0">
+            <TraineeCard
+              trainee={r.trainee}
+              profile={r.profile}
+              overview={r.overview}
+              chat={runnerPath('messages', r.trainee.id, chats)}
+            />
           </li>
         ))}
       </ul>
     </div>
   )
-}
 
-function RunnerCard({ trainee, overview }: Card) {
-  const { thisWeek, weeks, attention } = overview
   return (
-    <Link
-      to={`/coach/runner/${trainee.id}`}
-      className="flex h-full flex-col gap-4 rounded-xl border border-hairline bg-surface p-5 shadow-card transition-colors hover:border-accent"
-    >
-      <span className="flex items-center gap-3">
-        <RunnerAvatar
-          runner={trainee.look.runner}
-          sex={trainee.sex}
-          level={1}
-          crop="square"
-          size={44}
-          decorative
-        />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-lg font-semibold">{trainee.nickname}</span>{' '}
-          <span className="block truncate text-sm text-muted">{trainee.realName}</span>{' '}
-          <span className="block text-sm">
-            This week: {thisWeek.done} of {thisWeek.planned} run days, {kmText(thisWeek.km)} km
-          </span>
-        </span>
-        <ProgressRing
-          value={thisWeek.planned ? thisWeek.done / thisWeek.planned : 0}
-          text={`${thisWeek.done}/${thisWeek.planned}`}
-          label={`${thisWeek.done} of ${thisWeek.planned} run days`}
-          tone={attention.length ? 'highlight' : 'accent'}
-        />
-      </span>
-      {attention.length ? (
-        <span className="flex flex-col gap-2">
-          {attention.map((a) => (
-            <span key={a.kind} className="flex flex-col items-start gap-1 text-sm">
-              <Badge tone="highlight" dot>
-                {TITLES[a.kind]}
-              </Badge>{' '}
-              <span>{reason(a)}</span>
-            </span>
-          ))}
-        </span>
-      ) : (
-        <span>
-          <Badge tone="success" icon={<CheckIcon width={14} height={14} strokeWidth={2.5} />}>
-            On track
-          </Badge>
-        </span>
-      )}
-      <WeekBars weeks={weeks} />
-    </Link>
-  )
-}
-
-const TITLES = { missed: 'Missed sessions', jump: 'Big jump', tired: 'Tired' } as const
-
-function reason(a: Attention): string {
-  switch (a.kind) {
-    case 'missed':
-      return `${a.missed} of ${a.planned} planned runs missing in the last 7 days.`
-    case 'jump':
-      return `${formatKm(a.km)} km on ${formatShortDate(a.date)}, ${a.overPct}% longer than the longest run in the 30 days before (${formatKm(a.longestKm)} km).`
-    case 'tired':
-      return `${a.runs.length} Zone 2 runs felt hard (${a.runs
-        .map((r) => `${formatShortDate(r.date)}: ${effortOf5(r.effort)}/5`)
-        .join(', ')}), no rest day since.`
-  }
-}
-
-/** Whole numbers from 10 km on: the bars are for a glance. */
-const kmText = (km: number) =>
-  km >= 10 ? String(Math.round(km)) : String(Math.round(km * 10) / 10)
-const dayMonth = (iso: string) => formatShortDate(iso).split(' ').slice(1).join(' ')
-
-/** Each runner against their own best week: this shows a trend, not who runs more. */
-function WeekBars({ weeks }: { weeks: RunnerOverview['weeks'] }) {
-  const top = Math.max(...weeks.map((w) => w.km))
-  const label = (i: number, monday: string) =>
-    i === weeks.length - 1 ? 'This week' : dayMonth(monday)
-  return (
-    <span className="mt-auto block">
-      <span className="sr-only">
-        Km per week: {weeks.map((w, i) => `${label(i, w.monday)} ${kmText(w.km)} km`).join(', ')}.
-      </span>
-      <span aria-hidden="true" className="grid grid-cols-4 gap-2 text-center text-xs">
-        {weeks.map((w, i) => (
-          <span
-            key={w.monday}
-            title={`${label(i, w.monday)}: ${kmText(w.km)} km`}
-            className="flex min-w-0 flex-col items-center"
+    <>
+      <PageHead
+        eyebrow={`Week ${isoWeek(monday)} · ${formatDateRange(monday, addDays(monday, 6))}`}
+        title="Your squad this week"
+        stats={[
+          { label: 'Runs done', value: `${squad.done}/${squad.planned}` },
+          squad.onPlanPct === null
+            ? { label: 'On plan', value: '–' }
+            : { label: 'On plan', value: squad.onPlanPct, unit: '%' },
+          squad.avgEffort === null
+            ? { label: 'Avg effort', value: '–' }
+            : { label: 'Avg effort', value: squad.avgEffort, unit: '/5' },
+        ]}
+      />
+      <div className="grid gap-4 lg:grid-cols-12 lg:gap-6">
+        <div className="min-w-0 lg:col-span-7">
+          <HeroCard
+            label="Squad km this week"
+            eyebrow="Squad · km this week"
+            value={formatKm(squad.km)}
+            unit="km"
+            meta={
+              squad.plannedKm > 0 ? (
+                <>
+                  <HeroBar value={squad.km} goal={squad.plannedKm} label="Km against plan" />
+                  <span>
+                    {formatKm(Math.max(0, Math.round((squad.plannedKm - squad.km) * 10) / 10))} km
+                    to plan
+                  </span>
+                </>
+              ) : undefined
+            }
+            panel={
+              <>
+                <Eyebrow onHero>Longest run</Eyebrow>
+                {longest ? (
+                  <>
+                    <p className="mt-0.5 font-bold">
+                      {longest.name} · {formatKm(longest.km)} km
+                    </p>
+                    <p className="text-sm text-on-hero-muted">
+                      {formatShortDate(longest.date)} · {longest.type}
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-0.5 text-sm text-on-hero-muted">No runs yet this week.</p>
+                )}
+              </>
+            }
           >
-            <span className="font-semibold whitespace-nowrap tabular-nums">{kmText(w.km)} km</span>
-            <span className="flex h-12 w-6 items-end">
-              <span
-                data-bar
-                className={`block w-full rounded-t-sm ${i === weeks.length - 1 ? 'bg-chart-hard' : 'bg-chart-long'}`}
-                style={{ height: top > 0 ? `${(w.km / top) * 100}%` : 0 }}
-              />
-            </span>
-            <span className="w-full border-t border-line pt-1 text-muted">
-              {label(i, w.monday)}
-            </span>
-          </span>
-        ))}
-      </span>
-    </span>
+            <TrendLine
+              label={`Squad km per day: ${week
+                .slice(0, todayIndex + 1)
+                .map((d, i) => `${WEEKDAY_SHORT[i]} ${Math.round(ran(d) * 10) / 10} km`)
+                .join(', ')}`}
+              values={week.map((d, i) => (i <= todayIndex ? Math.round(ran(d) * 10) / 10 : null))}
+              plan={week.map((d) => d.planned)}
+              labels={WEEKDAY_SHORT}
+              today={todayIndex}
+              height={200}
+            />
+          </HeroCard>
+        </div>
+        <div className="min-w-0 lg:col-span-5">
+          <Heatmap
+            weeks={squadHeatmap(
+              rows.map((r) => ({
+                runs: r.runs,
+                planned: plannedRunDays(r.weeks, r.profile.classChosenOn),
+              })),
+              today,
+            )}
+            today={today}
+            subtitle="Whole squad · last 12 weeks"
+          />
+        </div>
+      </div>
+
+      {needy.length ? (
+        cards(needy)('Needs attention')
+      ) : (
+        <Notice>Nobody needs your attention right now.</Notice>
+      )}
+      {fine.length ? cards(fine)(needy.length ? 'Everyone else' : 'Your runners') : null}
+
+      <Card
+        title="Km by session"
+        subtitle="Whole squad · 14 days"
+        icon={<ChartIcon width={20} height={20} />}
+      >
+        <DayBars
+          label="Squad km per day, 14 days"
+          height={170}
+          days={squad.days.map((d, i) => ({
+            ...d,
+            label: (WEEKDAY_SHORT[i % 7] as string).charAt(0),
+            full: formatShortDate(d.date),
+            today: d.date === today,
+            ahead: d.date > today,
+          }))}
+        />
+      </Card>
+    </>
   )
 }

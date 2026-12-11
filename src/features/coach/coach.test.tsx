@@ -196,7 +196,9 @@ describe('the coach switch', () => {
     open('/', makeDesk())
     const [toCoach] = screen.getAllByRole('link', { name: /switch to coach/ })
     await act(async () => fireEvent.click(toCoach as HTMLElement))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Your squad this week' }),
+    ).toBeInTheDocument()
     for (const menu of screen.getAllByRole('navigation', { name: 'Main' })) {
       const links = within(menu).getAllByRole('link')
       expect(links.map((l) => l.textContent)).toEqual(['Dashboard', 'Plan', 'Messages', 'My stats'])
@@ -531,7 +533,7 @@ describe('the trainee’s plan', () => {
       expect(desk.coachingWith).toHaveBeenCalledWith('Anna')
       expect(desk.end).toHaveBeenCalledWith('k1')
       expect(
-        await screen.findByRole('heading', { level: 1, name: 'Dashboard' }),
+        await screen.findByRole('heading', { level: 1, name: 'Your squad this week' }),
       ).toBeInTheDocument()
     })
     it('is fine when the runner was faster', async () => {
@@ -539,7 +541,7 @@ describe('the trainee’s plan', () => {
       await end(desk)
       expect(desk.end).not.toHaveBeenCalled()
       expect(
-        await screen.findByRole('heading', { level: 1, name: 'Dashboard' }),
+        await screen.findByRole('heading', { level: 1, name: 'Your squad this week' }),
       ).toBeInTheDocument()
     })
     it.each([
