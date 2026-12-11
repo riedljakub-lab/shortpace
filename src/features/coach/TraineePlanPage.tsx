@@ -20,10 +20,13 @@ import { buttonClass } from '../../ui/buttonClass'
 import { HeroBar, HeroCard, PageHead } from '../../ui/Card'
 import { DayPills } from '../../ui/charts'
 import { MessageIcon } from '../../ui/icons'
+import { RunnerAvatar } from '../../ui/RunnerAvatar'
 import { longestRecentKm } from '../../domain/history'
 import { Button } from '../../ui/Button'
 import { Notice } from '../../ui/Notice'
-import { MAX_WEEKS_AHEAD, sessionTarget } from '../plan/sessionText'
+import { MAX_WEEKS_AHEAD, sessionTag } from '../plan/sessionText'
+import { SessionRow } from '../../ui/SessionRow'
+import { minutesText } from '../log/runDraft'
 import { CoachError, CoachLoading } from './CoachLoad'
 import { END_WARNING } from '../invite/code'
 import { SessionEditor } from './SessionEditor'
@@ -139,23 +142,33 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
 
   return (
     <section className="flex flex-col gap-6">
-      <PageHead
-        eyebrow={`Week ${plan.weekNumber} · ${formatDateRange(plan.startDate, addDays(plan.startDate, 6))}`}
-        title="Your plan"
-        intro={<p className="text-lg break-all">{data.trainee.nickname}</p>}
-        aside={
-          <div className="flex flex-wrap items-center gap-4">
-            {back}
-            <Link
-              to={chatId ? `/coach/messages/${chatId}` : '/coach/messages'}
-              className={buttonClass('secondary')}
-            >
-              <MessageIcon width={18} height={18} />
-              Message
-            </Link>
-          </div>
-        }
-      />
+      <div className="flex min-w-0 items-start gap-4">
+        <RunnerAvatar
+          runner={data.trainee.look.runner}
+          sex={data.trainee.sex}
+          level={1}
+          crop="square"
+          size={56}
+          decorative
+          className="shrink-0 rounded-full"
+        />
+        <div className="min-w-0 flex-1">
+          <PageHead
+            eyebrow={`Week ${plan.weekNumber} · ${formatDateRange(plan.startDate, addDays(plan.startDate, 6))}`}
+            title={data.trainee.nickname}
+            intro={<p className="break-all">{data.trainee.realName}</p>}
+            aside={
+              <Link
+                to={chatId ? `/coach/messages/${chatId}` : '/coach/messages'}
+                className={buttonClass('secondary')}
+              >
+                <MessageIcon width={18} height={18} />
+                Message
+              </Link>
+            }
+          />
+        </div>
+      </div>
 
       {ahead === 0 ? <RunnerWeek plan={plan} runs={data.runs} today={today} /> : null}
 
@@ -209,41 +222,24 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
         {plan.days.map((day) => {
           const { session } = day
           const when = formatShortDate(day.date)
-          const target = sessionTarget(session)
           const past = day.date < today
           return (
-            <li
-              key={day.date}
-              className={`rounded-lg border p-4 ${
-                day.date === today
-                  ? 'border-accent bg-paper ring-1 ring-accent'
-                  : past
-                    ? 'border-hairline bg-canvas'
-                    : 'border-hairline bg-paper'
-              }`}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-sm text-muted">
-                    {weekdayLabel(day.day)}, {when.split(' ').slice(1).join(' ')}
-                    {past ? ' · over' : ''}
-                    {day.editedByCoach ? ' · edited by coach' : ''}
-                  </p>
-                  <p className="font-semibold wrap-anywhere">
-                    {session.title}
-                    {target ? ` · ${target}` : ''}
-                  </p>
-                  {session.detail ? (
-                    <p className="text-sm wrap-anywhere whitespace-pre-line text-muted">
-                      {session.detail}
-                    </p>
-                  ) : null}
-                </div>
+            <li key={day.date} aria-current={day.date === today ? 'date' : undefined}>
+              <SessionRow
+                today={day.date === today}
+                past={past}
+                tag={sessionTag(session)}
+                date={day.date}
+                title={session.title}
+                km={session.targetKm === undefined ? undefined : formatKm(session.targetKm)}
+                time={session.targetMin === undefined ? undefined : minutesText(session.targetMin)}
+                note={session.detail}
+                coach={day.editedByCoach ? 'Set by coach' : null}
+              >
                 {weekId && !past && editing !== day.date ? (
                   <Button
                     variant="secondary"
                     size="sm"
-                    className="shrink-0"
                     aria-label={`${day.free ? 'Add a session on' : 'Edit'} ${when}`}
                     onClick={() => {
                       setEditing(day.date)
@@ -253,7 +249,7 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
                     {day.free ? 'Add' : 'Edit'}
                   </Button>
                 ) : null}
-              </div>
+              </SessionRow>
               {weekId && editing === day.date ? (
                 <SessionEditor
                   day={when}

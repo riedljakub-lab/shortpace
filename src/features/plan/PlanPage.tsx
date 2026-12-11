@@ -27,7 +27,16 @@ import { useWallet } from '../../wallet/walletContext'
 import { LevelUpGate } from '../progress/LevelUpGate'
 import { Button } from '../../ui/Button'
 import { GuardNotice, RestDayAlert } from '../guard/GuardNotice'
-import { adjustText, dayAction, logLinkFor, MAX_WEEKS_AHEAD, sessionTarget } from './sessionText'
+import {
+  adjustText,
+  dayAction,
+  logLinkFor,
+  MAX_WEEKS_AHEAD,
+  sessionTag,
+  sessionTarget,
+} from './sessionText'
+import { SessionRow } from '../../ui/SessionRow'
+import { minutesText } from '../log/runDraft'
 import { useChat } from '../../chat/chatContext'
 import { buttonClass } from '../../ui/buttonClass'
 import { CheckIcon, LogIcon, MessageIcon } from '../../ui/icons'
@@ -59,75 +68,44 @@ function DayCard({
   coachChat: string | null
 }) {
   const { session } = day
-  const target = sessionTarget(session)
-  const rest = session.kind === 'rest'
   return (
-    <li
-      aria-current={isToday ? 'date' : undefined}
-      className={`grid grid-cols-[3.5rem_1fr] items-start gap-4 rounded-lg border px-4 py-3 ${
-        isToday
-          ? 'border-accent bg-paper ring-1 ring-accent'
-          : rest
-            ? 'border-dashed border-line'
-            : 'border-hairline bg-paper'
-      }`}
-    >
-      <div
-        className={`flex h-13 flex-col items-center justify-center rounded-md ${
-          isToday ? 'bg-accent text-on-accent' : 'bg-canvas'
-        }`}
+    <li aria-current={isToday ? 'date' : undefined}>
+      <SessionRow
+        today={isToday}
+        tag={sessionTag(session)}
+        date={day.date}
+        title={session.title}
+        km={session.targetKm === undefined ? undefined : formatKm(session.targetKm)}
+        time={session.targetMin === undefined ? undefined : minutesText(session.targetMin)}
+        note={session.detail}
+        coach={day.editedByCoach ? 'From your coach' : null}
+        badges={
+          <>
+            {session.hard ? <Badge tone={isToday ? 'accent' : 'solid'}>Key run</Badge> : null}
+            {isToday ? (
+              <Badge tone="highlight" dot>
+                Today
+              </Badge>
+            ) : null}
+            {action === 'done' ? (
+              <Badge tone="success" icon={<CheckIcon width={14} height={14} strokeWidth={2.5} />}>
+                Done
+              </Badge>
+            ) : null}
+          </>
+        }
       >
-        <span
-          className={`text-[11px] leading-3.5 font-bold tracking-[0.06em] uppercase ${isToday ? '' : 'text-muted'}`}
-        >
-          {weekdayLabel(day.day).slice(0, 3)}
-        </span>
-        <span className="font-display text-xl leading-6 font-bold tabular-nums">
-          {formatShortDate(day.date).split(' ')[1]}
-          <span className="sr-only"> {formatShortDate(day.date).split(' ')[2]}</span>
-        </span>
-      </div>
-      <div className="flex min-w-0 flex-col gap-1">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className={`font-semibold ${rest ? 'text-muted' : ''}`}>{session.title}</span>
-          {/* {' '} adds a real space for screen readers; the flex gap handles the visual spacing. */}
-          {target ? (
-            <>
-              {' '}
-              <span className="font-semibold tabular-nums">· {target}</span>
-            </>
-          ) : null}
-          {session.hard ? <Badge tone="solid">Key run</Badge> : null}
-          {isToday ? (
-            <Badge tone="highlight" dot>
-              Today
-            </Badge>
-          ) : null}
-          {action === 'done' ? (
-            <Badge tone="success" icon={<CheckIcon width={14} height={14} strokeWidth={2.5} />}>
-              Done
-            </Badge>
-          ) : null}
-        </p>
-        {day.editedByCoach ? (
-          <p>
-            <Badge tone="accent" dot>
-              From your coach
-            </Badge>
-          </p>
-        ) : null}
-        <p className="text-sm wrap-anywhere whitespace-pre-line text-muted">{session.detail}</p>
         {warning ? (
-          <div className="mt-2">
+          <div className="text-ink">
             <GuardNotice message={warning} />
           </div>
         ) : null}
         {action === 'todo' ? (
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-3">
             <Link
               to={logLinkFor(day)}
               aria-label={`Did it: log ${session.title}, ${formatShortDate(day.date)}`}
-              className={buttonClass('primary', 'sm')}
+              className={buttonClass(isToday ? 'cta' : 'primary', 'sm')}
             >
               <LogIcon width={16} height={16} />
               Did it
@@ -144,7 +122,7 @@ function DayCard({
             ) : null}
           </div>
         ) : null}
-      </div>
+      </SessionRow>
     </li>
   )
 }
@@ -331,11 +309,11 @@ export function PlanPage() {
 
         <p className="text-sm text-muted">
           {plan.phase === 'base'
-            ? `Easy running only, to build the habit safely. Harder sessions start in week ${buildStartsInWeek}.`
+            ? `Zone 2 only, to build the habit safely. Harder sessions start in week ${buildStartsInWeek}.`
             : 'Harder sessions are never on back-to-back days. Rest days are part of the plan and earn XP.'}
         </p>
 
-        <ol aria-label={`Week ${plan.weekNumber} sessions`} className="flex flex-col gap-2">
+        <ol aria-label={`Week ${plan.weekNumber} sessions`} className="flex flex-col gap-3">
           {plan.days.map((day) => (
             <DayCard
               key={day.day}

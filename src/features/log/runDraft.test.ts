@@ -17,7 +17,7 @@ const GOOD: RunDraft = {
   distanceKm: '8,5',
   duration: '47:00',
   type: 'long',
-  effort: '6',
+  effort: '3',
 }
 
 describe('validateRunDraft', () => {
@@ -177,5 +177,33 @@ describe('prefilled from the plan ("Did it")', () => {
     expect(from('km=lots').distanceKm).toBe('')
     expect(from('type=sprint').type).toBe('easy')
     expect(from('').type).toBe('easy')
+  })
+})
+
+describe('the plan fills the form', () => {
+  const at = (q: string) => prefilledRunDraft(new URLSearchParams(q), TODAY)
+  it('fills time from minutes, focus for fast runs, and an effort, so Done is one tap', () => {
+    const d = at('date=2026-11-20&km=6.5&min=45&type=fast&focus=hills')
+    expect(d).toMatchObject({ distanceKm: '6.5', duration: '45:00', type: 'fast', focus: 'hills' })
+    expect(d.effort).toBe('4')
+    expect(at('min=90&type=long&km=16').duration).toBe('1:30:00')
+  })
+  it('ignores a focus that is unknown or not on a fast run, and odd minutes', () => {
+    expect(at('type=fast&focus=swim').focus).toBe('')
+    expect(at('type=easy&focus=hills').focus).toBe('')
+    expect(at('min=-5&km=8').duration).toBe('')
+    expect(at('km=8').effort).toBe('') // no time yet: you still rate it
+  })
+})
+
+describe('effort 1–5', () => {
+  const opts = { id: 'abc', now: new Date('2026-11-21T08:00:00Z'), today: TODAY }
+  it('saves 1–5 as 2–10 and refuses anything else', () => {
+    expect(draftToRun({ ...GOOD, effort: '5' }, opts).effort).toBe(10)
+    expect(validateRunDraft({ ...GOOD, effort: '6' }, TODAY).effort).toBeDefined()
+  })
+  it('keeps focus only on fast runs', () => {
+    expect(draftToRun({ ...GOOD, type: 'fast', focus: 'sprints' }, opts).focus).toBe('sprints')
+    expect(draftToRun({ ...GOOD, type: 'easy', focus: 'sprints' }, opts).focus).toBeUndefined()
   })
 })

@@ -63,9 +63,6 @@ export default function CoachRunnerPage() {
           <MessageIcon width={18} height={18} />
           Message
         </Link>
-        <Link to="/coach" className={LINK}>
-          All runners
-        </Link>
       </div>
     </DashboardView>
   )

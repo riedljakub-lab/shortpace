@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { effortOf5 } from '../../config/runTypes'
 import { Link } from 'react-router'
 import type { CoachDesk, Trainee } from '../../data/coachDesk'
 import { useData } from '../../data/dataContext'
@@ -195,8 +196,8 @@ function reason(a: Attention): string {
     case 'jump':
       return `${formatKm(a.km)} km on ${formatShortDate(a.date)}, ${a.overPct}% longer than the longest run in the 30 days before (${formatKm(a.longestKm)} km).`
     case 'tired':
-      return `${a.runs.length} easy runs felt hard (${a.runs
-        .map((r) => `${formatShortDate(r.date)}: ${r.effort}/10`)
+      return `${a.runs.length} Zone 2 runs felt hard (${a.runs
+        .map((r) => `${formatShortDate(r.date)}: ${effortOf5(r.effort)}/5`)
         .join(', ')}), no rest day since.`
   }
 }

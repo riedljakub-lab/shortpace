@@ -1,7 +1,13 @@
 // Data shaping for the dashboard charts. Pure functions: runs in, chart rows out.
 import { distanceClass } from '../config/distances'
 import { recordGhostTime } from '../config/records'
-import { RUN_TYPES, type RunType } from '../config/runTypes'
+import {
+  labelOf,
+  SESSION_LABELS,
+  type LabelId,
+  type RunFocus,
+  type RunType,
+} from '../config/runTypes'
 import { addDays, daysBetween, formatShortDate, mondayOf } from './dates'
 import { effortKm, flatKm } from './elevation'
 import { goalCheck } from './goalCheck'
@@ -50,6 +56,7 @@ export interface PacePoint {
   date: string
   label: string
   type: RunType
+  focus?: RunFocus
   /** What the watch said. */
   paceSec: number
   /** Adjusted for climbing: what is compared with the goal. */
@@ -81,6 +88,7 @@ export function pacePoints(
         date: r.date,
         label: dayMonth(r.date),
         type: r.type,
+        focus: r.focus,
         paceSec: Math.round(pace(r)),
         effortPaceSec: Math.round(paceOf(r)),
         gapSec: Math.round(gaps[i] ?? 0),
@@ -170,7 +178,7 @@ export function gapSummary(
 }
 
 export interface TypeGap {
-  type: RunType
+  type: LabelId
   label: string
   runs: number
   avgGapSec: number
@@ -182,12 +190,12 @@ export function gapByType(
   goalSecPerKm: number,
   paceOf: PaceOf = pace,
 ): TypeGap[] {
-  return RUN_TYPES.flatMap((t) => {
-    const ofType = runs.filter((r) => r.type === t.id)
+  return SESSION_LABELS.flatMap((t) => {
+    const ofType = runs.filter((r) => labelOf(r) === t.id)
     const gap = avg(ofType.map((r) => paceOf(r) - goalSecPerKm))
     return gap === null
       ? []
-      : [{ type: t.id, label: t.label, runs: ofType.length, avgGapSec: Math.round(gap) }]
+      : [{ type: t.id, label: t.name, runs: ofType.length, avgGapSec: Math.round(gap) }]
   })
 }
 
@@ -388,11 +396,11 @@ export function regressReasons(runs: readonly Run[], today: string): RegressReas
 
 export const REGRESS_REASON_TEXT: Record<RegressReason, string> = {
   'high-effort':
-    'Your easy runs have felt hard lately. That usually means tired, not slower. A couple of truly easy days or an extra rest day often brings the pace back.',
+    'Your Zone 2 runs have felt hard lately. That usually means tired, not slower. A couple of truly easy days or an extra rest day often brings the pace back.',
   'fewer-runs':
     'You’ve run less often than before. Fitness dips a little after a quieter spell and comes back quickly with consistency.',
   'more-km':
     'You’ve run more kilometres than usual lately. Tired legs are slower legs for a while; that’s normal while your body adapts.',
   unclear:
-    'No clear pattern in your log. Heat, sleep, stress or a cold can all slow easy runs for a few weeks.',
+    'No clear pattern in your log. Heat, sleep, stress or a cold can all slow Zone 2 runs for a few weeks.',
 }

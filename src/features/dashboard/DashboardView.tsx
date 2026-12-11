@@ -29,7 +29,7 @@ import { addDays, daysBetween, formatShortDate } from '../../domain/dates'
 import { regressMessage, type Progression } from '../../domain/levels'
 import type { Profile, Run } from '../../domain/types'
 import { formatDuration, formatKm, formatPace, paceFromTime } from '../../domain/pace'
-import { runTypeLabel } from '../../config/runTypes'
+import { runLabel } from '../../config/runTypes'
 import { RunnerAvatar } from '../../ui/RunnerAvatar'
 import { Notice } from '../../ui/Notice'
 import { EmptyState, Eyebrow, HeroCard } from '../../ui/Card'
@@ -148,9 +148,12 @@ export function DashboardView({
 
   return (
     <div className="flex flex-col gap-4 lg:gap-6">
-      {/* Sticky, so the range stays in reach while you scroll the charts. */}
-      <div className="sticky top-0 z-20 -mx-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 bg-canvas/90 px-4 py-2 backdrop-blur sm:-mx-8 sm:px-8">
-        <div className={`flex min-w-0 flex-col gap-1.5 ${titleOnPhone ? '' : 'max-lg:sr-only'}`}>
+      {/* One heading row, never a second bar: centred on tablets, title left and range right on
+          desktops. Only phones keep the range stuck to the top while the charts scroll. */}
+      <div className="sticky top-0 z-20 -mx-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 bg-canvas/90 px-4 py-2 backdrop-blur sm:static sm:mx-0 sm:flex-col sm:items-center sm:bg-transparent sm:p-0 sm:backdrop-blur-none lg:flex-row lg:items-end">
+        <div
+          className={`flex min-w-0 flex-col gap-1.5 sm:max-lg:items-center sm:max-lg:text-center ${titleOnPhone ? '' : 'max-sm:sr-only'}`}
+        >
           {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
           <h1
             tabIndex={-1}
@@ -159,7 +162,7 @@ export function DashboardView({
             {title}
           </h1>
         </div>
-        <div className="flex w-full flex-col gap-1.5 sm:w-auto sm:items-end">
+        <div className="flex w-full flex-col gap-1.5 sm:w-auto sm:items-center lg:items-end">
           <Segmented
             label="Time range"
             name="range"
@@ -170,7 +173,14 @@ export function DashboardView({
           />
           {firstRun !== null && firstRun > start ? (
             <p className="text-sm text-muted">
-              {range === 'all' ? 'Since your first run' : 'Your runs start'}{' '}
+              {/* No level means a coach is looking, so these aren't "your" runs. */}
+              {range === 'all'
+                ? progress
+                  ? 'Since your first run'
+                  : 'Since the first run'
+                : progress
+                  ? 'Your runs start'
+                  : 'Runs start'}{' '}
               {formatShortDate(firstRun)}
               {firstRun.slice(0, 4) === today.slice(0, 4) ? '' : ` ${firstRun.slice(0, 4)}`}.
             </p>
@@ -407,14 +417,14 @@ export function DashboardView({
             table={{
               columns: [
                 per === 'week' ? 'Week of' : per === 'month' ? 'Month' : 'Date',
-                per ? 'Runs' : 'Type',
+                per ? 'Runs' : 'Session',
                 'Pace',
                 ...(trendNote ? ['Adjusted'] : []),
                 'vs goal',
               ],
               rows: points.map((p) => [
                 per ? p.label : formatShortDate(p.date),
-                per ? p.runs : runTypeLabel(p.type),
+                per ? p.runs : runLabel(p),
                 `${formatPace(p.paceSec)} /km`,
                 ...(trendNote ? [`${formatPace(p.effortPaceSec)} /km`] : []),
                 signedSec(p.gapSec),
@@ -451,10 +461,10 @@ export function DashboardView({
 
           <ChartCard
             id="by-type"
-            title="Where you’re missing: by run type"
-            description={`Per km vs goal · easy and long run slower on purpose.${typeNote}`}
+            title="Where you’re missing: by session"
+            description={`Per km vs goal · Zone 2 and Long are slower on purpose.${typeNote}`}
             table={{
-              columns: ['Type', 'Runs', 'vs goal (per km)'],
+              columns: ['Session', 'Runs', 'vs goal (per km)'],
               rows: byType.map((t) => [t.label, t.runs, signedSec(t.avgGapSec)]),
             }}
           >

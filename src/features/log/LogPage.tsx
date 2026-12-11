@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useSearchParams } from 'react-router'
-import { RUN_TYPES } from '../../config/runTypes'
+import { fromLabel, labelOf, runLabel, SESSION_LABELS } from '../../config/runTypes'
 import { formatShortDate, isIsoDate, todayIso } from '../../domain/dates'
 import { checkSpike, restDayAdvice, spikeMessage, type GuardMessage } from '../../domain/guard'
 import { intensityLabel, personalMaxHr } from '../../domain/intensity'
@@ -14,7 +14,15 @@ import { useData } from '../../data/dataContext'
 import { afterSave } from '../../data/dataSource'
 import { useRuns } from '../../runs/runsContext'
 import { Button } from '../../ui/Button'
-import { RadioCards, RadioChips, TextArea, TextField } from '../../ui/form'
+import { RadioChips, TextArea, TextField } from '../../ui/form'
+import { DayPick } from '../../ui/DayPick'
+import { RunTagPicker } from '../../ui/RunTag'
+import { SessionCard } from '../../ui/SessionCard'
+import { weekPlanFor } from '../../data/ledger'
+import { dayAction } from '../plan/sessionText'
+import { mondayOf } from '../../domain/dates'
+import { RunnerAvatar } from '../../ui/RunnerAvatar'
+import { progression } from '../../domain/levels'
 import { Notice } from '../../ui/Notice'
 import { PageHead } from '../../ui/Card'
 import {
@@ -33,11 +41,14 @@ import { RunList } from './RunList'
 import { usePlanWeeks } from '../../plan/usePlanWeeks'
 import { useAchievements, type Achievements } from '../../progress/useAchievements'
 import { RewardPanel } from '../progress/RewardPanel'
+import { Scissors } from '../progress/LevelUpMoment'
 
-const EFFORT_OPTIONS = Array.from({ length: 10 }, (_, i) => {
+const EFFORT_WORDS = ['Very easy', 'Easy', 'Steady', 'Hard', 'All-out'] as const
+const EFFORT_OPTIONS = EFFORT_WORDS.map((word, i) => {
   const n = String(i + 1)
-  return { value: n, short: n, label: `Effort ${n} of 10` }
+  return { value: n, short: n, label: `Effort ${n} of 5, ${word.toLowerCase()}` }
 })
+const LABEL_IDS = SESSION_LABELS.map((l) => l.id)
 
 const OPTIONAL_FIELDS: (keyof RunDraft)[] = [
   'climbM',
@@ -56,11 +67,16 @@ export function LogPage() {
   const pendingId = useRef<string | null>(null)
   const today = todayIso()
   // "Did it" on the plan opens this form with the date and distance filled in.
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const [draft, setDraft] = useState<RunDraft>(() => prefilledRunDraft(params, today))
+  // From the plan with distance and time known: one tap to confirm, "Adjust" opens the form.
+  const [planned, setPlanned] = useState(
+    () => params.has('date') && draft.distanceKm !== '' && draft.duration !== '',
+  )
+  const plannedTitle = params.get('title')
   // From the plan: start in the first field that's still empty (distance for a timed session).
   const startIn = params.has('date') ? (draft.distanceKm ? 'run-duration' : 'run-distance') : null
-  const [firstField] = useState(startIn)
+  const [firstField, setFirstField] = useState(planned ? null : startIn)
   useEffect(() => {
     if (firstField) document.getElementById(firstField)?.focus()
   }, [firstField])
@@ -72,8 +88,23 @@ export function LogPage() {
     guard: GuardMessage | null
   } | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
+  // The shorts get a snip after each saved run (a little thank-you, not a level).
+  const [snipped, setSnipped] = useState(false)
+  const [feedbackOnTop, setFeedbackOnTop] = useState(false)
   const weeks = usePlanWeeks()
   const now = useAchievements(weeks)
+  // Planned days with no run yet are dashed in the date row.
+  const plannedDays = new Set(
+    profile
+      ? weekPlanFor(weeks, {
+          profile,
+          weekOf: mondayOf(today),
+          longestRecentKm: longestRecentKm({ profile, runs, onDate: today }),
+        })
+          .days.filter((d) => dayAction(d, today, runs) === 'todo')
+          .map((d) => d.date)
+      : [],
+  )
   const [reward, setReward] = useState<{
     before: Achievements
     calm: boolean
@@ -112,13 +143,21 @@ export function LogPage() {
     setErrors((e) => Object.fromEntries(Object.entries(e).filter(([key]) => !(key in patch))))
     setStatus(null)
     setReward(null)
+    setSnipped(false)
+    setFeedbackOnTop(false)
   }
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
+    setFeedbackOnTop(false)
+    save()
+  }
+
+  function save() {
     if (busy) return
     const found = validateRunDraft(draft, today)
     if (Object.keys(found).length > 0) {
+      setPlanned(false)
       // Open "More details" if the problem is in there, then focus the first error.
       flushSync(() => {
         setErrors(found)
@@ -169,6 +208,10 @@ export function LogPage() {
       setDraft({ ...emptyRunDraft(today), date: draft.date })
       setErrors({})
       setShowMore(false)
+      setPlanned(false)
+      setSnipped(true)
+      // Drop the plan's details from the address: a reload or Back must not offer "Done" again.
+      if (params.size) setParams({}, { replace: true })
     })
   }
 
@@ -188,97 +231,146 @@ export function LogPage() {
     })
   }
 
+  // What a save says, under Save run; at the top after Done, where your eyes still are.
+  const feedback = (
+    <>
+      <div role="status">
+        {status ? (
+          <div className="flex flex-col gap-3">
+            <Notice tone={status.tone}>{status.text}</Notice>
+            {status.guard ? <GuardNotice message={status.guard} /> : null}
+          </div>
+        ) : null}
+      </div>
+      <RestDayAlert />
+      {snipped && profile ? <Snip profile={profile} runs={runs} today={today} /> : null}
+      <div aria-live="polite">
+        {reward && now && paidNow ? (
+          <RewardPanel
+            before={reward.before}
+            after={now}
+            calm={reward.calm}
+            voice={profile ? { runner: profile.look.runner, runId: reward.runId } : undefined}
+          />
+        ) : null}
+      </div>
+    </>
+  )
+
   return (
     <div className="flex flex-col gap-6">
       <section aria-labelledby="log-heading" className="flex flex-col gap-6">
-        <PageHead
-          id="log-heading"
-          eyebrow={formatShortDate(today)}
-          title="Log a run"
-          aside={
-            <Link
-              to="/import"
-              className="inline-flex min-h-11 items-center text-sm font-semibold text-accent underline-offset-4 hover:underline"
+        {/* The bottom bar already says Log; the heading is for screen readers on phones. */}
+        <div className="max-lg:sr-only">
+          <PageHead id="log-heading" eyebrow={formatShortDate(today)} title="Log a run" />
+        </div>
+
+        {feedbackOnTop ? <div className="flex flex-col gap-4">{feedback}</div> : null}
+
+        {planned ? (
+          <section aria-labelledby="planned-title">
+            <SessionCard
+              dark
+              tag={labelOf(draft)}
+              date={formatShortDate(draft.date)}
+              title={plannedTitle ?? runLabel(draft)}
+              headingId="planned-title"
+              km={draft.distanceKm}
+              time={draft.duration}
+              note={params.get('note') ?? undefined}
+              coach={params.get('coach') === '1' ? 'From your coach' : null}
             >
-              Import from Garmin (CSV)
-            </Link>
-          }
-        />
+              <div className="flex flex-wrap gap-3">
+                <Button
+                  type="button"
+                  variant="cta"
+                  disabled={busy}
+                  onClick={() => {
+                    setFeedbackOnTop(true)
+                    save()
+                  }}
+                >
+                  {busy ? 'Saving…' : 'Done'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    setPlanned(false)
+                    setFirstField('run-distance')
+                  }}
+                >
+                  Adjust
+                </Button>
+              </div>
+            </SessionCard>
+          </section>
+        ) : null}
 
         <form
           ref={formRef}
           onSubmit={handleSubmit}
           noValidate
           inert={busy}
-          className="flex flex-col gap-8 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-6"
+          hidden={planned}
+          className="flex flex-col gap-6 rounded-xl border border-hairline bg-surface p-5 shadow-card sm:p-6"
         >
-          <div className="grid gap-4 sm:grid-cols-3">
-            <TextField
-              id="run-date"
-              label="Date"
-              type="date"
-              max={today}
-              value={draft.date}
-              onChange={(e) => update({ date: e.target.value })}
-              error={errors.date}
-              className="max-w-xs"
-            />
-            <TextField
-              id="run-distance"
-              label="Distance (km)"
-              inputMode="decimal"
-              placeholder="8.5"
-              autoComplete="off"
-              value={draft.distanceKm}
-              onChange={(e) => update({ distanceKm: e.target.value })}
-              error={errors.distanceKm}
-              className="max-w-xs"
-            />
-            <TextField
-              id="run-duration"
-              label="Time (mm:ss or h:mm:ss)"
-              placeholder="47:00"
-              autoComplete="off"
-              value={draft.duration}
-              onChange={(e) => update({ duration: e.target.value })}
-              error={errors.duration}
-              className="max-w-xs"
-            />
+          <DayPick
+            value={draft.date}
+            today={today}
+            runs={runs}
+            planned={plannedDays}
+            onChange={(date) => update({ date })}
+            error={errors.date}
+          />
+
+          <div className="flex flex-col gap-1">
+            <div className="grid grid-cols-2 items-start gap-3">
+              <TextField
+                id="run-distance"
+                label="Distance (km)"
+                inputMode="decimal"
+                placeholder="8.5"
+                autoComplete="off"
+                value={draft.distanceKm}
+                onChange={(e) => update({ distanceKm: e.target.value })}
+                error={errors.distanceKm}
+                className="w-full"
+              />
+              <TextField
+                id="run-duration"
+                label="Time"
+                placeholder="47:00"
+                autoComplete="off"
+                value={draft.duration}
+                onChange={(e) => update({ duration: e.target.value })}
+                error={errors.duration}
+                className="w-full"
+              />
+            </div>
+            <p className="text-right text-sm text-muted empty:hidden" aria-live="polite">
+              {pace ? (
+                <span className="font-semibold text-ink tabular-nums">{formatPace(pace)} /km</span>
+              ) : null}
+            </p>
           </div>
 
-          <p className="-mt-4 text-sm text-muted" aria-live="polite">
-            {pace ? (
-              <>
-                Pace{' '}
-                <span className="font-semibold text-ink tabular-nums">{formatPace(pace)} /km</span>
-              </>
-            ) : (
-              'Pace appears once distance and time are filled in.'
-            )}
-          </p>
-
-          <div aria-live="polite" className="-mt-4 empty:hidden">
+          <div aria-live="polite" className="-mt-2 empty:hidden">
             {draftWarning ? <GuardNotice message={draftWarning} /> : null}
           </div>
 
-          <RadioCards
-            name="run-type"
-            legend="Type"
-            options={RUN_TYPES.map((t) => ({
-              value: t.id,
-              label: t.label,
-              description: t.description,
-            }))}
-            value={draft.type}
-            onChange={(type) => update({ type })}
-            className="grid-cols-2 lg:grid-cols-4"
-            compact
+          <RunTagPicker
+            label="Session"
+            name="run-label"
+            options={LABEL_IDS}
+            value={labelOf(draft)}
+            onChange={(id) => update(fromLabel(id))}
           />
 
           <RadioChips
             name="run-effort"
             legend="Effort"
-            hint="How hard did it feel? 1 = very easy, 10 = all-out."
+            hint={draft.effort ? EFFORT_WORDS[Number(draft.effort) - 1] : '1 very easy · 5 all-out'}
             options={EFFORT_OPTIONS}
             value={draft.effort || null}
             onChange={(effort) => update({ effort })}
@@ -351,6 +443,12 @@ export function LogPage() {
                 onChange={(e) => update({ notes: e.target.value })}
                 error={errors.notes}
               />
+              <Link
+                to="/import"
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-accent underline-offset-4 hover:underline"
+              >
+                Import from Garmin (CSV)
+              </Link>
             </div>
           </details>
 
@@ -360,25 +458,7 @@ export function LogPage() {
                 {busy ? 'Saving…' : 'Save run'}
               </Button>
             </div>
-            <div role="status">
-              {status ? (
-                <div className="flex flex-col gap-3">
-                  <Notice tone={status.tone}>{status.text}</Notice>
-                  {status.guard ? <GuardNotice message={status.guard} /> : null}
-                </div>
-              ) : null}
-            </div>
-            <RestDayAlert />
-            <div aria-live="polite">
-              {reward && now && paidNow ? (
-                <RewardPanel
-                  before={reward.before}
-                  after={now}
-                  calm={reward.calm}
-                  voice={profile ? { runner: profile.look.runner, runId: reward.runId } : undefined}
-                />
-              ) : null}
-            </div>
+            {feedbackOnTop ? null : feedback}
           </div>
         </form>
       </section>
@@ -398,6 +478,38 @@ export function LogPage() {
           onDelete={handleDelete}
         />
       </section>
+    </div>
+  )
+}
+
+/**
+ * A little thank-you after a saved run: scissors cross the shorts' hem. The level (the real
+ * length) doesn't change here; this only celebrates. Still with reduced motion.
+ */
+function Snip({
+  profile,
+  runs,
+  today,
+}: {
+  profile: NonNullable<ReturnType<typeof useProfile>['profile']>
+  runs: readonly Run[]
+  today: string
+}) {
+  const level = progression(profile, runs, today).level
+  return (
+    <div aria-hidden="true" className="relative w-fit overflow-hidden rounded-lg">
+      <RunnerAvatar
+        runner={profile.look.runner}
+        sex={profile.sex}
+        level={level}
+        crop="tile"
+        size={104}
+        decorative
+      />
+      <span className="absolute inset-x-1 top-[62%] border-t-2 border-dashed border-highlight" />
+      <span className="absolute top-[55%] right-0">
+        <Scissors className="h-6" />
+      </span>
     </div>
   )
 }

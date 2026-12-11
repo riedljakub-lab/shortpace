@@ -33,7 +33,7 @@ export interface RunnerData extends OverviewInput {
 
 export type SessionEdit = Pick<
   PlannedSession,
-  'kind' | 'title' | 'detail' | 'targetKm' | 'targetMin'
+  'kind' | 'title' | 'detail' | 'targetKm' | 'targetMin' | 'focus'
 >
 
 /** Everything a coach can do. The database checks every call; this only asks. */
@@ -53,7 +53,7 @@ export interface CoachDesk {
 const PEOPLE_PER_QUESTION = 50
 // No notes or splits: the dashboard doesn't show them, so they aren't sent.
 const RUN_COLUMNS =
-  'id, account_id, date, distance_km, duration_s, type, effort, source, created_at'
+  'id, account_id, date, distance_km, duration_s, type, effort, focus, source, created_at'
 
 const groupBy = (rows: Row[], key: string) => {
   const groups = new Map<unknown, Row[]>()
@@ -199,6 +199,7 @@ export function createCoachDesk(db: SupabaseClient, coachId: string): CoachDesk 
         p_detail: s.detail,
         p_target_km: s.targetKm ?? null,
         p_target_min: s.targetMin ?? null,
+        p_focus: s.kind === 'quality' ? (s.focus ?? null) : null,
       }),
     removeSession: (weekId, date) => ask('coach_remove_session', { p_week: weekId, p_date: date }),
   }

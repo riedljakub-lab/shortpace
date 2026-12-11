@@ -5,7 +5,7 @@ import {
   REQUIRED_FIELDS,
   type ImportField,
 } from '../../config/importRules'
-import { runTypeLabel } from '../../config/runTypes'
+import { runLabel } from '../../config/runTypes'
 import { formatShortDate } from '../../domain/dates'
 import { intensityLabel, intensityOf } from '../../domain/intensity'
 import { formatDuration, formatKm, formatPace, paceFromTime } from '../../domain/pace'
@@ -37,7 +37,7 @@ function cells(r: Run, maxHr: number | null, heart: boolean): string[] {
       ? `${beats.map((b) => b ?? '–').join(' / ')} bpm`
       : 'no beats',
     intensity === null ? 'no intensity' : intensityLabel(intensity),
-    runTypeLabel(r.type),
+    runLabel(r),
   ]
   return heart ? all : all.filter((_, i) => !HEART_COLUMNS.includes(i))
 }

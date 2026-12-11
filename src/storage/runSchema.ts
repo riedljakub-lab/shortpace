@@ -1,5 +1,5 @@
 // Checks that data read from storage (or an imported backup) really is a valid Run.
-import { RUN_TYPE_IDS } from '../config/runTypes'
+import { RUN_FOCUS_IDS, RUN_TYPE_IDS } from '../config/runTypes'
 import { isIsoDate } from '../domain/dates'
 import type { Run } from '../domain/types'
 
@@ -36,6 +36,7 @@ export function parseRun(v: unknown): Run | null {
   if (v.avgHeartRate !== undefined && !isPositive(v.avgHeartRate)) return null
   if (v.maxHeartRate !== undefined && !isPositive(v.maxHeartRate)) return null
   if (v.notes !== undefined && typeof v.notes !== 'string') return null
+  if (v.focus !== undefined && !(v.type === 'fast' && isOneOf(RUN_FOCUS_IDS, v.focus))) return null
   if (
     v.splitsSecPerKm !== undefined &&
     !(Array.isArray(v.splitsSecPerKm) && v.splitsSecPerKm.every(isPositive))
@@ -58,6 +59,7 @@ export function parseRun(v: unknown): Run | null {
   if (v.avgHeartRate !== undefined) run.avgHeartRate = v.avgHeartRate
   if (v.notes !== undefined) run.notes = v.notes
   if (v.splitsSecPerKm !== undefined) run.splitsSecPerKm = v.splitsSecPerKm as number[]
+  if (v.focus !== undefined) run.focus = v.focus as Run['focus']
   return run
 }
 

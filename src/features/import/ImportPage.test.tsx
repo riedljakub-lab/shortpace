@@ -98,7 +98,7 @@ describe('Garmin import screen', () => {
     })
     expect(screen.getByText('150 / – bpm')).toBeInTheDocument()
     expect(screen.getByText('4 Threshold')).toBeInTheDocument() // 150 of 184 at age 34
-    expect(screen.getByRole('cell', { name: 'Fast' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'Intervals' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Yes, import 1 run' }))
     expect(savedRuns()[0]).toMatchObject({ type: 'fast', avgHeartRate: 150 })
   })

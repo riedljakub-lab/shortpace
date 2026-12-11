@@ -14,7 +14,7 @@ import {
   YAxis,
   type BarShapeProps,
 } from 'recharts'
-import { runTypeLabel } from '../../config/runTypes'
+import { runLabel } from '../../config/runTypes'
 import type { KmGap, PacePoint, TypeGap, WeekKm, WeekLongest } from '../../domain/dashboard'
 import { formatShortDate } from '../../domain/dates'
 import { formatKm, formatPace } from '../../domain/pace'
@@ -102,7 +102,7 @@ export function PaceChart({
                 title={
                   p.period
                     ? `${p.period === 'week' ? 'Week of ' : ''}${p.label} · ${p.runs} ${p.runs === 1 ? 'run' : 'runs'}`
-                    : `${formatShortDate(p.date)} · ${runTypeLabel(p.type)}`
+                    : `${formatShortDate(p.date)} · ${runLabel(p)}`
                 }
                 lines={[
                   `${formatPace(p.paceSec)} /km`,
@@ -192,7 +192,7 @@ export function TypeGapChart({ data, colors }: { data: TypeGap[]; colors: ChartC
       <BarChart data={data} layout="vertical" margin={{ ...MARGIN, right: 20 }}>
         <CartesianGrid stroke={colors.grid} horizontal={false} />
         <XAxis type="number" {...axisProps(colors)} tickFormatter={(v: number) => signedSec(v)} />
-        <YAxis type="category" dataKey="label" {...axisProps(colors)} width={48} />
+        <YAxis type="category" dataKey="label" {...axisProps(colors)} width={64} />
         <ReferenceLine x={0} stroke={colors.reference} />
         <Tooltip
           cursor={{ fill: colors.grid, opacity: 0.4 }}
@@ -201,7 +201,7 @@ export function TypeGapChart({ data, colors }: { data: TypeGap[]; colors: ChartC
             if (!active || !p) return null
             return (
               <TooltipBox
-                title={`${p.label} runs (${p.runs})`}
+                title={`${p.label} (${p.runs})`}
                 lines={[`${signedSec(p.avgGapSec)} per km vs goal`]}
               />
             )

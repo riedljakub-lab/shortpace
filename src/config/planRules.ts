@@ -42,7 +42,7 @@ export const PLAN_RULES = {
 /** What a quality session looks like. */
 export const QUALITY_SESSIONS = {
   tempo: {
-    title: 'Tempo run',
+    title: 'Tempo intervals',
     detail: '10 min easy, 15–20 min comfortably hard, 10 min easy.',
   },
   intervals: {
@@ -58,7 +58,7 @@ export const QUALITY_SESSIONS = {
 export type QualityKind = keyof typeof QUALITY_SESSIONS
 
 export const SESSION_COPY = {
-  easy: { title: 'Easy run', detail: 'Relaxed pace. You should be able to chat.' },
+  easy: { title: 'Zone 2 run', detail: 'Relaxed pace. You should be able to chat.' },
   runWalk: {
     title: 'Run/walk',
     detail: 'Alternate 1 min running and 1 min walking. Walking is part of the plan.',

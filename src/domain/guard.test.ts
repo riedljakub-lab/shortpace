@@ -99,7 +99,7 @@ describe('effort rule (2 easy runs at 8+/10 within 7 days → rest day)', () => 
     if (!advice) throw new Error('expected advice')
     const msg = restDayMessage(advice)
     expect(msg.title).toBe('Time for a rest day.')
-    expect(msg.body).toContain('2 of your easy runs this week felt like 8/10 or harder (Wed, Fri)')
+    expect(msg.body).toContain('2 of your Zone 2 runs this week felt like 4/5 or harder (Wed, Fri)')
     expect(msg.body).toContain('Take today off. Rest days earn XP too.')
   })
 })

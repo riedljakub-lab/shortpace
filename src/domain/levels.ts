@@ -260,5 +260,5 @@ export function progression(
 
 /** Kind words when the shorts grow back. Never blames; points at likely causes and the way back. */
 export function regressMessage(r: Regress): string {
-  return `Your easy runs over the last 4 weeks are about ${r.slowerSecPerKm} s/km slower than the 4 weeks before (${formatPace(r.currentEasyPace)} vs ${formatPace(r.previousEasyPace)} /km), so your shorts grew back a little. It happens to everyone: tiredness, heat, stress or a cold. Keep running easy and consistently, and the scissors come back.`
+  return `Your Zone 2 runs over the last 4 weeks are about ${r.slowerSecPerKm} s/km slower than the 4 weeks before (${formatPace(r.currentEasyPace)} vs ${formatPace(r.previousEasyPace)} /km), so your shorts grew back a little. It happens to everyone: tiredness, heat, stress or a cold. Keep running in Zone 2, consistently, and the scissors come back.`
 }

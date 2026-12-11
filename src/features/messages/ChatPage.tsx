@@ -32,7 +32,9 @@ export function ChatPage({ asCoach = false }: { asCoach?: boolean }) {
       All messages
     </Link>
   )
-  if (chat && desk) return <Thread key={chat.id} chat={chat} desk={desk} back={back} />
+  // A coach has the breadcrumb above, so no second way back.
+  if (chat && desk)
+    return <Thread key={chat.id} chat={chat} desk={desk} back={asCoach ? null : back} />
   if (failed) {
     return (
       <div className="flex flex-col items-start gap-3">

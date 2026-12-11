@@ -27,13 +27,17 @@ export const COACH_NAV_ITEMS: readonly NavItem[] = [
   { to: '/', label: 'My stats', Icon: RunnerIcon, switch: true },
 ]
 
-/** The tabs this person sees: the switch only for coaches, Messages only where accounts exist. */
+/**
+ * The tabs this person sees: the switch only for coaches, Messages only where accounts exist.
+ * `runnerPaths`: a coach who has chosen a runner gets that runner's pages behind the same tabs.
+ */
 export function navItemsFor(
   coachMode: boolean,
   isCoach: boolean,
   hasBackend: boolean,
+  runnerPaths?: Partial<Record<string, string>>,
 ): readonly NavItem[] {
-  return (coachMode ? COACH_NAV_ITEMS : NAV_ITEMS).filter(
-    (i) => (!i.switch || isCoach) && (hasBackend || !i.needsBackend),
-  )
+  return (coachMode ? COACH_NAV_ITEMS : NAV_ITEMS)
+    .filter((i) => (!i.switch || isCoach) && (hasBackend || !i.needsBackend))
+    .map((i) => (i.switch ? i : { ...i, to: runnerPaths?.[i.label] ?? i.to }))
 }

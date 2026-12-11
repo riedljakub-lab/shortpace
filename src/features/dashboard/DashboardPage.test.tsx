@@ -55,7 +55,7 @@ describe('Dashboard', () => {
     for (const title of [
       'Pace vs goal',
       'Gap to goal, trend',
-      'Where you’re missing: by run type',
+      'Where you’re missing: by session',
       'Weekly km',
       'Longest run vs the spike limit',
     ]) {
@@ -70,7 +70,7 @@ describe('Dashboard', () => {
     openDashboard(runs)
     const card = await screen.findByRole('region', { name: 'Pace vs goal' })
     expect(card).toHaveTextContent('up is faster. Adjusted for climbing.')
-    for (const name of ['Gap to goal, trend', 'Where you’re missing: by run type']) {
+    for (const name of ['Gap to goal, trend', 'Where you’re missing: by session']) {
       expect(screen.getByRole('region', { name })).toHaveTextContent('Adjusted for climbing.')
     }
     expect(screen.getByRole('region', { name: /Gap to goal pace/ })).toHaveTextContent(

@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { InviteDesk, OpenInvitation } from '../../data/inviteDesk'
 import { Button } from '../../ui/Button'
+import { buttonClass } from '../../ui/buttonClass'
+import { Card } from '../../ui/Card'
+import { PlusIcon, ShareIcon } from '../../ui/icons'
+import { isTouch } from '../../ui/touch'
 import { TextField } from '../../ui/form'
 import { Notice } from '../../ui/Notice'
 import { useLoad } from '../../data/useLoad'
@@ -14,7 +18,14 @@ const day = (iso: string) =>
     minute: '2-digit',
   }).format(new Date(iso))
 
-/** The coach makes a code, sends it however they like, and can take it back until it's used. */
+/** What the runner reads in their messenger, before the link. */
+const inviteText = (code: string, expiresAt: string) =>
+  `Join me on ShortPace so I can plan your running. Your code is ${showCode(code)}, open until ${day(expiresAt)}.`
+
+/** Phones have a share sheet with every messenger; laptops get direct buttons instead. */
+const canShare = () => isTouch() && typeof navigator.share === 'function'
+
+/** The coach makes an invitation, shares it however they like, and can take it back until used. */
 export function InviteRunner({ desk }: { desk: InviteDesk }) {
   const [label, setLabel] = useState('')
   const [created, setCreated] = useState<{ code: string; label: string; expiresAt: string } | null>(
@@ -75,6 +86,20 @@ export function InviteRunner({ desk }: { desk: InviteDesk }) {
     }
   }
 
+  async function share(code: string, expiresAt: string) {
+    try {
+      await navigator.share({
+        title: 'ShortPace',
+        text: inviteText(code, expiresAt),
+        url: inviteLink(code),
+      })
+    } catch (error) {
+      // Closing the share sheet is not a problem worth a message.
+      if ((error as Error).name === 'AbortError') return
+      setMessage({ tone: 'warning', text: 'Sharing didn’t work. Copy the link instead.' })
+    }
+  }
+
   async function cancel(invitation: OpenInvitation) {
     const ok = await desk.cancel(invitation.id).catch(() => false)
     if (!mounted.current) return
@@ -90,32 +115,38 @@ export function InviteRunner({ desk }: { desk: InviteDesk }) {
     }
   }
 
+  const inviteMessage = created
+    ? `${inviteText(created.code, created.expiresAt)} ${inviteLink(created.code)}`
+    : ''
+
   return (
-    <section
-      aria-labelledby="invite-heading"
-      className="flex max-w-2xl flex-col gap-4 rounded-xl border border-hairline bg-surface shadow-card p-5"
+    <Card
+      id="invite-heading"
+      title="Invite a runner"
+      subtitle="Send a link in your usual messenger"
+      icon={<PlusIcon width={20} height={20} />}
+      className="max-w-2xl"
     >
-      <h2 id="invite-heading" className="text-xl font-bold tracking-tight">
-        Invite a runner
-      </h2>
       <form
         onSubmit={(e) => void handleCreate(e)}
         noValidate
-        className="flex flex-col items-start gap-3"
+        className="flex flex-wrap items-end gap-3"
       >
-        <TextField
-          id="invite-label"
-          label="For whom (optional)"
-          hint="A note for you. The runner doesn’t see it."
-          autoComplete="off"
-          value={label}
-          onChange={(e) => {
-            setLabel(e.target.value)
-            setMessage(null)
-          }}
-        />
+        <div className="min-w-56 flex-1">
+          <TextField
+            id="invite-label"
+            label="For whom (optional)"
+            hint="A note for you. The runner doesn’t see it."
+            autoComplete="off"
+            value={label}
+            onChange={(e) => {
+              setLabel(e.target.value)
+              setMessage(null)
+            }}
+          />
+        </div>
         <Button type="submit" disabled={busy}>
-          {busy ? 'One moment…' : 'Create a code'}
+          {busy ? 'One moment…' : 'Create invite'}
         </Button>
       </form>
 
@@ -124,13 +155,38 @@ export function InviteRunner({ desk }: { desk: InviteDesk }) {
       </div>
 
       {created ? (
-        <div className="flex flex-col gap-3 rounded-xl bg-canvas p-4">
+        <div className="flex flex-col gap-3 rounded-lg bg-canvas p-4">
           <p className="wrap-anywhere">
             Send this to {created.label || 'your runner'}. It works once, until{' '}
             {day(created.expiresAt)}. <strong>You see it only now.</strong>
           </p>
-          <p className="text-3xl font-bold tracking-widest select-all">{showCode(created.code)}</p>
+          <p className="font-display text-4xl font-bold tracking-widest select-all">
+            {showCode(created.code)}
+          </p>
           <p className="text-sm break-all text-muted select-all">{inviteLink(created.code)}</p>
+          {canShare() ? (
+            <Button variant="cta" onClick={() => void share(created.code, created.expiresAt)}>
+              <ShareIcon width={18} height={18} />
+              Share invite
+            </Button>
+          ) : (
+            <div className="flex flex-wrap gap-3">
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(inviteMessage)}`}
+                target="_blank"
+                rel="noreferrer"
+                className={buttonClass('cta')}
+              >
+                Send on WhatsApp
+              </a>
+              <a
+                href={`mailto:?subject=${encodeURIComponent('Join me on ShortPace')}&body=${encodeURIComponent(inviteMessage)}`}
+                className={buttonClass('secondary')}
+              >
+                Send by email
+              </a>
+            </div>
+          )}
           <div className="flex flex-wrap gap-3">
             <Button variant="secondary" onClick={() => void copy(inviteLink(created.code), 'Link')}>
               Copy link
@@ -177,6 +233,6 @@ export function InviteRunner({ desk }: { desk: InviteDesk }) {
           ))}
         </ul>
       ) : null}
-    </section>
+    </Card>
   )
 }
