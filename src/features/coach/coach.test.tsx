@@ -308,8 +308,20 @@ describe('the trainee’s plan', () => {
     // Today is open to begin with.
     expect(screen.getByRole('button', { name: 'Edit Wed 2 Dec' })).toBeInTheDocument()
     await pick('Tue 1 Dec')
-    expect(screen.getByRole('region', { name: 'The day you picked' })).toHaveTextContent('Missed')
-    expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument()
+    const tue = screen.getByRole('article', { name: 'Tue 1 Dec' })
+    expect(tue).toHaveTextContent('Missed')
+    expect(within(tue).queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument()
+  })
+  it('lists the day picked and every day after it to the end of the month', async () => {
+    open('/coach/plan/Anna', makeDesk())
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    await pick('Mon 28 Dec')
+    const names = (region: string) =>
+      within(screen.getByRole('region', { name: region }))
+        .getAllByRole('article')
+        .map((a) => a.getAttribute('aria-label'))
+    expect(names('The day you picked')).toEqual(['Mon 28 Dec', 'Tue 29 Dec', 'Wed 30 Dec'])
+    expect(names('Later this month')).toEqual(['Thu 31 Dec'])
   })
   it('colours the month by what was done, missed and planned', async () => {
     const withRun = {

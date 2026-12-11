@@ -48,7 +48,7 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
   const today = todayIso()
   const [picked, setPicked] = useState(today)
   const [month, setMonth] = useState(() => `${today.slice(0, 7)}-01`)
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState<string | null>(null)
   const [message, setMessage] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null)
   const busy = useRef(false)
 
@@ -95,7 +95,10 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
       }
     })
   })
-  const shown = monthDays.find((d) => d.date === picked)
+  // The day picked and every day after it to the end of the month shown.
+  const monthEnd = addDays(addMonths(month, 1), -1)
+  const following = monthDays.filter((d) => d.date >= picked && d.date <= monthEnd)
+  const [first, rest] = [following.slice(0, 3), following.slice(3)]
   const limits = {
     first: `${historyFrom(today).slice(0, 7)}-01`,
     last: addMonths(`${today.slice(0, 7)}-01`, MONTHS_AHEAD - 1),
@@ -139,16 +142,75 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
   async function change(action: Promise<boolean>, done: string) {
     const ok = await action
     if (ok) {
-      setEditing(false)
+      setEditing(null)
       setMessage({ tone: 'info', text: done })
       reload()
     }
     return ok
   }
 
-  const plan = shown?.plan
-  const session = plan && !plan.free ? plan.session : null
-  const when = formatShortDate(picked)
+  const day = ({ date, plan, runs: logged, state }: MonthDay) => {
+    const session = plan && !plan.free ? plan.session : null
+    const when = formatShortDate(date)
+    return (
+      <article key={date} aria-label={when} className="flex flex-col gap-2">
+        {plan ? (
+          <SessionRow
+            today={date === today}
+            past={date < today}
+            tag={sessionTag(plan.session)}
+            date={date}
+            title={plan.session.title}
+            km={session?.targetKm === undefined ? undefined : formatKm(session.targetKm)}
+            time={session?.targetMin === undefined ? undefined : minutesText(session.targetMin)}
+            note={plan.session.detail}
+            coach={plan.editedByCoach ? 'Set by coach' : null}
+            badges={
+              state === 'done' ? (
+                <Badge tone="success">Done</Badge>
+              ) : state === 'missed' ? (
+                <Badge tone="highlight" dot>
+                  Missed
+                </Badge>
+              ) : null
+            }
+          >
+            {date >= today && editing !== date ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-label={`${plan.free ? 'Add a session on' : 'Edit'} ${when}`}
+                onClick={() => {
+                  setEditing(date)
+                  setMessage(null)
+                }}
+              >
+                {plan.free ? 'Add' : 'Edit'}
+              </Button>
+            ) : null}
+          </SessionRow>
+        ) : (
+          <p className="text-sm text-muted">No plan was kept for {when}.</p>
+        )}
+        {logged.map((r) => (
+          <p key={r.id} className="rounded-lg bg-accent-soft px-4 py-3 text-sm tabular-nums">
+            <strong>Logged:</strong> {runLabel(r)} · {formatKm(r.distanceKm)} km ·{' '}
+            {formatDuration(r.durationSec)} · effort {effortOf5(r.effort)}/5
+          </p>
+        ))}
+        {editing === date && plan ? (
+          <SessionEditor
+            day={when}
+            session={session}
+            onSave={(next) => change(saveOn(date, next), `Saved ${when}.`)}
+            onRemove={() => change(saveOn(date, null), `${when} is a free day now.`)}
+            onCancel={() => setEditing(null)}
+          />
+        ) : null}
+      </article>
+    )
+  }
+
   return (
     <section className="flex flex-col gap-4 lg:gap-6">
       <h1 tabIndex={-1} className="sr-only">
@@ -162,8 +224,10 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
         {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
       </div>
 
+      {/* Phones: the month, then the day picked and the days after it. Desktops: the day and the
+          two after it beside the month, the rest of the month under it. */}
       <div className="grid items-start gap-4 lg:grid-cols-12 lg:gap-6">
-        <div className="min-w-0 lg:col-span-7">
+        <div className="min-w-0 lg:col-span-7 lg:row-start-1">
           <MonthGrid
             month={month}
             days={monthDays}
@@ -173,73 +237,32 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
             onMonth={(m) => {
               setMonth(m)
               setPicked(m.slice(0, 7) === today.slice(0, 7) ? today : m)
-              setEditing(false)
+              setEditing(null)
               setMessage(null)
             }}
             onSelect={(date) => {
               setPicked(date)
-              setEditing(false)
+              setEditing(null)
               setMessage(null)
             }}
           />
         </div>
 
-        <section aria-label="The day you picked" className="flex flex-col gap-3 lg:col-span-5">
-          {plan ? (
-            <SessionRow
-              today={picked === today}
-              past={picked < today}
-              tag={sessionTag(plan.session)}
-              date={picked}
-              title={plan.session.title}
-              km={session?.targetKm === undefined ? undefined : formatKm(session.targetKm)}
-              time={session?.targetMin === undefined ? undefined : minutesText(session.targetMin)}
-              note={plan.session.detail}
-              coach={plan.editedByCoach ? 'Set by coach' : null}
-              badges={
-                shown?.state === 'done' ? (
-                  <Badge tone="success">Done</Badge>
-                ) : shown?.state === 'missed' ? (
-                  <Badge tone="highlight" dot>
-                    Missed
-                  </Badge>
-                ) : null
-              }
-            >
-              {picked >= today && !editing ? (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  aria-label={`${plan.free ? 'Add a session on' : 'Edit'} ${when}`}
-                  onClick={() => {
-                    setEditing(true)
-                    setMessage(null)
-                  }}
-                >
-                  {plan.free ? 'Add' : 'Edit'}
-                </Button>
-              ) : null}
-            </SessionRow>
-          ) : (
-            <p className="text-sm text-muted">No plan was kept for {when}.</p>
-          )}
-          {shown?.runs.map((r) => (
-            <p key={r.id} className="rounded-lg bg-accent-soft px-4 py-3 text-sm tabular-nums">
-              <strong>Logged:</strong> {runLabel(r)} · {formatKm(r.distanceKm)} km ·{' '}
-              {formatDuration(r.durationSec)} · effort {effortOf5(r.effort)}/5
-            </p>
-          ))}
-          {editing && plan ? (
-            <SessionEditor
-              key={picked}
-              day={when}
-              session={session}
-              onSave={(next) => change(saveOn(picked, next), `Saved ${when}.`)}
-              onRemove={() => change(saveOn(picked, null), `${when} is a free day now.`)}
-              onCancel={() => setEditing(false)}
-            />
-          ) : null}
+        <section
+          aria-label="The day you picked"
+          className="flex min-w-0 flex-col gap-3 lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1"
+        >
+          {first.map(day)}
         </section>
+
+        {rest.length ? (
+          <section
+            aria-label="Later this month"
+            className="flex min-w-0 flex-col gap-3 lg:col-span-7 lg:row-start-2"
+          >
+            {rest.map(day)}
+          </section>
+        ) : null}
       </div>
 
       {source.invites ? (
