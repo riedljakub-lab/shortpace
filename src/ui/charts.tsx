@@ -168,8 +168,11 @@ export function TrendLine({
   // Below zero too (a gap faster than goal), so the scale runs from the lowest value up.
   const min = Math.min(0, ...all)
   // Many points: every few labels and only the latest number, so nothing overlaps.
-  const step = n > 8 ? Math.ceil(n / 7) : 1
-  const shown = (i: number) => step === 1 || i === n - 1 || (n - 1 - i) % step === 0
+  // As many labels as fit (about 80 px each), counted back from the latest.
+  const fit = Math.max(2, Math.floor((width - padX * 2) / 80))
+  const step = n > fit ? Math.ceil(n / fit) : 1
+  const shown = (i: number) => step === 1 || (n - 1 - i) % step === 0
+  const dots = n <= 14
   const x = (i: number) => padX + (i * (width - padX * 2)) / Math.max(1, n - 1)
   const y = (v: number) =>
     padTop + (1 - (v - min) / (max - min || 1)) * (height - padTop - padBottom)
@@ -239,6 +242,7 @@ export function TrendLine({
                 />
               ) : null}
               <circle
+                visibility={dots || i === n - 1 ? undefined : 'hidden'}
                 cx={x(i)}
                 cy={y(v)}
                 r={i === today && now ? 6 : 4}
@@ -246,7 +250,7 @@ export function TrendLine({
                 className={i === today && now ? 'fill-highlight' : 'fill-hero stroke-highlight'}
               />
               <text
-                visibility={step === 1 || i === n - 1 ? undefined : 'hidden'}
+                visibility={(step === 1 && dots) || i === n - 1 ? undefined : 'hidden'}
                 x={x(i)}
                 y={y(v) - 14}
                 textAnchor="middle"

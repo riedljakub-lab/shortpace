@@ -59,6 +59,9 @@ const plainPace = (r: Run) => Math.round(paceFromTime(r.durationSec, r.distanceK
  * start page; their coach sees the same view, without level and shorts (`progress` is null),
  * because XP and coins are on the consent screen's "won't see" list.
  */
+/** '2026-10-22' → '22 Oct': short enough for a phone's chart. */
+const shortDay = (date: string) => formatShortDate(date).split(' ').slice(1).join(' ')
+
 export function DashboardView({
   profile,
   runs,
@@ -112,12 +115,15 @@ export function DashboardView({
       ? ` · since ${formatShortDate(firstRun)}${firstRun.slice(0, 4) === today.slice(0, 4) ? '' : ` ${firstRun.slice(0, 4)}`}`
       : ''
   const change = rangeChange(inRange, goal, paceOf)
-  const points = bucketPacePoints(
-    pacePoints(runs, goal, Infinity, paceOf).filter((p) => p.date >= start && p.date <= today),
-    bucket,
+  const rawPoints = pacePoints(runs, goal, Infinity, paceOf).filter(
+    (p) => p.date >= start && p.date <= today,
   )
+  const points = bucketPacePoints(rawPoints, bucket)
   const byType = gapByType(inRange, goal, paceOf)
   const mix = sessionMix(inRange)
+  // The hero's line: run by run, or week by week once there are many runs, so it stays readable.
+  const heroPer = rawPoints.length > 14
+  const heroPoints = heroPer ? bucketPacePoints(rawPoints, 'week') : rawPoints
   const isAdjusted = (r: Run) => Math.round(paceOf(r)) !== plainPace(r)
   const trendNote = inRange.some(isAdjusted) ? ADJUSTED : ''
   const typeNote = trendNote
@@ -233,19 +239,19 @@ export function DashboardView({
               </section>
             }
           >
-            {points.length > 1 ? (
+            {heroPoints.length > 1 ? (
               <TrendLine
-                label={`Gap to goal pace, 5-run average: ${points
+                label={`Gap to goal pace, 5-run average: ${heroPoints
                   .map(
                     (p) =>
-                      `${per ? p.label : formatShortDate(p.date)} ${signedSec(p.rollingGapSec)}`,
+                      `${heroPer ? `week of ${shortDay(p.date)}` : shortDay(p.date)} ${signedSec(p.rollingGapSec)}`,
                   )
                   .join(', ')}`}
-                values={points.map((p) => p.rollingGapSec)}
-                plan={points.map(() => 0)}
+                values={heroPoints.map((p) => p.rollingGapSec)}
+                plan={heroPoints.map(() => 0)}
                 planAll
-                labels={points.map((p) => (per ? p.label : formatShortDate(p.date)))}
-                today={points.length - 1}
+                labels={heroPoints.map((p) => shortDay(p.date))}
+                today={heroPoints.length - 1}
                 now={false}
                 format={(v) => signedSec(v)}
                 doneLabel="Gap, 5-run average"
