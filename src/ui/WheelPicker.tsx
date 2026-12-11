@@ -15,7 +15,9 @@ function Wheel({
   value,
   format = String,
   onChange,
+  narrow = false,
 }: {
+  narrow?: boolean
   label: string
   values: readonly number[]
   value: number
@@ -65,7 +67,7 @@ function Wheel({
         onKeyDown={onKeyDown}
         onScroll={(e) => pick(Math.round(e.currentTarget.scrollTop / ROW))}
         style={{ height: ROW * SHOWN, paddingBlock: ROW * Math.floor(SHOWN / 2) }}
-        className="w-24 snap-y snap-mandatory overflow-y-auto overscroll-contain rounded-lg border border-hairline bg-paper text-center [scrollbar-width:none]"
+        className={`${narrow ? 'w-20' : 'w-24'} snap-y snap-mandatory overflow-y-auto overscroll-contain rounded-lg border border-hairline bg-paper text-center [scrollbar-width:none]`}
       >
         {values.map((v) => (
           // The listbox takes the keys; this is the tap.
@@ -112,9 +114,9 @@ export function WheelPanel({ columns, onDone }: { columns: WheelColumn[]; onDone
       }}
       className="flex max-w-xs flex-col items-center gap-3 rounded-xl border border-hairline bg-surface p-4 shadow-card"
     >
-      <div className="flex gap-4">
+      <div className={`flex ${columns.length > 2 ? 'gap-2' : 'gap-4'}`}>
         {columns.map((c) => (
-          <Wheel key={c.label} {...c} />
+          <Wheel key={c.label} {...c} narrow={columns.length > 2} />
         ))}
       </div>
       <Button variant="secondary" onClick={onDone}>
