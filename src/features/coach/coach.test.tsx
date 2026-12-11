@@ -22,7 +22,7 @@ import { EMPTY_WALLET } from '../../domain/wallet'
 import { AppShell } from '../../layout/AppShell'
 import { ProfileProvider } from '../../profile/ProfileProvider'
 import { RunsProvider } from '../../runs/RunsProvider'
-import { SAMPLE_PROFILE } from '../../test/fixtures'
+import { SAMPLE_PROFILE, sampleRun } from '../../test/fixtures'
 import { WalletProvider } from '../../wallet/WalletProvider'
 import { HomePage } from '../../pages/HomePage'
 import { PlanPage } from '../plan/PlanPage'
@@ -164,6 +164,12 @@ const click = (name: string | RegExp) =>
   act(async () => fireEvent.click(screen.getByRole('button', { name })))
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
+const day = (when: string) => screen.getByRole('button', { name: new RegExp(`^${when}:`) })
+const pick = (when: string) => act(async () => fireEvent.click(day(when)))
+const edit = async (when: string) => {
+  await pick(when)
+  await click(`Edit ${when}`)
+}
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -310,22 +316,30 @@ describe('the trainee’s plan', () => {
     open('/coach/plan/Anna', makeDesk())
     expect(await screen.findByRole('heading', { level: 1, name: 'Anna' })).toBeInTheDocument()
     expect(screen.queryByText('Your plan')).not.toBeInTheDocument()
-    const days = within(screen.getByRole('list', { name: /sessions/ })).getAllByRole('listitem')
-    expect(days.map((d) => Boolean(within(d).queryByRole('button')))).toEqual([
-      false,
-      false,
-      true,
-      true,
-      true,
-      true,
-      true,
-    ])
+    // Today is open to begin with.
+    expect(screen.getByRole('button', { name: 'Edit Wed 2 Dec' })).toBeInTheDocument()
+    await pick('Tue 1 Dec')
+    expect(screen.getByRole('region', { name: 'The day you picked' })).toHaveTextContent('Missed')
+    expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument()
+  })
+  it('colours the month by what was done, missed and planned', async () => {
+    const withRun = {
+      ...planOf('Anna'),
+      runs: [sampleRun({ id: 'r', date: '2026-11-30', distanceKm: 5, durationSec: 1800 })],
+    }
+    open('/coach/plan/Anna', makeDesk({ plan: vi.fn(async () => withRun) }))
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    expect(day('Mon 30 Nov')).toHaveAccessibleName('Mon 30 Nov: Day 0, done')
+    expect(day('Tue 1 Dec')).toHaveAccessibleName('Tue 1 Dec: Day 1, missed')
+    expect(day('Thu 3 Dec')).toHaveAccessibleName('Thu 3 Dec: Day 3, planned')
+    await pick('Mon 30 Nov')
+    expect(screen.getByText('Logged:').closest('p')).toHaveTextContent('5 km · 30:00')
   })
   it('saves a session and reads the plan again', async () => {
     const desk = makeDesk()
     open('/coach/plan/Anna', desk)
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    await click('Edit Thu 3 Dec')
+    await edit('Thu 3 Dec')
     expect(screen.getByRole('radio', { name: 'Zone 2' })).toHaveFocus()
     fireEvent.click(screen.getByRole('radio', { name: 'Hills' }))
     type('Title', ' Hills ')
@@ -350,7 +364,7 @@ describe('the trainee’s plan', () => {
     const desk = makeDesk({ saveSession })
     open('/coach/plan/Anna', desk)
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    await click('Edit Thu 3 Dec')
+    await edit('Thu 3 Dec')
     type('Title', 'My words')
     await click('Save')
     expect(screen.getByText(/Your entry is still here/)).toBeInTheDocument()
@@ -361,7 +375,7 @@ describe('the trainee’s plan', () => {
     const desk = makeDesk()
     open('/coach/plan/Anna', desk)
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    await click('Edit Thu 3 Dec')
+    await edit('Thu 3 Dec')
     const form = screen.getByRole('form', { name: 'Edit Thu 3 Dec' })
     await act(async () => {
       fireEvent.submit(form)
@@ -373,7 +387,7 @@ describe('the trainee’s plan', () => {
     const desk = makeDesk()
     open('/coach/plan/Anna', desk)
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    await click('Edit Thu 3 Dec')
+    await edit('Thu 3 Dec')
     type('Time (min)', '0')
     await click('Save')
     expect(screen.getByLabelText('Time (min)')).toHaveFocus()
@@ -383,7 +397,7 @@ describe('the trainee’s plan', () => {
     const desk = makeDesk()
     open('/coach/plan/Anna', desk)
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    await click('Edit Thu 3 Dec')
+    await edit('Thu 3 Dec')
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     await click('Remove')
     expect(desk.removeSession).not.toHaveBeenCalled()
@@ -396,6 +410,7 @@ describe('the trainee’s plan', () => {
     const desk = makeDesk({ plan: vi.fn(async (id: string) => planOf(id, [week(days)])) })
     open('/coach/plan/Anna', desk)
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    await pick('Thu 3 Dec')
     await click('Add a session on Thu 3 Dec')
     expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
     await click('Add session')
@@ -405,37 +420,16 @@ describe('the trainee’s plan', () => {
       expect.objectContaining({ kind: 'easy' }),
     )
   })
-  it('a week that is not stored must be started first', async () => {
-    const desk = makeDesk()
-    open('/coach/plan/Anna', desk)
-    await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    await click('Next week')
-    expect(screen.getByText(/only a preview/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument()
-    await click('Start editing this week')
-    expect(desk.prepareWeek).toHaveBeenCalledWith(
-      'Anna',
-      expect.objectContaining({ startDate: '2026-12-07' }),
-    )
-    expect(desk.plan).toHaveBeenCalledTimes(2)
-  })
-  it('says when starting a week fails', async () => {
-    open('/coach/plan/Anna', makeDesk({ prepareWeek: async () => false }))
-    await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    await click('Next week')
-    await click('Start editing this week')
-    expect(screen.getByText(/couldn’t start this week/)).toBeInTheDocument()
-  })
-  it('plans a far day from the month view, storing the week on save', async () => {
+  it('plans a far day, storing the week on the first save', async () => {
     const stored = { ...week(), id: 'w9', startDate: '2027-02-08' }
     const weeks = [week()]
     const desk = makeDesk({ plan: vi.fn(async (id: string) => planOf(id, [...weeks])) })
     open('/coach/plan/Anna', desk)
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    await act(async () => fireEvent.click(screen.getByRole('radio', { name: 'Month' })))
     await click('Next month')
     await click('Next month')
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: /^Wed 10 Feb/ })))
+    await pick('Wed 10 Feb')
+    await click(/^(Edit|Add a session on) Wed 10 Feb$/)
     expect(desk.prepareWeek).not.toHaveBeenCalled()
     weeks.push(stored)
     await click(screen.queryByRole('button', { name: 'Add session' }) ? 'Add session' : 'Save')
@@ -445,13 +439,25 @@ describe('the trainee’s plan', () => {
     )
     expect(desk.saveSession).toHaveBeenCalledWith('w9', '2027-02-10', expect.anything())
   })
-  it('leafs a year of months from this one and no further', async () => {
+  it('says when storing a new week fails, and keeps the editor open', async () => {
+    const desk = makeDesk({ prepareWeek: async () => false })
+    open('/coach/plan/Anna', desk)
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    await click('Next month')
+    await pick('Wed 13 Jan')
+    await click(/^(Edit|Add a session on) Wed 13 Jan$/)
+    await click(screen.queryByRole('button', { name: 'Add session' }) ? 'Add session' : 'Save')
+    expect(screen.getByText(/Your entry is still here/)).toBeInTheDocument()
+    expect(desk.saveSession).not.toHaveBeenCalled()
+  })
+  it('leafs from the stored history to a year of months ahead', async () => {
     open('/coach/plan/Anna', makeDesk())
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    await act(async () => fireEvent.click(screen.getByRole('radio', { name: 'Month' })))
+    for (let i = 0; i < 3; i++) await click('Previous month') // 12 weeks back is in September
     expect(screen.getByRole('button', { name: 'Previous month' })).toBeDisabled()
-    for (let i = 0; i < 11; i++) await click('Next month')
+    for (let i = 0; i < 14; i++) await click('Next month')
     expect(screen.getByRole('button', { name: 'Next month' })).toBeDisabled()
+    expect(screen.getByRole('heading', { level: 2, name: 'November 2027' })).toBeInTheDocument()
   })
   it('an ended coaching shows nothing of the runner', async () => {
     open('/coach/plan/Anna', makeDesk({ plan: vi.fn(async () => null) }))
@@ -461,7 +467,7 @@ describe('the trainee’s plan', () => {
     const desk = makeDesk()
     open('/coach/plan/Anna', desk)
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    await click('Edit Thu 3 Dec')
+    await edit('Thu 3 Dec')
     type('Title', 'Only for Anna')
     await act(async () => fireEvent.click(screen.getByText('jump to Bob')))
     await screen.findByRole('heading', { level: 1, name: 'Bob' })

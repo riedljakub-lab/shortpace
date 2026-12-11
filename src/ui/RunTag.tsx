@@ -47,9 +47,9 @@ export function TagIcon({ id }: { id: TagId }) {
   const Icon = isRun(id) ? ICONS[id] : null
   if (id === 'rest') return null
   return Icon ? (
-    <Icon width={16} height={16} aria-hidden="true" className="text-danger" />
+    <Icon width={16} height={16} aria-hidden="true" />
   ) : (
-    <span aria-hidden="true" className="text-xs font-bold text-muted">
+    <span aria-hidden="true" className="text-xs leading-4 font-bold">
       S
     </span>
   )
