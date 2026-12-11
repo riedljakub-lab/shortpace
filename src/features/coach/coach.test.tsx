@@ -286,21 +286,49 @@ describe('working on one runner', () => {
 })
 
 describe('whose plan (the Plan tab)', () => {
-  it('lists nickname and real name, linking to the plan', async () => {
-    open('/coach/plan', makeDesk())
-    const list = await screen.findByRole('list', { name: 'Your trainees' })
-    const link = within(list).getByRole('link', { name: 'Anna Real Anna' })
-    expect(link).toHaveAttribute('href', '/coach/plan/Anna')
+  const squad = () =>
+    makeDesk({
+      overview: vi.fn(async (): Promise<RunnerData[]> => [
+        { ...planOf('Anna'), coachedSince: '2026-01-01', today: '2026-12-02' },
+        {
+          ...planOf('Bob'),
+          profile: { ...SAMPLE_PROFILE, distanceClass: 'marathon' },
+          coachedSince: '2026-01-01',
+          today: '2026-12-02',
+        },
+      ]),
+    })
+  const cards = () =>
+    within(screen.getByRole('list', { name: 'Your trainees' })).getAllByRole('link')
+  it('shows each goal and how much of the plan was kept, linking to the plan', async () => {
+    open('/coach/plan', squad())
+    await screen.findByRole('list', { name: 'Your trainees' })
+    const anna = screen.getByRole('link', { name: 'Anna, open plan' })
+    expect(anna).toHaveAttribute('href', '/coach/plan/Anna')
+    expect(anna).toHaveTextContent('Goal')
+    expect(anna).toHaveTextContent('Plan kept · 4 weeks')
+    expect(anna).toHaveTextContent(/\d+ %/)
+  })
+  it('filters by distance and by runner', async () => {
+    open('/coach/plan', squad())
+    await screen.findByRole('list', { name: 'Your trainees' })
+    expect(cards()).toHaveLength(2)
+    fireEvent.change(screen.getByLabelText('Distance'), { target: { value: 'marathon' } })
+    expect(cards().map((c) => c.getAttribute('href'))).toEqual(['/coach/plan/Bob'])
+    fireEvent.change(screen.getByLabelText('Distance'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Anna' }))
+    expect(cards().map((c) => c.getAttribute('href'))).toEqual(['/coach/plan/Anna'])
+    fireEvent.click(screen.getByRole('button', { name: 'Everyone' }))
+    expect(cards()).toHaveLength(2)
   })
   it('says so when there are none', async () => {
-    open('/coach/plan', makeDesk({ trainees: async () => [] }))
+    open('/coach/plan', makeDesk())
     expect(await screen.findByText('No trainees yet')).toBeInTheDocument()
   })
   it('explains an unreachable server and tries again', async () => {
-    const trainees = vi.fn(async () => [person('Anna', 'Anna')])
-    trainees.mockRejectedValueOnce(new Error('down'))
-    const desk = makeDesk({ trainees })
-    open('/coach/plan', desk)
+    const overview = squad().overview as ReturnType<typeof vi.fn<() => Promise<RunnerData[]>>>
+    overview.mockRejectedValueOnce(new Error('down'))
+    open('/coach/plan', makeDesk({ overview }))
     expect(await screen.findByRole('alert')).toHaveTextContent('can’t reach the server')
     await click('Try again')
     expect(await screen.findByRole('list', { name: 'Your trainees' })).toHaveTextContent('Anna')
@@ -571,7 +599,7 @@ describe('the trainee’s plan', () => {
       expect(await screen.findByRole('heading', { name: 'Invite a runner' })).toBeInTheDocument()
       unmount()
       open('/coach/plan', makeDesk(), { invites: invites() })
-      await screen.findByRole('list', { name: 'Your trainees' })
+      await screen.findByText('No trainees yet')
       expect(screen.queryByRole('heading', { name: 'Invite a runner' })).not.toBeInTheDocument()
     })
   })

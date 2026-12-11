@@ -7,6 +7,8 @@ export const COACH_DASHBOARD = {
   missed: { count: 2, windowDays: 7 },
   /** A big jump is shown for this many days, today included. */
   jumpDays: 7,
+  /** "Plan kept" on the squad's Plan tab looks back this far. */
+  keptDays: 28,
   /** Runs read from the server. 90: "ran regularly in the last 3 months" needs them all. */
   runDays: 90,
 } as const

@@ -40,6 +40,8 @@ export interface RunnerOverview {
   longest: { date: string; km: number; type: Run['type'] } | null
   /** The latest run at all. */
   lastRun: string | null
+  /** The last four full weeks (or since the coaching began): planned run days and how many ran. */
+  kept: { done: number; planned: number }
   attention: Attention[]
 }
 
@@ -106,6 +108,18 @@ export function runnerOverview(input: OverviewInput): RunnerOverview {
   const tired = restDayAdvice(runs, today)
   if (tired) attention.push({ kind: 'tired', runs: tired.toughEasyRuns })
 
+  const keptFrom = [
+    addDays(today, -C.keptDays),
+    addDays(coachedSince, 1),
+    addDays(profile.classChosenOn, 1),
+  ].reduce((a, b) => (a > b ? a : b))
+  const keptPlanned = keptFrom > yesterday ? 0 : plannedDays(keptFrom, yesterday)
+  const kept = {
+    planned: keptPlanned,
+    // Extra days don't make up for more than the plan asked.
+    done: Math.min(keptPlanned, keptFrom > yesterday ? 0 : runDays(keptFrom, yesterday)),
+  }
+
   const lastMonday = addDays(monday, -7)
   const sessions = [...weekOf(lastMonday).days, ...weekOf(monday).days]
   const days = Array.from({ length: 14 }, (_, i): DayLoad => {
@@ -140,6 +154,7 @@ export function runnerOverview(input: OverviewInput): RunnerOverview {
     efforts: week.map((r) => effortOf5(r.effort)),
     longest: longest && { date: longest.date, km: longest.distanceKm, type: longest.type },
     lastRun: runs.reduce<string | null>((a, r) => (a === null || r.date > a ? r.date : a), null),
+    kept,
     attention,
   }
 }
