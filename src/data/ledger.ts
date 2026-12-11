@@ -1,4 +1,5 @@
 // Turns stored rows (ledger entries, plan sessions) into what the screens already understand.
+import { HEAT_WEEKS } from '../domain/heatmap'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { isRunnerId } from '../config/runners'
 import type { DistanceClassId } from '../config/distances'
@@ -64,6 +65,9 @@ export function missingWeeks(
   }
   return weeks
 }
+
+/** The oldest week the screens look back to: the heatmap's first column. */
+export const historyFrom = (today: string) => addDays(mondayOf(today), (1 - HEAT_WEEKS) * 7)
 
 export function weekToRow(week: WeekPlan): Row {
   return {

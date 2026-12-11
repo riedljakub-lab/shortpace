@@ -62,8 +62,7 @@ describe('Dashboard', () => {
     ]) {
       expect(screen.getByRole('region', { name: title })).toBeInTheDocument()
     }
-    // No splits logged → a helpful hint instead of an empty chart.
-    expect(screen.getByText(/Add km splits under “More details”/)).toBeInTheDocument()
+    expect(screen.queryByText(/km splits/)).not.toBeInTheDocument()
   })
 
   it('says "adjusted for climbing" only when it is, and keeps the real pace in the table', async () => {
@@ -120,13 +119,6 @@ describe('Dashboard', () => {
     fireEvent.click(within(yearly).getByRole('button', { name: /as a table/ }))
     expect(within(yearly).getAllByRole('row')).toHaveLength(2) // header + 2026
     expect(yearly).toHaveTextContent('2026')
-  })
-
-  it('shows the splits chart when runs have km splits', async () => {
-    openDashboard(series('2026-11-01', 3, 330, { splitsSecPerKm: [320, 325, 340] }))
-    expect(
-      await screen.findByRole('region', { name: 'Where you’re missing: by kilometre' }),
-    ).toBeInTheDocument()
   })
 
   it('explains regress honestly, with likely reasons', async () => {

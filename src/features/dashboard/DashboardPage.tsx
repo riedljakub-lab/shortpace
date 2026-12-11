@@ -1,6 +1,8 @@
 import { Navigate, useLocation } from 'react-router'
 import { todayIso } from '../../domain/dates'
 import { progression } from '../../domain/levels'
+import { plannedRunDays } from '../../domain/dayState'
+import { usePlanWeeks } from '../../plan/usePlanWeeks'
 import { useProfile } from '../../profile/profileContext'
 import { useRuns } from '../../runs/runsContext'
 import { Notice } from '../../ui/Notice'
@@ -13,6 +15,7 @@ export default function DashboardPage() {
   const { profile } = useProfile()
   const { runs } = useRuns()
   const { events } = useWallet()
+  const weeks = usePlanWeeks()
   const location = useLocation()
   // Onboarding sends you here; it says so when this browser couldn't keep your profile.
   const saveFailed = (location.state as { saveFailed?: boolean } | null)?.saveFailed === true
@@ -28,7 +31,7 @@ export default function DashboardPage() {
       today={today}
       progress={progress}
       title="Dashboard"
-      titleHidden
+      planned={plannedRunDays(weeks, profile.classChosenOn)}
     >
       {saveFailed ? (
         <Notice tone="warning">

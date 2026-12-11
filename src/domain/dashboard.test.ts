@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { SAMPLE_PROFILE, sampleRun } from '../test/fixtures'
 import {
   bucketPacePoints,
-  gapByKm,
   gapByType,
   gapSummary,
   ghostGap,
@@ -59,20 +58,6 @@ describe('where you are missing', () => {
       { type: 'zone2', label: 'Zone 2', runs: 2, avgGapSec: 50 },
       { type: 'intervals', label: 'Intervals', runs: 1, avgGapSec: -5 },
     ])
-  })
-
-  it('averages the gap per kilometre from runs with splits', () => {
-    const runs = [
-      at('a', '2026-11-01', 300, { splitsSecPerKm: [295, 300, 320] }),
-      at('b', '2026-11-02', 300, { splitsSecPerKm: [305, 310] }),
-      at('c', '2026-11-03', 300), // no splits: ignored
-    ]
-    expect(gapByKm(runs, GOAL)).toEqual([
-      { km: 1, label: 'km 1', runs: 2, avgGapSec: 0 },
-      { km: 2, label: 'km 2', runs: 2, avgGapSec: 5 },
-      { km: 3, label: 'km 3', runs: 1, avgGapSec: 20 },
-    ])
-    expect(gapByKm([at('x', '2026-11-01', 300)], GOAL)).toEqual([])
   })
 })
 

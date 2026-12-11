@@ -3,7 +3,8 @@ import { COACH_DASHBOARD as C } from '../config/coachDashboard'
 import { addDays, mondayOf } from './dates'
 import { checkSpike, restDayAdvice, type RestAdvice } from './guard'
 import { longestRecentKm } from './history'
-import { generateWeekPlan, type SessionKind, type WeekPlan } from './plan'
+import { generateWeekPlan, type WeekPlan } from './plan'
+import { RUN_SESSIONS } from './dayState'
 import type { Profile, Run } from './types'
 
 export type Attention =
@@ -28,8 +29,6 @@ export interface OverviewInput {
   coachedSince: string
   today: string
 }
-
-const RUN_SESSIONS: ReadonlySet<SessionKind> = new Set(['easy', 'long', 'quality'])
 
 export function runnerOverview(input: OverviewInput): RunnerOverview {
   const { profile, weeks, coachedSince, today } = input

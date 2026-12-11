@@ -9,7 +9,7 @@ import {
   type RunType,
 } from '../../config/runTypes'
 import { isCalendarDate, isIsoDate } from '../../domain/dates'
-import { formatPace, paceFromTime, parseDuration, parseKm, parsePace } from '../../domain/pace'
+import { formatPace, paceFromTime, parseDuration, parseKm } from '../../domain/pace'
 import { intensityOf, personalMaxHr } from '../../domain/intensity'
 import type { Run } from '../../domain/types'
 
@@ -28,7 +28,6 @@ export interface RunDraft {
   climbM: string
   notes: string
   /** Optional, e.g. "5:31, 5:28, 5:40". */
-  splits: string
 }
 
 export type RunDraftErrors = Partial<Record<keyof RunDraft, string>>
@@ -45,7 +44,6 @@ export function emptyRunDraft(today: string): RunDraft {
     maxHeartRate: '',
     climbM: '',
     notes: '',
-    splits: '',
   }
 }
 
@@ -81,16 +79,6 @@ export function minutesText(min: number): string {
   const h = Math.floor(min / 60)
   const m = min % 60
   return h ? `${h}:${String(m).padStart(2, '0')}:00` : `${m}:00`
-}
-
-/** "5:31, 5:28; 5:40" → [331, 328, 340]. Commas, semicolons or spaces. null if any part is invalid. */
-export function parseSplits(text: string): number[] | null {
-  const parts = text
-    .split(/[,;\s]+/)
-    .map((p) => p.trim())
-    .filter(Boolean)
-  const splits = parts.map(parsePace)
-  return splits.every((s): s is number => s !== null) ? splits : null
 }
 
 /** Pace to show while typing, or null until distance and time make sense. */
@@ -162,15 +150,6 @@ export function validateRunDraft(d: RunDraft, today: string): RunDraftErrors {
     e.notes = `Keep notes under ${L.maxNotesLength} characters.`
   }
 
-  if (d.splits.trim() !== '') {
-    const splits = parseSplits(d.splits)
-    if (!splits) {
-      e.splits = 'Enter each km as m:ss, separated by commas, like 5:31, 5:28, 5:40.'
-    } else if (km && splits.length > Math.ceil(km)) {
-      e.splits = `That’s ${splits.length} splits for a ${km} km run. Enter one per km.`
-    }
-  }
-
   return e
 }
 
@@ -196,8 +175,6 @@ export function draftToRun(d: RunDraft, opts: { id: string; now: Date; today: st
   if (d.climbM.trim()) run.elevationGainM = Number(d.climbM.trim())
   if (d.notes.trim()) run.notes = d.notes.trim()
   if (d.type === 'fast' && d.focus) run.focus = d.focus
-  const splits = d.splits.trim() ? parseSplits(d.splits) : null
-  if (splits?.length) run.splitsSecPerKm = splits
   return run
 }
 

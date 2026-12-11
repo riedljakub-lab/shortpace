@@ -96,10 +96,10 @@ describe('Log a run', () => {
     type(/^Time/, '25:00')
     fireEvent.click(screen.getByRole('radio', { name: /^Effort 4 of 5/ }))
     fireEvent.click(screen.getByText('More details (optional)'))
-    type(/Km splits/, '5:00, quick')
+    type(/^Climbing/, 'quick')
     fireEvent.click(screen.getByText('More details (optional)')) // close it again
     fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
-    expect(screen.getByLabelText(/Km splits/)).toHaveFocus()
+    expect(screen.getByLabelText(/^Climbing/)).toHaveFocus()
   })
 
   it('deletes a run only after confirming', () => {

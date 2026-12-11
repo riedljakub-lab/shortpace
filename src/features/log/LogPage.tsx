@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { fromLabel, LABEL_EFFORT, labelOf, runLabel, SESSION_LABELS } from '../../config/runTypes'
 import { formatShortDate, isIsoDate, todayIso } from '../../domain/dates'
 import { checkSpike, restDayAdvice, spikeMessage, type GuardMessage } from '../../domain/guard'
@@ -50,13 +50,7 @@ const EFFORT_OPTIONS = EFFORT_WORDS.map((word, i) => {
 })
 const LABEL_IDS = SESSION_LABELS.map((l) => l.id)
 
-const OPTIONAL_FIELDS: (keyof RunDraft)[] = [
-  'climbM',
-  'avgHeartRate',
-  'maxHeartRate',
-  'splits',
-  'notes',
-]
+const OPTIONAL_FIELDS: (keyof RunDraft)[] = ['climbM', 'avgHeartRate', 'maxHeartRate', 'notes']
 
 export function LogPage() {
   const { runs, addRuns, deleteRun } = useRuns()
@@ -426,16 +420,6 @@ export function LogPage() {
                   </>
                 ) : null}
               </p>
-              <TextField
-                id="run-splits"
-                label="Km splits (min:sec per km)"
-                hint="Separated by commas, like 5:31, 5:28, 5:40. Shows where in the run you speed up or fade."
-                autoComplete="off"
-                value={draft.splits}
-                onChange={(e) => update({ splits: e.target.value })}
-                error={errors.splits}
-                className="max-w-xl"
-              />
               <TextArea
                 id="run-notes"
                 label="Notes"
@@ -443,12 +427,6 @@ export function LogPage() {
                 onChange={(e) => update({ notes: e.target.value })}
                 error={errors.notes}
               />
-              <Link
-                to="/import"
-                className="inline-flex min-h-11 items-center text-sm font-semibold text-accent underline-offset-4 hover:underline"
-              >
-                Import from Garmin (CSV)
-              </Link>
             </div>
           </details>
 

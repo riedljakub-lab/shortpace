@@ -199,31 +199,6 @@ export function gapByType(
   })
 }
 
-export interface KmGap {
-  km: number
-  label: string
-  runs: number
-  avgGapSec: number
-}
-
-/** Average gap per kilometre of the run (km 1, km 2, ...), from runs that have splits. */
-export function gapByKm(runs: readonly Run[], goalSecPerKm: number): KmGap[] {
-  const withSplits = runs.filter((r) => r.splitsSecPerKm?.length)
-  const longest = Math.max(0, ...withSplits.map((r) => r.splitsSecPerKm?.length ?? 0))
-  return Array.from({ length: longest }, (_, i) => {
-    const splits = withSplits.flatMap((r) => {
-      const s = r.splitsSecPerKm?.[i]
-      return s === undefined ? [] : [s]
-    })
-    return {
-      km: i + 1,
-      label: `km ${i + 1}`,
-      runs: splits.length,
-      avgGapSec: Math.round((avg(splits) ?? goalSecPerKm) - goalSecPerKm),
-    }
-  })
-}
-
 export interface WeekKm {
   /** First day of the week, or of the month when `month` is set. */
   weekStart: string

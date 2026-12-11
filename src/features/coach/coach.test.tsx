@@ -192,7 +192,7 @@ describe('the coach switch', () => {
       expect(links.at(-1)).toHaveAccessibleName('Coach, switch to coach mode')
     }
   })
-  it('swaps the menu both ways, and the logo stays in the mode', async () => {
+  it('swaps the menu both ways', async () => {
     open('/', makeDesk())
     const [toCoach] = screen.getAllByRole('link', { name: /switch to coach/ })
     await act(async () => fireEvent.click(toCoach as HTMLElement))
@@ -202,7 +202,8 @@ describe('the coach switch', () => {
       expect(links.map((l) => l.textContent)).toEqual(['Dashboard', 'Plan', 'Messages', 'My stats'])
       expect(links.filter((l) => l.getAttribute('aria-current'))).toHaveLength(1)
     }
-    expect(screen.getByRole('link', { name: 'ShortPace home' })).toHaveAttribute('href', '/coach')
+    // Coach mode has no logo and no pill menu: the bottom tabs, and the bar's own two icons.
+    expect(screen.queryByRole('link', { name: 'ShortPace home' })).not.toBeInTheDocument()
     const [toRunner] = screen.getAllByRole('link', { name: /switch to runner/ })
     fireEvent.click(toRunner as HTMLElement)
     expect(screen.getByRole('heading', { level: 1, name: 'Your plan' })).toBeInTheDocument()
@@ -227,51 +228,50 @@ describe('working on one runner', () => {
     )
   const SQUAD = ['/coach', '/coach/plan', '/coach/messages', '/']
   const ANNA = ['/coach/runner/Anna', '/coach/plan/Anna', '/coach/messages', '/']
-  const crumbs = () => screen.getByRole('navigation', { name: 'Breadcrumb' })
+  /** The two icons in the app bar: the sections you're not on. */
+  const icons = () =>
+    screen
+      .getAllByRole('link', { name: /^Go to / })
+      .map((l) => [l.getAttribute('aria-label'), l.getAttribute('href')])
+  const picker = () => screen.findByRole('combobox', { name: 'Switch runner' })
+  const pickRunner = async (value: string) => {
+    const pick = await picker()
+    await act(async () => fireEvent.change(pick, { target: { value } }))
+  }
 
   beforeEach(() => window.sessionStorage.clear())
 
-  it('points every tab at that runner, with a breadcrumb back up', async () => {
+  it('points every tab at that runner, with the two other sections in the bar', async () => {
     open('/coach/plan/Anna', makeDesk())
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    expect(tabs()).toEqual([ANNA, ANNA])
-    expect(crumbs()).toHaveTextContent('SquadAnnaPlan')
-    expect(within(crumbs()).getByRole('link', { name: 'Squad' })).toHaveAttribute('href', '/coach')
-    expect(within(crumbs()).getByRole('link', { name: 'Anna' })).toHaveAttribute(
-      'href',
-      '/coach/runner/Anna',
-    )
+    expect(tabs()).toEqual([ANNA])
+    expect(icons()).toEqual([
+      ['Go to dashboard', '/coach/runner/Anna'],
+      ['Go to messages', '/coach/messages'],
+    ])
+    expect(screen.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument()
   })
-  it('× lets go of the runner and goes back to the squad', async () => {
-    open('/coach/plan/Anna', makeDesk())
-    await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    const [close] = screen.getAllByRole('link', { name: 'Back to the whole squad' })
-    await act(async () => fireEvent.click(close as HTMLElement))
-    expect(tabs()).toEqual([SQUAD, SQUAD])
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+  it('names the squad when no runner is chosen', async () => {
+    open('/coach/plan', makeDesk())
+    expect(await picker()).toHaveValue('')
+    expect(screen.getByText('Squad', { selector: 'span' })).toBeInTheDocument()
+    expect(icons()).toEqual([
+      ['Go to dashboard', '/coach'],
+      ['Go to messages', '/coach/messages'],
+    ])
+    await pickRunner('Anna')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Anna' })).toBeInTheDocument()
   })
-  it('switches runner and stays on the same kind of page', async () => {
+  it('switches runner on the same kind of page, or goes back to the squad', async () => {
     open('/coach/plan/Anna', makeDesk())
-    await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    const [pick] = screen.getAllByRole('combobox', { name: 'Runner you’re looking at' })
-    await act(async () => fireEvent.change(pick as HTMLElement, { target: { value: 'Bob' } }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Bob' })).toBeInTheDocument()
-  })
-  it('switches or leaves from the name in the title (phones)', async () => {
-    open('/coach/plan/Anna', makeDesk())
-    const pick = await screen.findByRole('combobox', { name: 'Switch runner' })
-    const names = within(pick)
+    const names = within(await picker())
       .getAllByRole('option')
       .map((o) => o.textContent)
-    expect(names.at(-1)).toBe('Whole squad')
-    await act(async () => fireEvent.change(pick, { target: { value: 'Bob' } }))
+    expect(names).toEqual(['Anna', 'Bob', 'Whole squad'])
+    await pickRunner('Bob')
     expect(await screen.findByRole('heading', { level: 1, name: 'Bob' })).toBeInTheDocument()
-    await act(async () =>
-      fireEvent.change(screen.getByRole('combobox', { name: 'Switch runner' }), {
-        target: { value: '' },
-      }),
-    )
-    expect(tabs()).toEqual([SQUAD, SQUAD])
+    await pickRunner('')
+    expect(tabs()).toEqual([SQUAD])
   })
   it('keeps the runner on pages that belong to nobody', async () => {
     window.sessionStorage.setItem('shortpace:coachRunner', 'Anna')
@@ -299,7 +299,7 @@ describe('whose plan (the Plan tab)', () => {
     open('/coach/plan', desk)
     expect(await screen.findByRole('alert')).toHaveTextContent('can’t reach the server')
     await click('Try again')
-    expect(await screen.findByText('Anna')).toBeInTheDocument()
+    expect(await screen.findByRole('list', { name: 'Your trainees' })).toHaveTextContent('Anna')
   })
 })
 
@@ -465,7 +465,7 @@ describe('the trainee’s plan', () => {
     await screen.findByRole('heading', { level: 1, name: 'Bob' })
     expect(screen.queryByLabelText('Title')).not.toBeInTheDocument()
   })
-  it('Message opens the active chat with exactly this runner', async () => {
+  it('the Messages icon opens the active chat with exactly this runner', async () => {
     const c = (id: string, otherId: string, active = true, iAmCoach = true): Chat => ({
       id,
       otherId,
@@ -492,7 +492,7 @@ describe('the trainee’s plan', () => {
       </ChatContext>,
     )
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    expect(screen.getByRole('link', { name: 'Message' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Go to messages' })).toHaveAttribute(
       'href',
       '/coach/messages/4',
     )
@@ -555,7 +555,7 @@ describe('the trainee’s plan', () => {
       expect(await screen.findByRole('heading', { name: 'Invite a runner' })).toBeInTheDocument()
       unmount()
       open('/coach/plan', makeDesk(), { invites: invites() })
-      await screen.findByText('Anna')
+      await screen.findByRole('list', { name: 'Your trainees' })
       expect(screen.queryByRole('heading', { name: 'Invite a runner' })).not.toBeInTheDocument()
     })
   })

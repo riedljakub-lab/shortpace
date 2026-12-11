@@ -4,7 +4,6 @@ import {
   emptyRunDraft,
   liveIntensity,
   livePace,
-  parseSplits,
   prefilledRunDraft,
   validateRunDraft,
   type RunDraft,
@@ -46,29 +45,11 @@ describe('validateRunDraft', () => {
     ).toMatch(/slower than walking/)
   })
 
-  it('checks optional heart rate, notes and splits only when filled in', () => {
+  it('checks optional heart rate and notes only when filled in', () => {
     expect(validateRunDraft({ ...GOOD, avgHeartRate: '150' }, TODAY)).toEqual({})
     expect(validateRunDraft({ ...GOOD, avgHeartRate: '15' }, TODAY).avgHeartRate).toBeDefined()
     expect(validateRunDraft({ ...GOOD, avgHeartRate: '150.5' }, TODAY).avgHeartRate).toBeDefined()
     expect(validateRunDraft({ ...GOOD, notes: 'x'.repeat(501) }, TODAY).notes).toBeDefined()
-    expect(validateRunDraft({ ...GOOD, splits: '5:31, 5:28' }, TODAY)).toEqual({})
-    expect(validateRunDraft({ ...GOOD, splits: '5:31, fast' }, TODAY).splits).toBeDefined()
-  })
-
-  it('allows a partial last km, but not more splits than km', () => {
-    const nine = Array(9).fill('5:30').join(', ')
-    const ten = Array(10).fill('5:30').join(', ')
-    expect(validateRunDraft({ ...GOOD, splits: nine }, TODAY).splits).toBeUndefined() // 8.5 km → 9 ok
-    expect(validateRunDraft({ ...GOOD, splits: ten }, TODAY).splits).toMatch(
-      /10 splits for a 8.5 km/,
-    )
-  })
-})
-
-describe('parseSplits', () => {
-  it('accepts commas, semicolons and spaces', () => {
-    expect(parseSplits('5:31, 5:28;5:40 5:02')).toEqual([331, 328, 340, 302])
-    expect(parseSplits('5:31, oops')).toBeNull()
   })
 })
 
@@ -96,11 +77,8 @@ describe('draftToRun', () => {
   })
 
   it('keeps optional fields when filled in', () => {
-    const run = draftToRun(
-      { ...GOOD, avgHeartRate: ' 148 ', notes: ' Hilly ', splits: '5:31, 5:28' },
-      opts,
-    )
-    expect(run).toMatchObject({ avgHeartRate: 148, notes: 'Hilly', splitsSecPerKm: [331, 328] })
+    const run = draftToRun({ ...GOOD, avgHeartRate: ' 148 ', notes: ' Hilly ' }, opts)
+    expect(run).toMatchObject({ avgHeartRate: 148, notes: 'Hilly' })
   })
 
   it('refuses an invalid draft', () => {

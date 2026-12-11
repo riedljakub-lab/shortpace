@@ -45,19 +45,12 @@ async function open(
 }
 
 describe('a coach opening one runner', () => {
-  it('shows that runner’s dashboard, with their plan and chat one tap away', async () => {
+  it('shows that runner’s dashboard, with their real name', async () => {
     const desk = await open(async () => anna)
     expect(desk.plan).toHaveBeenCalledWith('Anna')
     expect(screen.getByRole('heading', { level: 1, name: 'Anna' })).toBeInTheDocument()
     expect(screen.getByText(/^Gap to goal pace · /)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Their plan' })).toHaveAttribute(
-      'href',
-      '/coach/plan/Anna',
-    )
-    expect(screen.getByRole('link', { name: 'Message' })).toHaveAttribute(
-      'href',
-      '/coach/messages/c1',
-    )
+    expect(screen.getByText(anna.trainee.realName)).toBeInTheDocument()
   })
 
   it('never shows level, shorts, XP or coins: those are not shared with a coach', async () => {

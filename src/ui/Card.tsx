@@ -61,7 +61,7 @@ export function Card({
             </span>
           ) : null}
           <div className="min-w-48 flex-1">
-            <H id={headingId} className="text-xl font-bold">
+            <H id={headingId} className="text-base font-semibold">
               {title}
             </H>
             {subtitle ? <p className="text-sm text-muted">{subtitle}</p> : null}

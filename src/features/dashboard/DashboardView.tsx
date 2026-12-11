@@ -4,7 +4,6 @@ import { ghostCategory } from '../../config/records'
 import {
   bucketPacePoints,
   comparablePace,
-  gapByKm,
   gapByType,
   gapSummary,
   ghostGap,
@@ -35,15 +34,9 @@ import { Notice } from '../../ui/Notice'
 import { EmptyState, Eyebrow, HeroCard } from '../../ui/Card'
 import { familyLine } from '../../domain/familyVoice'
 import { Heatmap } from '../../ui/Heatmap'
+import { heatmapWeeks } from '../../domain/heatmap'
 import { ChartCard, Legend, LegendItem } from './ChartCard'
-import {
-  GapTrendChart,
-  KmGapChart,
-  LongestChart,
-  PaceChart,
-  TypeGapChart,
-  WeeklyKmChart,
-} from './charts'
+import { GapTrendChart, LongestChart, PaceChart, TypeGapChart, WeeklyKmChart } from './charts'
 import { CHART_COLORS } from './chartTheme'
 import { signedSec } from './format'
 
@@ -74,10 +67,8 @@ export function DashboardView({
   eyebrow,
   aside,
   children,
-  titleMenu,
-  titleHidden = false,
-  actions,
-  subject,
+  nameInBar = false,
+  planned,
 }: {
   profile: Profile
   runs: readonly Run[]
@@ -88,14 +79,10 @@ export function DashboardView({
   aside?: ReactNode
   /** Shown under the page head, e.g. notices. */
   children?: ReactNode
-  /** Makes the title a runner switcher (coach view). */
-  titleMenu?: ReactNode
-  /** Below desktop width: the app bar and the tabs already say where you are. */
-  titleHidden?: boolean
-  /** Buttons at the right of the title (coach view). */
-  actions?: ReactNode
-  /** Whose numbers these are, named in the hero below desktop width. */
-  subject?: string
+  /** The app bar already shows the title (coach view), so the heading is for screen readers. */
+  nameInBar?: boolean
+  /** Days the stored plan had a run on, so the heatmap can show what was missed. */
+  planned?: ReadonlySet<string>
 }) {
   const colors = CHART_COLORS
   const goal = profile.goalPaceSecPerKm
@@ -132,7 +119,6 @@ export function DashboardView({
   const isAdjusted = (r: Run) => Math.round(paceOf(r)) !== plainPace(r)
   const trendNote = inRange.some(isAdjusted) ? ADJUSTED : ''
   const typeNote = trendNote
-  const byKm = gapByKm(inRange, goal)
   // Secondary choices inside a card; null follows the range.
   const [volumeBy, setVolumeBy] = useState<Period | null>(null)
   const volumeUnit = volumeBy ?? unit
@@ -158,33 +144,21 @@ export function DashboardView({
 
   return (
     <div className="flex flex-col gap-4 lg:gap-6">
-      {/* Desktop: title left, range right. Below that the range is in the app bar; a coach keeps
-          the runner's name (stuck to the top on phones), and your own page starts with the card. */}
-      <div
-        className={
-          titleHidden
-            ? 'flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-lg:sr-only'
-            : 'flex items-center justify-between gap-x-6 gap-y-3 max-sm:sticky max-sm:top-0 max-sm:z-20 max-sm:-mx-4 max-sm:bg-canvas/90 max-sm:px-4 max-sm:py-2 max-sm:backdrop-blur lg:flex-wrap lg:items-end'
-        }
-      >
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          {eyebrow ? (
-            <div className="max-lg:hidden">
-              <Eyebrow>{eyebrow}</Eyebrow>
-            </div>
-          ) : null}
-          <div className="flex min-w-0 items-center justify-between gap-3">
-            <div className="relative flex min-w-0 items-center gap-1">
-              <h1
-                tabIndex={-1}
-                className="min-w-0 truncate font-display text-2xl font-bold tracking-tight outline-none sm:text-4xl"
-              >
-                {title}
-              </h1>
-              {titleMenu}
-            </div>
-            {actions ? <div className="flex shrink-0 gap-2 lg:gap-3">{actions}</div> : null}
-          </div>
+      {/* Desktop: title left, range right. Below that the range is in the app bar and the page
+          starts with its card. */}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-lg:sr-only">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
+          <h1
+            tabIndex={-1}
+            className={
+              nameInBar
+                ? 'sr-only'
+                : 'font-display text-4xl font-bold tracking-tight wrap-anywhere outline-none'
+            }
+          >
+            {title}
+          </h1>
         </div>
         <div className="flex flex-col items-end gap-1.5 max-lg:hidden">
           <Segmented
@@ -213,16 +187,11 @@ export function DashboardView({
       {aside}
       {children}
 
-      <div className="grid gap-4 lg:grid-cols-3 lg:gap-6">
-        <div className={progress ? 'min-w-0 lg:col-span-2' : 'min-w-0 lg:col-span-3'}>
+      <div className="grid gap-4 lg:grid-cols-12 lg:gap-6">
+        <div className="min-w-0 lg:col-span-7">
           <HeroCard
             label={`Gap to goal pace (${formatPace(goal)} /km)`}
-            eyebrow={
-              <>
-                {subject ? <span className="lg:hidden">{subject} · </span> : null}
-                Gap to goal pace · {formatPace(goal)} /km
-              </>
-            }
+            eyebrow={<>Gap to goal pace · {formatPace(goal)} /km</>}
             value={gap ? Math.max(0, gap.currentSec) : '–'}
             unit={gap ? (gap.currentSec <= 0 ? 's/km · On goal pace' : 's/km slower') : undefined}
             meta={
@@ -281,16 +250,21 @@ export function DashboardView({
                 )}
               </section>
             }
-          >
-            <Heatmap runs={runs} today={today} />
-          </HeroCard>
+          />
+        </div>
+        <div className="min-w-0 lg:col-span-5">
+          <Heatmap
+            weeks={heatmapWeeks(runs, today, planned)}
+            today={today}
+            subtitle="Last 12 weeks"
+          />
         </div>
 
         {/* Level: the runner's own business, so not on the coach's view. */}
         {progress ? (
           <section
             aria-labelledby="level-title"
-            className="flex items-center gap-4 rounded-xl border border-hairline bg-surface p-4 shadow-card lg:flex-col lg:items-start lg:p-5"
+            className="flex items-center gap-4 rounded-xl border border-hairline bg-surface p-4 shadow-card lg:col-span-12 lg:p-5"
           >
             <RunnerAvatar
               runner={profile.look.runner}
@@ -299,19 +273,9 @@ export function DashboardView({
               crop="tile"
               size={78}
               decorative
-              className="lg:hidden"
             />
             <div className="flex w-full min-w-0 flex-col gap-1.5">
               <div className="flex items-center gap-3">
-                <RunnerAvatar
-                  runner={profile.look.runner}
-                  sex={profile.sex}
-                  level={progress.level}
-                  crop="tile"
-                  size={104}
-                  decorative
-                  className="max-lg:hidden"
-                />
                 <div className="min-w-0">
                   <h2 id="level-title" className="text-sm text-muted">
                     Level {progress.level}
@@ -502,27 +466,6 @@ export function DashboardView({
           >
             <TypeGapChart data={byType} colors={colors} />
           </ChartCard>
-
-          {byKm.length ? (
-            <ChartCard
-              id="by-km"
-              title="Where you’re missing: by kilometre"
-              description="Runs with km splits · not adjusted for climbing."
-              table={{
-                columns: ['Km', 'Runs', 'vs goal (per km)'],
-                rows: byKm.map((k) => [k.label, k.runs, signedSec(k.avgGapSec)]),
-              }}
-            >
-              <KmGapChart data={byKm} colors={colors} />
-            </ChartCard>
-          ) : (
-            <section className="flex flex-col gap-2 rounded-lg border border-hairline bg-paper p-4">
-              <h2 className="font-bold tracking-tight">Where you’re missing: by kilometre</h2>
-              <p className="text-sm text-muted">
-                Add km splits under “More details” when you log a run to see where you fade.
-              </p>
-            </section>
-          )}
 
           <ChartCard
             id="weekly"

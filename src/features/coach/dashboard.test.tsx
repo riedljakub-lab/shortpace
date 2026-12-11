@@ -220,7 +220,11 @@ describe('reading the overview', () => {
     expect(data.map((d) => d.trainee.nickname)).toEqual(['Na', 'Nb'])
     expect(data.map((d) => d.runs.map((r) => r.date))).toEqual([['2026-11-30'], ['2026-12-01']])
     expect(data[0]?.weeks).toEqual([])
-    expect(data[1]?.weeks.map((w) => w.startDate)).toEqual(['2026-11-23', '2026-11-30'])
+    expect(data[1]?.weeks.map((w) => w.startDate)).toEqual([
+      '2026-11-16',
+      '2026-11-23',
+      '2026-11-30',
+    ])
     expect(data[1]?.weeks[0]?.days.map((d) => d.session.kind)).toEqual([
       'easy',
       'rest',

@@ -95,21 +95,18 @@ describe('runner type reveal', () => {
     expect(result?.facts[0]).toBe('10 of your 10 runs (100%) were on a Saturday or Sunday.')
   })
 
-  it('Data Goblin: splits and heart rate on almost everything', () => {
+  it('Data Goblin: heart rate or notes on almost everything', () => {
     const result = classifyRunner(
       log(10, {
         over: (i) => ({
           avgHeartRate: 150,
-          splitsSecPerKm: [330, 331],
           notes: i < 3 ? 'felt good' : undefined,
           durationSec: 6 * (300 + i * 12),
         }),
       }),
     )
     expect(result?.type).toBe('data-goblin')
-    expect(result?.facts[0]).toBe(
-      '100% of your runs have km splits or heart rate, and 3 have notes.',
-    )
+    expect(result?.facts[0]).toBe('100% of your runs have heart rate or notes; 3 have notes.')
   })
 
   it('picks the most distinctive type when several fit, and mentions the runner-up', () => {
