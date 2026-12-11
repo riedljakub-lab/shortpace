@@ -255,6 +255,18 @@ export function PlanPage() {
   const buildStartsInWeek = baseWeeksFor(profile) + 1
 
   const thisWeek = weeksAhead === 0
+  const coming = plan.days.filter((d) => d.date >= today)
+  const done = plan.days.filter((d) => d.date < today)
+  const card = (day: DayPlan) => (
+    <DayCard
+      key={day.day}
+      day={day}
+      isToday={day.date === today}
+      warning={warningFor(day)}
+      action={dayAction(day, today, runs)}
+      coachChat={coachChatId ? `/messages/${coachChatId}` : null}
+    />
+  )
   return (
     <div className="flex flex-col gap-6">
       {/* Below desktop width the card says the week, so the heading is for screen readers. */}
@@ -318,17 +330,20 @@ export function PlanPage() {
         </p>
 
         <ol aria-label={`Week ${plan.weekNumber} sessions`} className="flex flex-col gap-3">
-          {plan.days.map((day) => (
-            <DayCard
-              key={day.day}
-              day={day}
-              isToday={day.date === today}
-              warning={warningFor(day)}
-              action={dayAction(day, today, runs)}
-              coachChat={coachChatId ? `/messages/${coachChatId}` : null}
-            />
-          ))}
+          {coming.map(card)}
         </ol>
+
+        {/* This week: today first and what's still to come; the days that were go under. */}
+        {done.length ? (
+          <section aria-labelledby="earlier-days" className="flex flex-col gap-3">
+            <h3 id="earlier-days" className="text-sm font-semibold text-muted">
+              Earlier this week
+            </h3>
+            <ol aria-label="Earlier this week" className="flex flex-col gap-3">
+              {done.map(card)}
+            </ol>
+          </section>
+        ) : null}
       </Card>
     </div>
   )

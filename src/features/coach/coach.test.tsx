@@ -33,6 +33,13 @@ import { TraineesPage } from './TraineesPage'
 import { CoachDashboardPage } from './CoachDashboardPage'
 import { useLoad } from '../../data/useLoad'
 
+/** This week's days, Monday first: the days that were are listed under the ones to come. */
+const weekDays = () =>
+  ['Earlier this week', /sessions$/].flatMap((name) => {
+    const list = screen.queryByRole('list', { name })
+    return list ? within(list).getAllByRole('listitem') : []
+  })
+
 const MONDAY = '2026-11-30'
 const row = (i: number, over: object = {}) => ({
   date: addDays(MONDAY, i),
@@ -622,7 +629,7 @@ describe('the runner’s side', () => {
         {tree('/', null, { weeks: [edited] })}
       </ChatContext>,
     )
-    const days = within(screen.getByRole('list', { name: /sessions/ })).getAllByRole('listitem')
+    const days = weekDays()
     const didIt = days.map((d) => within(d).queryByRole('link', { name: /^Did it/ }))
     // Mon to Wed (today) are to do; Thursday on is not yet.
     expect(didIt.map(Boolean)).toEqual([true, true, true, false, false, false, false])

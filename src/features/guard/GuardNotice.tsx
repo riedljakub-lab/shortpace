@@ -9,8 +9,9 @@ import { Notice } from '../../ui/Notice'
  */
 export function GuardNotice({ message }: { message: GuardMessage }) {
   return (
-    <Notice tone={message.tone}>
-      <strong>{message.title}</strong> {message.body}
+    // As in the design: the title on its own line, the reason under it.
+    <Notice tone={message.tone} title={message.title}>
+      <p>{message.body}</p>
     </Notice>
   )
 }

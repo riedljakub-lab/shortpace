@@ -5,6 +5,13 @@ import type { Profile, Run } from '../../domain/types'
 import { PROFILE_KEY, PROFILE_VERSION, RUNS_KEY } from '../../storage/storage'
 import { SAMPLE_PROFILE, sampleRun } from '../../test/fixtures'
 
+/** This week's days, Monday first: the days that were are listed under the ones to come. */
+const weekDays = () =>
+  ['Earlier this week', /sessions$/].flatMap((name) => {
+    const list = screen.queryByRole('list', { name })
+    return list ? within(list).getAllByRole('listitem') : []
+  })
+
 // SAMPLE_PROFILE: longest run in the last 30 days = 8 km, onboarded Sat 21 Nov 2026.
 function open(hash: string, runs: Run[] = [], profile: Profile = SAMPLE_PROFILE) {
   localStorage.setItem(PROFILE_KEY, JSON.stringify({ version: PROFILE_VERSION, profile }))
@@ -79,9 +86,7 @@ describe('Overtraining guard in the app', () => {
   it('never plans a long run that trips its own spike guard', () => {
     // Longest recent run 1 km → planned long run 1 km (+10% rounded down), no warning.
     open('#/plan', [], { ...SAMPLE_PROFILE, longestRunKm30d: 1 })
-    const saturday = within(screen.getByRole('list', { name: 'Week 1 sessions' })).getAllByRole(
-      'listitem',
-    )[5]
+    const saturday = weekDays()[5]
     expect(saturday).toHaveTextContent('Long run')
     expect(saturday).toHaveTextContent('1 km')
     expect(saturday).not.toHaveTextContent('Big jump.')
