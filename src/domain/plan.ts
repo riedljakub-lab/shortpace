@@ -5,7 +5,7 @@ import {
   SESSION_COPY,
   type QualityKind,
 } from '../config/planRules'
-import type { RunFocus } from '../config/runTypes'
+import type { PlanFocus } from '../config/runTypes'
 import { QUALITY_BY_CATEGORY } from '../config/terrain'
 import { addDays, mondayOf, sortWeekdays, WEEKDAY_IDS, type Weekday } from './dates'
 import { isNovice } from './novice'
@@ -23,7 +23,7 @@ export interface PlannedSession {
   targetMin?: number
   qualityKind?: QualityKind
   /** Quality sessions only: what the runner logs it as (sprints, hills, intervals). */
-  focus?: RunFocus
+  focus?: PlanFocus
 }
 
 export interface DayPlan {

@@ -395,6 +395,20 @@ describe('the trainee’s plan', () => {
     expect(screen.queryByRole('radio', { name: 'Zone 2' })).not.toBeInTheDocument()
     expect(desk.plan).toHaveBeenCalledTimes(2)
   })
+  it('plans a race, which the runner logs as a race', async () => {
+    const desk = makeDesk()
+    open('/coach/plan/Anna', desk)
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    await edit('Thu 3 Dec')
+    fireEvent.click(screen.getByRole('radio', { name: 'Race' }))
+    expect(screen.getByLabelText('Title')).toHaveValue('Race')
+    await click('Save')
+    expect(desk.saveSession).toHaveBeenCalledWith(
+      'w1',
+      '2026-12-03',
+      expect.objectContaining({ kind: 'quality', title: 'Race', focus: 'race' }),
+    )
+  })
   it.each([
     ['refused', async () => false],
     ['cut off', () => Promise.reject(new Error('offline'))],

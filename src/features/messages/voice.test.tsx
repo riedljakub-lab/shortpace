@@ -109,6 +109,7 @@ function makeDesk(messages: Message[] = []) {
     messages: async () => messages,
     send: vi.fn<ChatDesk['send']>(async () => 'sent'),
     sendVoice: vi.fn<ChatDesk['sendVoice']>(async () => 'sent'),
+    react: vi.fn<ChatDesk['react']>(async () => true),
     voice: vi.fn<ChatDesk['voice']>(async () => new Blob(['sound'])),
     markRead: async () => undefined,
     listen: () => () => undefined,

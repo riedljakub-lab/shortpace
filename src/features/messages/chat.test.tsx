@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Link, MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext, type AuthContextValue } from '../../auth/authContext'
@@ -50,6 +50,7 @@ function makeDesk(chats: Chat[], messages: Message[] = []) {
     messages: vi.fn<ChatDesk['messages']>(async () => state.messages),
     send: vi.fn<ChatDesk['send']>(async () => 'sent'),
     sendVoice: vi.fn<ChatDesk['sendVoice']>(async () => 'sent'),
+    react: vi.fn<ChatDesk['react']>(async () => true),
     voice: vi.fn<ChatDesk['voice']>(async () => 'failed'),
     markRead: vi.fn<ChatDesk['markRead']>(async () => undefined),
     listen: vi.fn((c: () => void, l: (up: boolean) => void) => {
@@ -277,6 +278,42 @@ describe('reading a chat', () => {
     expect(within(log()).getByText(/<b>bold<\/b>/)).toHaveTextContent('Cora: <b>bold</b> line')
     expect(within(log()).getByText(/text 2/)).toHaveTextContent('You: text 2')
     expect(log().querySelector('b')).toBeNull()
+  })
+  it('puts an emoji where you type', async () => {
+    const d = makeDesk([chat()])
+    await open(d.desk, '/messages/x')
+    fireEvent.change(screen.getByLabelText('Your message'), { target: { value: 'Great run' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add emoji' }))
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Emoji' })).getByRole('button', { name: '🔥' }),
+    )
+    expect(screen.getByLabelText('Your message')).toHaveValue('Great run🔥')
+  })
+  it('reacts to a message sent to you, changes it and takes it back', async () => {
+    const d = makeDesk([chat()], [msg(1), msg(2, { mine: true, reaction: '👍' })])
+    await open(d.desk, '/messages/x')
+    // Your own message shows what the other person thought of it, with no button.
+    expect(within(log()).getByRole('img', { name: 'Cora reacted 👍' })).toBeInTheDocument()
+    expect(within(log()).getAllByRole('button', { name: 'React' })).toHaveLength(1)
+    fireEvent.click(within(log()).getByRole('button', { name: 'React' }))
+    fireEvent.click(within(log()).getByRole('button', { name: '💪' }))
+    expect(d.react).toHaveBeenCalledWith('m1', '💪')
+    expect(await within(log()).findByRole('img', { name: 'You reacted 💪' })).toBeInTheDocument()
+    fireEvent.click(within(log()).getByRole('button', { name: 'Change reaction' }))
+    fireEvent.click(within(log()).getByRole('button', { name: '💪' }))
+    expect(d.react).toHaveBeenLastCalledWith('m1', null)
+    await waitFor(() =>
+      expect(within(log()).queryByRole('img', { name: 'You reacted 💪' })).not.toBeInTheDocument(),
+    )
+  })
+  it('puts a refused reaction back and says so', async () => {
+    const d = makeDesk([chat()], [msg(1)])
+    d.react.mockResolvedValueOnce(false)
+    await open(d.desk, '/messages/x')
+    fireEvent.click(within(log()).getByRole('button', { name: 'React' }))
+    fireEvent.click(within(log()).getByRole('button', { name: '❤️' }))
+    expect(await screen.findByText(/That reaction didn’t go through/)).toBeInTheDocument()
+    expect(within(log()).queryByRole('img', { name: /reacted/ })).not.toBeInTheDocument()
   })
   it('adds live messages once, in order', async () => {
     const d = makeDesk([chat()], [msg(1)])

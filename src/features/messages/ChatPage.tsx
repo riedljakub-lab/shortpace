@@ -18,6 +18,8 @@ import { chatName, chatTime, SEND_PROBLEM } from './chatText'
 import { useRecorder } from './useRecorder'
 import { VoiceBubble } from './VoiceBubble'
 import { VoiceComposer } from './VoiceComposer'
+import { EmojiButton, Reactions } from './Emoji'
+import type { Reaction } from '../../config/emoji'
 
 const MAX_LENGTH = 4000
 
@@ -204,6 +206,41 @@ function Thread({ chat, desk, back }: { chat: Chat; desk: ChatDesk; back: React.
     void refresh()
   }
 
+  /** Puts the emoji where the cursor is, and the cursor after it. */
+  function addEmoji(emoji: string) {
+    const field = document.getElementById('chat-text')
+    const at = field instanceof HTMLTextAreaElement ? field.selectionStart : text.length
+    const end = field instanceof HTMLTextAreaElement ? field.selectionEnd : text.length
+    const next = text.slice(0, at) + emoji + text.slice(end)
+    setText(next)
+    setProblem(null)
+    requestAnimationFrame(() => {
+      if (!(field instanceof HTMLTextAreaElement)) return
+      field.focus()
+      field.setSelectionRange(at + emoji.length, at + emoji.length)
+    })
+  }
+
+  /** Shown at once; put back if the server says no. */
+  async function react(id: string, reaction: Reaction | null) {
+    const before = shown.current?.find((m) => m.id === id)?.reaction
+    const set = (r: Reaction | null | undefined) =>
+      show(
+        (shown.current ?? []).map((m) => {
+          if (m.id !== id) return m
+          const next = { ...m }
+          delete next.reaction
+          if (r) next.reaction = r
+          return next
+        }),
+      )
+    set(reaction)
+    const ok = await desk.react(id, reaction).catch(() => false)
+    if (!mounted.current || ok) return
+    set(before)
+    setProblem('That reaction didn’t go through. Try again.')
+  }
+
   function handleKey(event: KeyboardEvent<HTMLTextAreaElement>) {
     // Enter sends on a computer; on a touch keyboard it makes a new line.
     const touch = window.matchMedia?.('(pointer: coarse)').matches ?? false
@@ -265,6 +302,13 @@ function Thread({ chat, desk, back }: { chat: Chat; desk: ChatDesk; back: React.
                 {m.voice ? <VoiceBubble message={m} desk={desk} /> : m.body}
               </div>
               <p className={`text-xs ${m.mine ? 'text-right' : 'text-muted'}`}>{chatTime(m.at)}</p>
+              <Reactions
+                reaction={m.reaction}
+                mine={m.mine}
+                canReact={chat.active}
+                other={chatName(chat)}
+                onReact={(r) => void react(m.id, r)}
+              />
             </div>
           ))}
         </div>
@@ -305,6 +349,7 @@ function Thread({ chat, desk, back }: { chat: Chat; desk: ChatDesk; back: React.
             onKeyDown={handleKey}
           />
           <div className="flex flex-wrap gap-3">
+            <EmojiButton onPick={addEmoji} disabled={busy} />
             <Button
               type="submit"
               variant="cta"
