@@ -257,6 +257,22 @@ describe('working on one runner', () => {
     await act(async () => fireEvent.change(pick as HTMLElement, { target: { value: 'Bob' } }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Bob' })).toBeInTheDocument()
   })
+  it('switches or leaves from the name in the title (phones)', async () => {
+    open('/coach/plan/Anna', makeDesk())
+    const pick = await screen.findByRole('combobox', { name: 'Switch runner' })
+    const names = within(pick)
+      .getAllByRole('option')
+      .map((o) => o.textContent)
+    expect(names.at(-1)).toBe('Whole squad')
+    await act(async () => fireEvent.change(pick, { target: { value: 'Bob' } }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bob' })).toBeInTheDocument()
+    await act(async () =>
+      fireEvent.change(screen.getByRole('combobox', { name: 'Switch runner' }), {
+        target: { value: '' },
+      }),
+    )
+    expect(tabs()).toEqual([SQUAD, SQUAD])
+  })
   it('keeps the runner on pages that belong to nobody', async () => {
     window.sessionStorage.setItem('shortpace:coachRunner', 'Anna')
     open('/coach/plan/Anna', makeDesk())

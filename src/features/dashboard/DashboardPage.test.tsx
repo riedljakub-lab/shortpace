@@ -48,6 +48,7 @@ describe('Dashboard', () => {
     const ghost = screen.getByRole('region', { name: 'Record Ghost' })
     expect(ghost).toHaveTextContent(/km behind/)
     expect(ghost).toHaveTextContent('31:05') // women's 10K record ghost, never a name
+    expect(ghost).toHaveTextContent('Your best 10K, estimated')
     expect(screen.getByRole('region', { name: /Gap to goal pace/ })).toHaveTextContent(
       '15 s/km slower',
     )
@@ -176,19 +177,15 @@ describe('Dashboard', () => {
       expect(window.location.hash).toBe('#/?range=1y')
     })
 
-    it('keeps one row on phones, with YTD, 2Y and 5Y in a More select', async () => {
+    it('gives phones one button that opens every range', async () => {
       openDashboard(history(), '#/?range=1m')
       const group = await screen.findByRole('group', { name: 'Time range' })
-      const more = within(group).getByRole('combobox', { name: 'More time range options' })
-      expect(
-        within(more)
-          .getAllByRole('option')
-          .map((o) => o.textContent),
-      ).toEqual(['More', 'Year to date', '2 years', '5 years'])
-      fireEvent.change(more, { target: { value: '2y' } })
+      const button = screen.getByRole('combobox', { name: 'Choose time range' })
+      expect(within(button).getAllByRole('option')).toHaveLength(8)
+      fireEvent.change(button, { target: { value: '2y' } })
       expect(window.location.hash).toContain('range=2y')
       expect(within(group).getByRole('radio', { name: '2 years' })).toBeChecked()
-      expect(more).toHaveValue('2y')
+      expect(button).toHaveValue('2y')
     })
 
     it('says when your runs start later than the range', async () => {

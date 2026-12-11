@@ -8,6 +8,7 @@ import { buttonClass } from '../../ui/buttonClass'
 import { MessageIcon, PlanIcon } from '../../ui/icons'
 import { DashboardView } from '../dashboard/DashboardView'
 import { CoachError, CoachLoading } from './CoachLoad'
+import { RunnerSwitch } from './RunnerSwitch'
 
 const LINK = 'font-semibold text-accent underline-offset-4 hover:underline'
 
@@ -49,6 +50,7 @@ export default function CoachRunnerPage() {
       today={todayIso()}
       progress={null}
       title={trainee.nickname}
+      titleMenu={<RunnerSwitch />}
       eyebrow={trainee.realName}
     >
       <div className="flex flex-wrap items-center gap-3">

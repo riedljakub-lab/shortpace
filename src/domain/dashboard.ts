@@ -321,6 +321,8 @@ export interface GhostGap {
   distanceLabel: string
   ghostSec: number
   yourSec: number
+  /** false: no run long enough in the period, so it comes from the starting time. */
+  fromRuns: boolean
   /** Where you'd be when the ghost crosses the line. */
   yourKmAtGhostFinish: number
   behindKm: number
@@ -340,7 +342,8 @@ export function ghostGap(
   const cls = distanceClass(profile.distanceClass)
   const recent = runs.filter((r) => r.date >= from && r.date <= today)
   const kmOf = effortKm(runs)
-  const yourSec = bestEstimate(recent, cls.km, kmOf) ?? baselineEstimate(profile, runs, kmOf)
+  const fromRecent = bestEstimate(recent, cls.km, kmOf)
+  const yourSec = fromRecent ?? baselineEstimate(profile, runs, kmOf)
   if (!yourSec) return null
   const ghostSec = recordGhostTime(profile.sex, profile.distanceClass)
   const yourKmAtGhostFinish = Math.min(cls.km, (cls.km * ghostSec) / yourSec)
@@ -348,6 +351,7 @@ export function ghostGap(
     distanceLabel: cls.label,
     ghostSec,
     yourSec,
+    fromRuns: !!fromRecent,
     yourKmAtGhostFinish: Math.round(yourKmAtGhostFinish * 10) / 10,
     behindKm: Math.round((cls.km - yourKmAtGhostFinish) * 10) / 10,
   }
