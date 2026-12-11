@@ -61,7 +61,11 @@ describe('Log a run', () => {
     type('Distance (km)', '8,5')
     type(/^Time/, '47:00')
     expect(screen.getByText('5:32 /km')).toBeInTheDocument() // live pace
+    // Next to the goal (5:15), with a line for the session picked.
+    expect(screen.getByText('17 s/km to go')).toBeInTheDocument()
+    expect(screen.getByText('Nice and slow, just how Zone 2 likes it.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: /^Long/ }))
+    expect(screen.getByText(/^Steady kilometres in the bank/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: /^Effort 3 of 5/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
 

@@ -26,6 +26,7 @@ import { DayPick } from '../../ui/DayPick'
 import { DurationField } from '../../ui/DurationField'
 import { Slider } from '../../ui/Slider'
 import { WheelPanel } from '../../ui/WheelPicker'
+import { PaceRow } from './PaceRow'
 import { StepField } from '../../ui/StepField'
 import { EffortPicker } from '../../ui/EffortPicker'
 import { isTouch } from '../../ui/touch'
@@ -440,11 +441,9 @@ export function LogPage() {
                 />
               </div>
             )}
-            <p className="text-right text-sm text-muted empty:hidden" aria-live="polite">
-              {pace ? (
-                <span className="font-semibold text-ink tabular-nums">{formatPace(pace)} /km</span>
-              ) : null}
-            </p>
+            {pace ? (
+              <PaceRow pace={pace} goal={profile?.goalPaceSecPerKm} label={labelOf(draft)} />
+            ) : null}
           </div>
 
           <div aria-live="polite" className="-mt-2 empty:hidden">
