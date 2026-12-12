@@ -175,7 +175,8 @@ function Squad({ data }: { data: RunnerData[] }) {
                 </>
               ) : undefined
             }
-            drag={{ left: earlier, right: later }}
+            // Like turning pages: pull the older week in from the left.
+            drag={{ left: later, right: earlier }}
           >
             <dl
               aria-label="The squad’s week in numbers"
