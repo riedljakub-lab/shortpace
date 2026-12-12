@@ -226,7 +226,7 @@ describe('the coach switch', () => {
       expect(current.map((l) => l.textContent)).toEqual(['Squad'])
     }
     // The logo leads to the squad, as in runner mode it leads to your dashboard.
-    expect(screen.getByRole('link', { name: 'ShortPace home' })).toHaveAttribute('href', '/coach')
+    expect(screen.getByRole('link', { name: /^ShortPace home/ })).toHaveAttribute('href', '/coach')
     const [toRunner] = screen.getAllByRole('link', { name: /switch to runner/ })
     fireEvent.click(toRunner as HTMLElement)
     expect(screen.getByRole('heading', { level: 1, name: 'Your plan' })).toBeInTheDocument()
@@ -270,7 +270,7 @@ describe('working on one runner', () => {
   })
   it('names the squad when no runner is chosen', async () => {
     open('/coach/plan', makeDesk())
-    expect(await screen.findByTitle('All runners')).toHaveTextContent('Squad')
+    expect(await screen.findByTitle('Squad')).toHaveTextContent('Coach | Squad')
     expect(icons()).toEqual([
       ['Go to dashboard', '/coach'],
       ['Go to messages', '/coach/messages'],
@@ -279,8 +279,8 @@ describe('working on one runner', () => {
   it('names the runner, and the name goes back to the whole squad', async () => {
     open('/coach/plan/Anna', makeDesk())
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    const name = screen.getByTitle('Anna · back to all runners')
-    expect(name).toHaveTextContent('Anna')
+    const name = screen.getByTitle('Anna · back to the squad')
+    expect(name).toHaveTextContent('Coach | Anna')
     expect(name).toHaveAttribute('href', '/coach')
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
   })
@@ -327,7 +327,38 @@ describe('whose plan (the Plan tab)', () => {
     fireEvent.click(within(goals).getByRole('button', { name: 'All goals, 2 runners' }))
     expect(cards()).toHaveLength(2)
   })
-  it('starts with who kept the least of the plan; Name sorts by name', async () => {
+  it('finds a runner by typing; letters only for a big squad, and only the ones in use', async () => {
+    const people = (names: string[]) =>
+      makeDesk({
+        overview: vi.fn(async (): Promise<RunnerData[]> =>
+          names.map((n) => ({
+            ...planOf(n),
+            coachedSince: '2026-01-01',
+            today: '2026-12-02',
+          })),
+        ),
+      })
+    const names = () => cards().map((c) => c.getAttribute('href')?.split('/').at(-1))
+    const { unmount } = open('/coach/plan', people(['Zeno', 'Zuzana', 'Anna']))
+    const search = await screen.findByRole('searchbox', { name: 'Find a runner' })
+    fireEvent.change(search, { target: { value: 'z' } })
+    expect(names()).toEqual(['Zeno', 'Zuzana'])
+    fireEvent.change(search, { target: { value: 'ze' } })
+    expect(names()).toEqual(['Zeno'])
+    fireEvent.change(search, { target: { value: 'x' } })
+    expect(screen.getByText('No runner found.')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'First letter' })).not.toBeInTheDocument()
+    unmount()
+
+    open('/coach/plan', people(['Zeno', ...Array.from({ length: 19 }, (_, i) => `Anna${i}`)]))
+    const letters = within(await screen.findByRole('group', { name: 'First letter' }))
+    expect(letters.getAllByRole('button').map((b) => b.textContent)).toEqual(['A', 'Z'])
+    fireEvent.click(letters.getByRole('button', { name: 'Z' }))
+    expect(names()).toEqual(['Zeno'])
+    fireEvent.click(letters.getByRole('button', { name: 'Z' }))
+    expect(names()).toHaveLength(20)
+  })
+  it('starts with who kept the least of the plan; off, it goes by name', async () => {
     const ranAll = [0, 1].map((i) => sampleRun({ id: `r${i}`, date: addDays(MONDAY, i) }))
     const base = { coachedSince: '2026-01-01', today: '2026-12-02' }
     const overview = vi.fn(async (): Promise<RunnerData[]> => [
@@ -339,9 +370,10 @@ describe('whose plan (the Plan tab)', () => {
     open('/coach/plan', makeDesk({ overview }))
     await screen.findByRole('list', { name: 'Your trainees' })
     const names = () => cards().map((c) => c.getAttribute('href')?.split('/').at(-1))
-    expect(screen.getByRole('radio', { name: 'Needs attention' })).toBeChecked()
+    const sort = screen.getByRole('button', { name: 'Sort by needs attention' })
+    expect(sort).toHaveAttribute('aria-pressed', 'true')
     expect(names()).toEqual(['Bob', 'Anna', 'Cyril'])
-    fireEvent.click(screen.getByRole('radio', { name: 'Name' }))
+    fireEvent.click(sort)
     expect(names()).toEqual(['Anna', 'Bob', 'Cyril'])
   })
   it('says so when there are none', async () => {

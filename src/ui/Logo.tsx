@@ -1,4 +1,4 @@
-import type { SVGProps } from 'react'
+import type { ReactNode, SVGProps } from 'react'
 import slogan from '../assets/shortpace-slogan.svg'
 
 /*
@@ -47,9 +47,9 @@ export function LogoTile({ size = 'md' }: { size?: 'md' | 'lg' }) {
 }
 
 /** Tile + "ShortPace" in the display face. `sub` is a small line under the name. */
-export function Logo({ sub, compact = false }: { sub?: string; compact?: boolean }) {
+export function Logo({ sub, compact = false }: { sub?: ReactNode; compact?: boolean }) {
   return (
-    <span className="flex items-center gap-2.5 text-ink">
+    <span className="flex min-w-0 items-center gap-2.5 text-ink">
       <LogoTile />
       {/* compact: only the tile on phones, where the bar needs the room. */}
       <span className={`min-w-0 ${compact ? 'max-sm:sr-only' : 'max-[359px]:sr-only'}`}>

@@ -186,11 +186,27 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
       {coachBar ? (
         <header className={STICKY}>
           <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-8 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-4">
-            <Link to="/coach" aria-label="ShortPace home" className="shrink-0 rounded-md">
-              <Logo sub="Coach" />
+            {/* Whose pages these are: Coach | Squad, or Coach | the runner's name. The logo always
+                goes back to the whole squad. */}
+            <Link
+              to="/coach"
+              aria-label={`ShortPace home, ${runnerId ? `now with ${chosen.name}` : 'the squad'}`}
+              title={runnerId ? `${chosen.name} · back to the squad` : 'Squad'}
+              className="min-w-0 rounded-md"
+            >
+              <Logo
+                sub={
+                  <>
+                    Coach <span className="text-highlight">|</span>{' '}
+                    <span className="font-semibold text-ink">
+                      {runnerId ? chosen.name : 'Squad'}
+                    </span>
+                  </>
+                }
+              />
             </Link>
             {desktopNav}
-            <div className="flex min-w-0 flex-col items-end gap-1">
+            <div className="flex shrink-0 justify-end">
               <div className="flex items-center gap-1.5 empty:hidden">
                 {range}
                 {/* Phones and tablets: the two other sections; desktops have the nav above. */}
@@ -219,15 +235,6 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
                     </Link>
                   ))}
               </div>
-              {/* Whose pages these are, in the style of "Coach" under the logo. Tapping goes
-                  back to the whole squad. */}
-              <Link
-                to="/coach"
-                title={runnerId ? `${chosen.name} · back to all runners` : 'All runners'}
-                className="max-w-full truncate rounded-md text-xs text-muted hover:text-ink"
-              >
-                {runnerId ? chosen.name : 'Squad'}
-              </Link>
             </div>
           </div>
         </header>
