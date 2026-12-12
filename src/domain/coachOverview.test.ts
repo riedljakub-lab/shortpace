@@ -129,7 +129,7 @@ describe('the numbers on the card', () => {
     const list = runs(['2026-11-29', 9], [MONDAY, 5], [MONDAY, 1], [TODAY, 6], ['2026-12-03', 50])
     expect(look({ weeks, runs: list }).thisWeek).toEqual({ done: 2, planned: 3, km: 12 })
   })
-  it('keeps 14 days of load, the longest run and the efforts of this week', () => {
+  it('keeps 14 days of load and the efforts of this week', () => {
     const list = runs(
       ['2026-11-23', 4],
       [MONDAY, 12, { type: 'long', effort: 4 }],
@@ -141,7 +141,6 @@ describe('the numbers on the card', () => {
     expect(o.days[0]).toMatchObject({ date: '2026-11-23', easy: 4, long: 0, hard: 0 })
     expect(o.days[7]).toMatchObject({ date: MONDAY, long: 12, due: true })
     expect(o.days[9]).toMatchObject({ hard: 6, due: true })
-    expect(o.longest).toEqual({ date: MONDAY, km: 12, type: 'long' })
     expect(o.efforts).toEqual([2, 4])
     expect(o.lastRun).toBe(TODAY)
   })

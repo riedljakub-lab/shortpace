@@ -221,10 +221,14 @@ describe('the coach switch', () => {
         'Messages',
         'My stats',
       ])
-      // Dashboard is the squad's too while no runner is chosen; only Squad is marked.
+      // Dashboard is the squad's too while no runner is chosen; only Squad is lit, and it
+      // leads on to the plans. The page you're on is the Dashboard link's.
       const current = within(menu).getAllByRole('link', { current: 'page' })
-      expect(current.map((l) => l.textContent)).toEqual(['Squad'])
-      expect(current[0]).toHaveAttribute('aria-disabled', 'true') // already there
+      expect(current.map((l) => l.textContent)).toEqual(['Dashboard'])
+      const squad = within(menu).getByRole('link', { name: 'Squad' })
+      expect(squad.querySelector('[data-on]')).toHaveAttribute('data-on', 'true')
+      expect(squad).toHaveAttribute('href', '/coach/plan')
+      expect(squad).not.toHaveAttribute('aria-disabled')
     }
     // The logo leads to the squad, as in runner mode it leads to your dashboard.
     expect(screen.getByRole('link', { name: /^ShortPace home/ })).toHaveAttribute('href', '/coach')
@@ -327,8 +331,10 @@ describe('whose plan (the Plan tab)', () => {
         .getAllByRole('link', { name: 'Squad' })
         .map((l) => l.querySelector('[data-on]')?.getAttribute('data-on'))
     expect(new Set(lit())).toEqual(new Set(['true']))
-    for (const l of screen.getAllByRole('link', { name: 'Squad' }))
+    for (const l of screen.getAllByRole('link', { name: 'Squad' })) {
       expect(l).not.toHaveAttribute('aria-current', 'page')
+      expect(l).toHaveAttribute('aria-disabled', 'true') // already there
+    }
     unmount()
     open('/coach/plan/Anna', squad())
     await screen.findByRole('heading', { level: 1, name: 'Anna' })

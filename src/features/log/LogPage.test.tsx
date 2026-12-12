@@ -22,7 +22,7 @@ describe('Log a run', () => {
   beforeEach(() => localStorage.clear())
   afterEach(() => vi.restoreAllMocks())
 
-  it('"Did it" on the plan arrives with date, km and type filled in; you add time and effort', () => {
+  it('"Did it" on the plan arrives with date, km and type filled in; you add the time', () => {
     openLog([], '#/log?date=2026-11-20&km=8.5&type=long')
     expect(screen.getByLabelText(/^Other day/)).toHaveValue('2026-11-20')
     expect(screen.getByLabelText('Distance (km)')).toHaveValue('8.5')
@@ -123,7 +123,6 @@ describe('Log a run', () => {
     openLog()
     fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
     expect(screen.getByText('Enter the distance in km, like 8 or 8.5.')).toBeInTheDocument()
-    expect(screen.getByText('Rate how hard it felt, from 1 to 5.')).toBeInTheDocument()
     expect(screen.getByLabelText('Distance (km)')).toHaveFocus()
     expect(savedRuns()).toEqual([])
   })
@@ -305,6 +304,9 @@ describe('Log a run', () => {
       openLog()
       const effort = (n: number) =>
         screen.getByRole('radio', { name: new RegExp(`^Effort ${n} of 5`) })
+      // The form starts with Zone 2, so with its effort too.
+      expect(screen.getByRole('radio', { name: 'Zone 2' })).toBeChecked()
+      expect(effort(1)).toBeChecked()
       fireEvent.click(screen.getByRole('radio', { name: 'Race' }))
       expect(effort(5)).toBeChecked()
       fireEvent.click(screen.getByRole('radio', { name: 'Sprints' }))
@@ -316,6 +318,8 @@ describe('Log a run', () => {
       type(/^Time/, '30:00')
       fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
       expect(savedRuns()[0]).toMatchObject({ type: 'easy', effort: 4 })
+      // And again for the next run.
+      expect(effort(1)).toBeChecked()
     })
 
     it('picks an earlier day from the tiles', () => {

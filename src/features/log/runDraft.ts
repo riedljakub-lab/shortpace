@@ -20,7 +20,7 @@ export interface RunDraft {
   type: RunType
   /** Fast runs only; '' = not said. */
   focus: RunFocus | ''
-  /** '1'…'5' as the form shows it, or '' until chosen. Saved as 2, 4, 6, 8, 10. */
+  /** '1'…'5' as the form shows it, starting from what the session usually feels like. Saved as 2, 4, 6, 8, 10. */
   effort: string
   avgHeartRate: string
   maxHeartRate: string
@@ -39,7 +39,7 @@ export function emptyRunDraft(today: string): RunDraft {
     duration: '',
     type: 'easy',
     focus: '',
-    effort: '',
+    effort: String(LABEL_EFFORT.zone2), // the session it starts with
     avgHeartRate: '',
     maxHeartRate: '',
     climbM: '',
@@ -66,8 +66,8 @@ export function prefilledRunDraft(params: URLSearchParams, today: string): RunDr
     draft.focus = focus as RunFocus
   const min = Number(params.get('min'))
   if (Number.isInteger(min) && min > 0 && min < 24 * 60) draft.duration = minutesText(min)
-  // Planned and done: effort as the session usually feels, so Done needs no extra tap.
-  if (draft.distanceKm && draft.duration) draft.effort = String(LABEL_EFFORT[labelOf(draft)])
+  // Effort as the session usually feels, like picking it in the form: yours to change.
+  draft.effort = String(LABEL_EFFORT[labelOf(draft)])
   return draft
 }
 

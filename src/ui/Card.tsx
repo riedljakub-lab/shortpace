@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react'
 import { LogoMark } from './Logo'
+import { useDragX, type DragX } from './useDragX'
 
 /*
  * Layout parts from the ShortPace design system. Light cards with large soft corners on a bone
@@ -168,6 +169,7 @@ export function HeroCard({
   meta,
   panel,
   panelTone = 'raised',
+  drag,
   children,
 }: {
   label: string
@@ -180,43 +182,51 @@ export function HeroCard({
   panel?: ReactNode
   /** 'deep' is darker, so big vermilion text on it keeps 3:1. */
   panelTone?: 'raised' | 'deep'
+  /** What a sideways drag does, e.g. step a week. Needs buttons that do the same. */
+  drag?: DragX
   children?: ReactNode
 }) {
+  const { content, handlers } = useDragX(drag)
   return (
     <section
       aria-label={label}
-      className="relative flex min-w-0 flex-col gap-5 overflow-hidden rounded-xl bg-hero p-6 text-on-hero shadow-hero"
+      {...handlers}
+      className={`relative min-w-0 overflow-hidden rounded-xl bg-hero p-6 text-on-hero shadow-hero ${
+        drag ? 'cursor-grab touch-pan-y select-none active:cursor-grabbing' : ''
+      }`}
     >
       <span
         className="pointer-events-none absolute -top-50 -right-30 size-105 rounded-full bg-hero-raised opacity-90 blur-[60px]"
         aria-hidden="true"
       />
-      {head ? <div className="relative">{head}</div> : null}
-      <div className="relative flex flex-wrap items-end justify-between gap-6">
-        <div className="min-w-0">
-          {eyebrow ? <Eyebrow onHero>{eyebrow}</Eyebrow> : null}
-          <p className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
-            <span className="font-display text-5xl leading-none font-extrabold tracking-tighter tabular-nums sm:text-6xl">
-              {value}
-            </span>
-            {unit ? ' ' : null}
-            {unit ? <span className="font-semibold text-on-hero-muted">{unit}</span> : null}
-          </p>
-          {meta ? (
-            <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-on-hero-muted">
-              {meta}
+      <div ref={content} className="relative flex flex-col gap-5">
+        {head ? <div className="relative">{head}</div> : null}
+        <div className="relative flex flex-wrap items-end justify-between gap-6">
+          <div className="min-w-0">
+            {eyebrow ? <Eyebrow onHero>{eyebrow}</Eyebrow> : null}
+            <p className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
+              <span className="font-display text-5xl leading-none font-extrabold tracking-tighter tabular-nums sm:text-6xl">
+                {value}
+              </span>
+              {unit ? ' ' : null}
+              {unit ? <span className="font-semibold text-on-hero-muted">{unit}</span> : null}
+            </p>
+            {meta ? (
+              <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-on-hero-muted">
+                {meta}
+              </div>
+            ) : null}
+          </div>
+          {panel ? (
+            <div
+              className={`min-w-48 rounded-lg border border-hero-line px-4 py-3 ${panelTone === 'deep' ? 'bg-hero' : 'bg-hero-raised'}`}
+            >
+              {panel}
             </div>
           ) : null}
         </div>
-        {panel ? (
-          <div
-            className={`min-w-48 rounded-lg border border-hero-line px-4 py-3 ${panelTone === 'deep' ? 'bg-hero' : 'bg-hero-raised'}`}
-          >
-            {panel}
-          </div>
-        ) : null}
+        {children ? <div className="relative">{children}</div> : null}
       </div>
-      {children ? <div className="relative">{children}</div> : null}
     </section>
   )
 }

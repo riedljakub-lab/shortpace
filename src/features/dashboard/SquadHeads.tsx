@@ -7,6 +7,8 @@ import { useFit } from '../../ui/useFit'
 // One head with its name, in px: the same numbers as the classes below.
 const HEAD = { width: 64, height: 64, gap: 8 }
 
+const BOX = 'flex h-16 w-16 flex-col items-center gap-1'
+
 /**
  * A squad as heads: nickname and runner, nothing about their running. It fills the room the card
  * has left and no more; whoever doesn't fit is counted in the last place.
@@ -27,11 +29,30 @@ export function SquadHeads({
   const places = rows * columns
   const shown = squad.length > places ? squad.slice(0, places - 1) : squad
   const rest = squad.length - shown.length
+  // The others: their first three faces in one tile, at half size so the pixels stay sharp.
   const more = rest ? (
-    <span className="flex size-11 items-center justify-center rounded-lg bg-accent-soft text-sm font-bold text-accent tabular-nums">
-      <span aria-hidden="true">{rest > 99 ? badge(rest) : `+${rest}`}</span>
-      <span className="sr-only">{rest} more</span>
-    </span>
+    <>
+      <span
+        aria-hidden="true"
+        className="flex size-11 flex-wrap content-center justify-center overflow-hidden rounded-lg bg-accent-soft"
+      >
+        {squad.slice(shown.length, shown.length + 3).map((h, i) => (
+          <RunnerAvatar
+            key={i}
+            runner={h.look.runner}
+            sex={h.sex}
+            level={1}
+            crop="square"
+            size={22}
+            decorative
+            className="rounded-none"
+          />
+        ))}
+      </span>
+      <span className="text-center text-xs whitespace-nowrap">
+        {rest > 99 ? badge(rest) : `+${rest}`} others
+      </span>
+    </>
   ) : null
   return (
     <section aria-labelledby="squad-title" className="flex flex-1 flex-col gap-3">
@@ -64,27 +85,26 @@ export function SquadHeads({
                 </span>
               </>
             )
-            const box = 'flex h-16 w-16 flex-col items-center gap-1'
             return (
               <li key={h.to ?? `${h.coach}-${h.nickname}`}>
                 {h.to ? (
-                  <Link to={h.to} className={`${box} rounded-md`}>
+                  <Link to={h.to} className={`${BOX} rounded-md`}>
                     {head}
                   </Link>
                 ) : (
-                  <span className={box}>{head}</span>
+                  <span className={BOX}>{head}</span>
                 )}
               </li>
             )
           })}
           {more ? (
-            <li className="flex h-16 w-16 justify-center">
+            <li>
               {moreTo ? (
-                <Link to={moreTo} className="h-11 rounded-lg">
+                <Link to={moreTo} className={`${BOX} rounded-md`}>
                   {more}
                 </Link>
               ) : (
-                more
+                <span className={BOX}>{more}</span>
               )}
             </li>
           ) : null}

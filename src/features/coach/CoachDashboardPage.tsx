@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useChat } from '../../chat/chatContext'
-import { runLabel } from '../../config/runTypes'
 import type { CoachDesk, RunnerData } from '../../data/coachDesk'
 import { useData } from '../../data/dataContext'
 import { useLoad } from '../../data/useLoad'
@@ -94,14 +93,8 @@ function Squad({ data }: { data: RunnerData[] }) {
     : rows.map((r) => r.overview)
   const squad = squadWeek(picked, today)
   const week = squad.days.slice(7)
-  const longest = rows.reduce<{ name: string; km: number; date: string; type: string } | null>(
-    (best, r) => {
-      const run = picked[rows.indexOf(r)]?.longest
-      if (!run || (best && best.km >= run.km)) return best
-      return { name: r.trainee.nickname, km: run.km, date: run.date, type: runLabel(run) }
-    },
-    null,
-  )
+  const earlier = back < WEEKS_BACK ? () => setBack(back + 1) : undefined
+  const later = back > 0 ? () => setBack(back - 1) : undefined
   const cards = (list: Row[]) => (title: string) => (
     <div className="flex flex-col gap-3">
       <h2 className="text-xl font-bold">
@@ -149,8 +142,8 @@ function Squad({ data }: { data: RunnerData[] }) {
                   <button
                     type="button"
                     aria-label="Previous week"
-                    disabled={back >= WEEKS_BACK}
-                    onClick={() => setBack(back + 1)}
+                    disabled={!earlier}
+                    onClick={earlier}
                     className={WEEK_BUTTON}
                   >
                     <ChevronLeftIcon width={18} height={18} />
@@ -158,8 +151,8 @@ function Squad({ data }: { data: RunnerData[] }) {
                   <button
                     type="button"
                     aria-label="Next week"
-                    disabled={back === 0}
-                    onClick={() => setBack(back - 1)}
+                    disabled={!later}
+                    onClick={later}
                     className={WEEK_BUTTON}
                   >
                     <ChevronRightIcon width={18} height={18} />
@@ -182,23 +175,7 @@ function Squad({ data }: { data: RunnerData[] }) {
                 </>
               ) : undefined
             }
-            panel={
-              <>
-                <Eyebrow onHero>Longest run</Eyebrow>
-                {longest ? (
-                  <>
-                    <p className="mt-0.5 font-bold">
-                      {longest.name} · {formatKm(longest.km)} km
-                    </p>
-                    <p className="text-sm text-on-hero-muted">
-                      {formatShortDate(longest.date)} · {longest.type}
-                    </p>
-                  </>
-                ) : (
-                  <p className="mt-0.5 text-sm text-on-hero-muted">No runs yet this week.</p>
-                )}
-              </>
-            }
+            drag={{ left: earlier, right: later }}
           >
             <dl
               aria-label="The squad’s week in numbers"
@@ -279,13 +256,6 @@ function Squad({ data }: { data: RunnerData[] }) {
         </div>
       </div>
 
-      {needy.length ? (
-        cards(needy)('Needs attention')
-      ) : (
-        <Notice>Nobody needs your attention right now.</Notice>
-      )}
-      {fine.length ? cards(fine)(needy.length ? 'Everyone else' : 'Your runners') : null}
-
       <Card
         title="Km by session"
         subtitle="Whole squad · 14 days"
@@ -303,6 +273,13 @@ function Squad({ data }: { data: RunnerData[] }) {
           }))}
         />
       </Card>
+
+      {needy.length ? (
+        cards(needy)('Needs attention')
+      ) : (
+        <Notice>Nobody needs your attention right now.</Notice>
+      )}
+      {fine.length ? cards(fine)(needy.length ? 'Everyone else' : 'Your runners') : null}
     </>
   )
 }
