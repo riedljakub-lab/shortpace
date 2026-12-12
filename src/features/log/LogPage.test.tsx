@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../App'
 import { PROFILE_KEY, PROFILE_VERSION, RUNS_KEY } from '../../storage/storage'
@@ -61,11 +61,13 @@ describe('Log a run', () => {
     type('Distance (km)', '8,5')
     type(/^Time/, '47:00')
     expect(screen.getByText('5:32 /km')).toBeInTheDocument() // live pace
-    // Next to the goal (5:15), with a line for the session picked.
+    // Next to the goal (5:15), without a comment: slow is fine.
     expect(screen.getByText('17 s/km to go')).toBeInTheDocument()
-    expect(screen.getByText('Nice and slow, just how Zone 2 likes it.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: /^Long/ }))
-    expect(screen.getByText(/^Steady kilometres in the bank/)).toBeInTheDocument()
+    expect(screen.queryByText('Too fast for an easy run.')).not.toBeInTheDocument()
+    type(/^Time/, '40:00')
+    expect(screen.getByText('Too fast for an easy run.')).toBeInTheDocument()
+    type(/^Time/, '47:00')
     fireEvent.click(screen.getByRole('radio', { name: /^Effort 3 of 5/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
 
@@ -83,6 +85,38 @@ describe('Log a run', () => {
 
     // The form is ready for the next run.
     expect(screen.getByLabelText('Distance (km)')).toHaveValue('')
+  })
+
+  it('asks for a note only when you want one, and then for at least five letters', () => {
+    openLog()
+    type('Distance (km)', '8')
+    type(/^Time/, '47:00')
+    fireEvent.click(screen.getByRole('radio', { name: /^Effort 3 of 5/ }))
+    expect(screen.queryByLabelText('Note')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save with note' }))
+    expect(screen.getByLabelText('Note')).toHaveFocus()
+    expect(savedRuns()).toEqual([])
+    type('Note', ' Ok ')
+    fireEvent.click(screen.getByRole('button', { name: 'Save with note' }))
+    expect(screen.getByText(/^Write at least 5 letters/)).toBeInTheDocument()
+    expect(savedRuns()).toEqual([])
+    type('Note', 'Windy')
+    fireEvent.click(screen.getByRole('button', { name: 'Save with note' }))
+    expect(savedRuns()[0]).toMatchObject({ notes: 'Windy' })
+    expect(screen.queryByLabelText('Note')).not.toBeInTheDocument()
+  })
+
+  it('can still save without the note it asked for', () => {
+    openLog()
+    type('Distance (km)', '8')
+    type(/^Time/, '47:00')
+    fireEvent.click(screen.getByRole('radio', { name: /^Effort 3 of 5/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save with note' }))
+    type('Note', 'Hm')
+    fireEvent.click(screen.getByRole('button', { name: 'Without a note' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
+    expect(savedRuns()).toHaveLength(1)
+    expect(savedRuns()[0]).not.toHaveProperty('notes')
   })
 
   it('explains what is missing and focuses the first problem', () => {
@@ -110,11 +144,11 @@ describe('Log a run', () => {
     openLog()
     fireEvent.click(screen.getByRole('button', { name: '10' }))
     fireEvent.click(screen.getByRole('button', { name: 'More distance' }))
-    expect(screen.getByLabelText('Distance (km)')).toHaveValue('10.5')
+    expect(screen.getByLabelText('Distance (km)')).toHaveValue('10.1')
     fireEvent.click(screen.getByRole('button', { name: 'More time' }))
     expect(screen.getByLabelText('Time')).toHaveValue('30:00')
     fireEvent.keyDown(screen.getByLabelText('Time'), { key: 'ArrowUp' })
-    expect(screen.getByLabelText('Time')).toHaveValue('31:00')
+    expect(screen.getByLabelText('Time')).toHaveValue('30:30')
     fireEvent.click(screen.getByRole('button', { name: 'More elevation' }))
     fireEvent.click(screen.getByRole('button', { name: 'Less elevation' }))
     expect(screen.getByLabelText('Elevation (m)')).toHaveValue('')
@@ -186,9 +220,12 @@ describe('Log a run', () => {
       const time = screen.getByLabelText('Time')
       expect(time).toHaveAttribute('inputmode', 'none')
       fireEvent.click(time)
+      expect(time).toHaveValue('30:00') // where the drums start
       fireEvent.keyDown(screen.getByRole('listbox', { name: 'Minutes' }), { key: 'ArrowDown' })
-      expect(time).not.toHaveValue('')
+      expect(time).toHaveValue('31:00')
       type('Time', '47:00')
+      fireEvent.click(time)
+      expect(time).toHaveValue('47:00') // a time that's there stays
 
       fireEvent.change(screen.getByLabelText('Elevation'), { target: { value: '120' } })
       fireEvent.click(screen.getByRole('radio', { name: /Effort 3 of 5/ }))
@@ -209,6 +246,17 @@ describe('Log a run', () => {
       fireEvent.click(screen.getByRole('button', { name: '10 km' }))
       expect(screen.getByLabelText('Distance')).toHaveAttribute('aria-valuetext', '10 km')
       expect(screen.getByRole('button', { name: '10 km' })).toHaveAttribute('aria-pressed', 'true')
+    })
+
+    it('closes the time drums when you tap somewhere else', async () => {
+      openLog()
+      fireEvent.click(screen.getByLabelText('Time'))
+      fireEvent.pointerUp(screen.getByRole('listbox', { name: 'Hours' }))
+      fireEvent.pointerUp(screen.getByText('Elevation'))
+      await waitFor(() =>
+        expect(screen.queryByRole('listbox', { name: 'Hours' })).not.toBeInTheDocument(),
+      )
+      expect(screen.getByLabelText('Time')).toHaveValue('30:00')
     })
 
     it('can take the elevation back to not set', () => {

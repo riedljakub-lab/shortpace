@@ -1,7 +1,9 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
+import { useOutside } from './useOutside'
 
 const NUDGE =
-  'flex size-11 shrink-0 items-center justify-center rounded-full border border-control bg-paper text-xl font-bold disabled:opacity-40'
+  // Looks 35px, taps like 44.
+  'relative flex size-[35px] shrink-0 after:absolute after:-inset-[5px] after:rounded-full items-center justify-center rounded-full border border-control bg-paper text-base font-bold disabled:opacity-40'
 
 /**
  * A number set with a finger: drag the slider, or step it with − and +. The value is text, like
@@ -37,6 +39,8 @@ export function Slider({
 }) {
   const auto = useId()
   const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useOutside(box, open, () => setOpen(false))
   const number = Number(value.replace(',', '.'))
   const set = value.trim() !== '' && Number.isFinite(number)
   const now = set ? number : 0
@@ -44,7 +48,7 @@ export function Slider({
   const text = (n: number) => String(Math.round(Math.round(n / step) * step * 10) / 10)
   const shown = set ? `${text(now)} ${unit}` : 'Not set'
   return (
-    <div className="flex flex-col gap-1" data-invalid={error ? true : undefined}>
+    <div ref={box} className="flex flex-col gap-1" data-invalid={error ? true : undefined}>
       <div className="flex items-baseline justify-between gap-3">
         <label htmlFor={id} className="text-sm font-semibold">
           {label}
@@ -55,12 +59,12 @@ export function Slider({
             aria-expanded={open}
             aria-label={`${label}: ${shown}. Pick exactly`}
             onClick={() => setOpen((o) => !o)}
-            className="rounded-md font-display text-2xl font-bold tabular-nums underline decoration-dotted underline-offset-4"
+            className="rounded-md font-display text-lg font-bold tabular-nums underline decoration-dotted underline-offset-4"
           >
             {shown}
           </button>
         ) : (
-          <span aria-hidden="true" className="font-display text-2xl font-bold tabular-nums">
+          <span aria-hidden="true" className="font-display text-lg font-bold tabular-nums">
             {shown}
           </span>
         )}
@@ -98,7 +102,8 @@ export function Slider({
         </button>
       </div>
       {picks?.length ? (
-        <div className="flex flex-wrap gap-1.5 pt-1">
+        // Equal widths on one row, however many there are.
+        <div className="grid max-w-md auto-cols-fr grid-flow-col gap-1 pt-1">
           {picks.map((v) => (
             <button
               key={v}
@@ -106,7 +111,7 @@ export function Slider({
               aria-pressed={set && now === v}
               aria-label={`${text(v)} ${unit}`}
               onClick={() => onChange(text(v))}
-              className="min-h-9 rounded-full border border-control px-3.5 text-sm font-semibold tabular-nums aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent"
+              className="min-h-9 rounded-full border border-control text-sm font-semibold tabular-nums aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent"
             >
               {text(v)}
             </button>

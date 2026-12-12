@@ -2,7 +2,8 @@ import type { KeyboardEvent } from 'react'
 import { TextField } from './form'
 
 const NUDGE =
-  'flex size-11 shrink-0 items-center justify-center rounded-full border border-control bg-paper text-xl font-bold hover:bg-accent-soft disabled:opacity-40'
+  // Looks 36px, taps like 44.
+  'relative after:absolute after:-inset-1 after:rounded-full flex size-9 shrink-0 items-center justify-center rounded-full border border-control bg-paper text-base font-bold hover:bg-accent-soft disabled:opacity-40'
 
 /**
  * A number for a mouse and keyboard: type it, nudge it with − and +, or with the arrow keys. Quick
@@ -75,7 +76,7 @@ export function StepField({
             placeholder={placeholder}
             inputMode={inputMode}
             autoComplete="off"
-            className="w-full text-center text-lg font-semibold tabular-nums"
+            className="min-h-9! w-full py-1! text-center font-semibold tabular-nums"
           />
         </div>
         <button
@@ -88,14 +89,14 @@ export function StepField({
         </button>
       </div>
       {picks ? (
-        <div className="flex flex-wrap justify-center gap-1.5">
+        <div className="flex flex-wrap justify-center gap-1">
           {picks.map((p) => (
             <button
               key={p.value}
               type="button"
               aria-pressed={now === p.value}
               onClick={() => onChange(format(p.value))}
-              className="min-h-8 rounded-full border border-control px-3 text-sm font-semibold tabular-nums hover:bg-accent-soft aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent"
+              className="min-h-8 rounded-full border border-control px-2 text-sm font-semibold tabular-nums hover:bg-accent-soft aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent"
             >
               {p.label}
             </button>

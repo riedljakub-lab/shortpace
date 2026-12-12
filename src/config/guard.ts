@@ -11,6 +11,12 @@ export const GUARD_RULES = {
   spikeThreshold: 0.1,
   spikeWindowDays: 30,
 
+  /**
+   * Pace on a logged run against the goal pace. Zone 2 and long runs: faster than the goal (give
+   * or take `onGoalSec`) is too fast. Any session: this much faster is out of hand. 0.2 = 20%.
+   */
+  pace: { onGoalSec: 5, wayFaster: 0.2 },
+
   /** Effort rule: this many EASY runs rated at least `minEffort` within `windowDays` → rest day. */
   effortRule: { minEffort: 8, count: 2, windowDays: 7 },
 } as const

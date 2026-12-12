@@ -3,7 +3,13 @@ import { flushSync } from 'react-dom'
 import { useSearchParams } from 'react-router'
 import { fromLabel, LABEL_EFFORT, labelOf, runLabel, SESSION_LABELS } from '../../config/runTypes'
 import { formatShortDate, isIsoDate, todayIso } from '../../domain/dates'
-import { checkSpike, restDayAdvice, spikeMessage, type GuardMessage } from '../../domain/guard'
+import {
+  checkSpike,
+  paceWarning,
+  restDayAdvice,
+  spikeMessage,
+  type GuardMessage,
+} from '../../domain/guard'
 import { intensityLabel, personalMaxHr } from '../../domain/intensity'
 import { longestRecentKm, usualDistances } from '../../domain/history'
 import {
@@ -22,10 +28,11 @@ import { afterSave } from '../../data/dataSource'
 import { useRuns } from '../../runs/runsContext'
 import { Button } from '../../ui/Button'
 import { TextArea, TextField } from '../../ui/form'
+import { LOG_LIMITS } from '../../config/logRules'
 import { DayPick } from '../../ui/DayPick'
+import { DistanceField } from '../../ui/DistanceField'
 import { DurationField } from '../../ui/DurationField'
 import { Slider } from '../../ui/Slider'
-import { WheelPanel } from '../../ui/WheelPicker'
 import { PaceRow } from './PaceRow'
 import { StepField } from '../../ui/StepField'
 import { EffortPicker } from '../../ui/EffortPicker'
@@ -58,9 +65,7 @@ import { RewardPanel } from '../progress/RewardPanel'
 import { Scissors } from '../progress/LevelUpMoment'
 
 const LABEL_IDS = SESSION_LABELS.map((l) => l.id)
-const upTo = (n: number) => Array.from({ length: n }, (_, i) => i)
-const KM_WHEEL = upTo(61)
-const TENTHS = upTo(10)
+const NOTE_MIN = LOG_LIMITS.minNoteLength
 
 const OPTIONAL_FIELDS: (keyof RunDraft)[] = ['avgHeartRate', 'maxHeartRate']
 
@@ -93,6 +98,8 @@ export function LogPage() {
     text: string
     guard: GuardMessage | null
   } | null>(null)
+  // The note is out of the way until you ask for it; then it has to say something.
+  const [noteOpen, setNoteOpen] = useState(draft.notes !== '')
   const formRef = useRef<HTMLFormElement>(null)
   // The shorts get a snip after each saved run (a little thank-you, not a level).
   const [snipped, setSnipped] = useState(false)
@@ -131,10 +138,12 @@ export function LogPage() {
   const spikeFor = (km: number, date: string, when: 'draft' | 'logged') =>
     spikeMessage(km, checkSpike(km, longestRecentKm({ profile, runs, onDate: date })), when)
 
-  // Warn while typing, before the run is saved. Never blocks saving.
+  // Only real warnings while typing, no tips. Never blocks saving.
   const draftKm = parseKm(draft.distanceKm)
   const draftWarning =
     draftKm && isIsoDate(draft.date) ? spikeFor(draftKm, draft.date, 'draft') : null
+
+  const paceAlert = pace ? paceWarning(pace, profile?.goalPaceSecPerKm, labelOf(draft)) : null
 
   // Runs that were a big jump when they happened get a tag in the list.
   const spikeRunIds = new Set(
@@ -165,6 +174,9 @@ export function LogPage() {
   function save() {
     if (busy) return
     const found = validateRunDraft(draft, today)
+    if (noteOpen && draft.notes.trim().length < NOTE_MIN) {
+      found.notes = `Write at least ${NOTE_MIN} letters, or save without a note.`
+    }
     if (Object.keys(found).length > 0) {
       setPlanned(false)
       // Open "More details" if the problem is in there, then focus the first error.
@@ -217,6 +229,7 @@ export function LogPage() {
       setDraft({ ...emptyRunDraft(today), date: draft.date })
       setErrors({})
       setShowMore(false)
+      setNoteOpen(false)
       setPlanned(false)
       setSnipped(true)
       // Drop the plan's details from the address: a reload or Back must not offer "Done" again.
@@ -337,43 +350,12 @@ export function LogPage() {
             {touch ? (
               // A finger gets a slider and clock drums; no keyboard pops up.
               <div className="flex flex-col gap-5">
-                <Slider
+                <DistanceField
                   id="run-distance"
-                  label="Distance"
-                  unit="km"
-                  max={50}
-                  step={0.1}
                   picks={usual}
                   value={draft.distanceKm}
                   onChange={(distanceKm) => update({ distanceKm })}
                   error={errors.distanceKm}
-                  wheel={(close) => {
-                    // Drums like the time: whole km and tenths.
-                    const km = parseKm(draft.distanceKm) ?? 0
-                    const [whole, tenth] = [Math.floor(km), Math.round((km % 1) * 10) % 10]
-                    const set = (w: number, t: number) =>
-                      update({ distanceKm: w || t ? String((w * 10 + t) / 10) : '' })
-                    return (
-                      <WheelPanel
-                        onDone={close}
-                        columns={[
-                          {
-                            label: 'Km',
-                            values: KM_WHEEL,
-                            value: whole,
-                            onChange: (w) => set(w, tenth),
-                          },
-                          {
-                            label: 'Tenths',
-                            values: TENTHS,
-                            value: tenth,
-                            format: (t) => `.${t}`,
-                            onChange: (t) => set(whole, t),
-                          },
-                        ]}
-                      />
-                    )
-                  }}
                 />
                 <DurationField
                   id="run-duration"
@@ -397,16 +379,9 @@ export function LogPage() {
             ) : (
               // A mouse and keyboard: type, or nudge with − and + and the arrow keys.
               <div className="grid items-start gap-5 md:grid-cols-3 md:gap-4">
-                <StepField
+                <DistanceField
                   id="run-distance"
-                  label="Distance (km)"
-                  name="distance"
-                  placeholder="8.5"
-                  step={0.5}
-                  start={5}
-                  parse={parseKm}
-                  format={(n) => String(n)}
-                  picks={usual.map((v) => ({ value: v, label: String(v) }))}
+                  picks={usual}
                   value={draft.distanceKm}
                   onChange={(distanceKm) => update({ distanceKm })}
                   error={errors.distanceKm}
@@ -417,7 +392,7 @@ export function LogPage() {
                   name="time"
                   placeholder="47:00"
                   inputMode="text"
-                  step={60}
+                  step={30}
                   start={30 * 60}
                   parse={parseDuration}
                   format={formatDuration}
@@ -441,13 +416,12 @@ export function LogPage() {
                 />
               </div>
             )}
-            {pace ? (
-              <PaceRow pace={pace} goal={profile?.goalPaceSecPerKm} label={labelOf(draft)} />
-            ) : null}
+            {pace ? <PaceRow pace={pace} goal={profile?.goalPaceSecPerKm} /> : null}
           </div>
 
-          <div aria-live="polite" className="-mt-2 empty:hidden">
-            {draftWarning ? <GuardNotice message={draftWarning} /> : null}
+          <div aria-live="polite" className="-mt-2 flex flex-col gap-3 empty:hidden">
+            {paceAlert ? <GuardNotice message={paceAlert} /> : null}
+            {draftWarning?.tone === 'warning' ? <GuardNotice message={draftWarning} /> : null}
           </div>
 
           <RunTagPicker
@@ -462,15 +436,6 @@ export function LogPage() {
             value={draft.effort}
             onChange={(effort) => update({ effort })}
             error={errors.effort}
-          />
-
-          <TextArea
-            id="run-notes"
-            label="Notes"
-            hint="Optional. How it went, in your words."
-            value={draft.notes}
-            onChange={(e) => update({ notes: e.target.value })}
-            error={errors.notes}
           />
 
           {showHr ? (
@@ -513,10 +478,44 @@ export function LogPage() {
           ) : null}
 
           <div className="flex flex-col gap-4">
-            <div>
+            {noteOpen ? (
+              <TextArea
+                id="run-notes"
+                label="Note"
+                hint={`How it went, in your words. At least ${NOTE_MIN} letters.`}
+                value={draft.notes}
+                onChange={(e) => update({ notes: e.target.value })}
+                error={errors.notes}
+              />
+            ) : null}
+            <div className="flex flex-wrap gap-3">
               <Button type="submit" variant="cta" disabled={busy}>
-                {busy ? 'Saving…' : 'Save run'}
+                {busy ? 'Saving…' : noteOpen ? 'Save with note' : 'Save run'}
               </Button>
+              {noteOpen ? (
+                <Button
+                  // Its own key: the tap that opened the note must not reach this one.
+                  key="without"
+                  variant="ghost"
+                  onClick={() => {
+                    update({ notes: '' })
+                    setNoteOpen(false)
+                  }}
+                >
+                  Without a note
+                </Button>
+              ) : (
+                <Button
+                  key="with"
+                  variant="ctaInverse"
+                  onClick={() => {
+                    flushSync(() => setNoteOpen(true))
+                    document.getElementById('run-notes')?.focus()
+                  }}
+                >
+                  Save with note
+                </Button>
+              )}
             </div>
             {feedbackOnTop ? null : feedback}
           </div>

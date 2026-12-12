@@ -46,6 +46,16 @@ export function sessionDraft(s: PlannedSession | null): SessionDraft {
   }
 }
 
+/** The note is the coach's own, not the words that come with the label. */
+export const ownNote = (d: SessionDraft) =>
+  d.detail.trim() !== '' && d.detail !== TAGS[draftTag(d)].detail
+
+/** Without a note of their own, the label's usual words. */
+export const withoutNote = (d: SessionDraft) => TAGS[draftTag(d)].detail
+
+/** Rest and strength have no distance or time: the note says what to do. */
+export const hasNumbers = (kind: SessionKind) => kind !== 'rest' && kind !== 'strength'
+
 /** A new label brings its usual words, unless the coach has written their own. */
 export function withTag(d: SessionDraft, tag: CoachTag, original: SessionDraft): SessionDraft {
   const run = tag === 'strength' || tag === 'rest' ? null : fromLabel(tag)
@@ -65,7 +75,7 @@ export function withTag(d: SessionDraft, tag: CoachTag, original: SessionDraft):
     focus: tag === 'race' ? 'race' : (run?.focus ?? ''),
     title: untouched('title') ? TAGS[tag].title : d.title,
     detail: untouched('detail') ? TAGS[tag].detail : d.detail,
-    ...(kind === 'rest' ? { km: '', min: '' } : {}),
+    ...(hasNumbers(kind) ? {} : { km: '', min: '' }),
   }
 }
 
@@ -94,8 +104,8 @@ export function validateSession(d: SessionDraft): SessionErrors {
 export function draftToSession(d: SessionDraft): SessionEdit {
   const session: SessionEdit = { kind: d.kind, title: d.title.trim(), detail: d.detail.trim() }
   const km = kmOf(d.km)
-  if (d.km.trim() && km !== null) session.targetKm = km
-  if (d.min.trim()) session.targetMin = Number(d.min.trim())
+  if (hasNumbers(d.kind) && d.km.trim() && km !== null) session.targetKm = km
+  if (hasNumbers(d.kind) && d.min.trim()) session.targetMin = Number(d.min.trim())
   if (d.kind === 'quality' && d.focus) session.focus = d.focus
   return session
 }

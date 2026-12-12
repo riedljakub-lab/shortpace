@@ -11,6 +11,7 @@ import { CARD, EmptyState, PageHead } from '../../ui/Card'
 import { ChevronRightIcon, DistanceIcon, PeopleIcon, SearchIcon } from '../../ui/icons'
 import { RunnerAvatar } from '../../ui/RunnerAvatar'
 import { CoachError, CoachLoading } from './CoachLoad'
+import { runnerPath } from './useChosenRunner'
 
 /** With a big squad the letters help; a small one fits on the screen anyway. */
 const LETTERS_FROM = 20
@@ -157,8 +158,8 @@ export function TraineesPage() {
                 return (
                   <li key={t.id} className="min-w-0">
                     <Link
-                      to={`/coach/plan/${t.id}`}
-                      aria-label={`${t.nickname}, open plan`}
+                      to={runnerPath('dashboard', t.id, null)}
+                      aria-label={`${t.nickname}, open dashboard`}
                       className={`${CARD} flex h-full flex-col gap-4 p-5 transition-shadow hover:shadow-hero`}
                     >
                       <span className="flex items-center gap-3">

@@ -27,7 +27,7 @@ import { addDays, daysBetween, formatShortDate } from '../../domain/dates'
 import { regressMessage, type Progression } from '../../domain/levels'
 import type { Profile, Run } from '../../domain/types'
 import { formatDuration, formatKm, formatPace, paceFromTime } from '../../domain/pace'
-import { runLabel } from '../../config/runTypes'
+import { labelName, labelOf, parseLabels, runLabel } from '../../config/runTypes'
 import { RunnerAvatar } from '../../ui/RunnerAvatar'
 import { Notice } from '../../ui/Notice'
 import { EmptyState, Eyebrow, HeroCard } from '../../ui/Card'
@@ -36,6 +36,7 @@ import { Heatmap } from '../../ui/Heatmap'
 import { heatmapWeeks } from '../../domain/heatmap'
 import { ChartCard, Legend, LegendItem } from './ChartCard'
 import { SessionMix } from './SessionMix'
+import { SessionRuns } from './SessionRuns'
 import { SquadHeads } from './SquadHeads'
 import { UpcomingRaces } from './UpcomingRaces'
 import type { UpcomingRace } from '../../domain/races'
@@ -75,7 +76,7 @@ export function DashboardView({
   eyebrow,
   aside,
   children,
-  nameInBar = false,
+  head,
   planned,
   races,
   squad,
@@ -84,13 +85,14 @@ export function DashboardView({
   runs: readonly Run[]
   today: string
   progress: Progression | null
-  title: string
+  /** Needed unless `head` has it. */
+  title?: string
   eyebrow?: string
   aside?: ReactNode
   /** Shown under the page head, e.g. notices. */
   children?: ReactNode
-  /** The app bar already shows the title (coach view), so the heading is for screen readers. */
-  nameInBar?: boolean
+  /** Top of the hero: whose dashboard it is (coach view). Brings its own heading. */
+  head?: ReactNode
   /** Days the stored plan had a run on, so the heatmap can show what was missed. */
   planned?: ReadonlySet<string>
   /** Races still ahead in the plan, soonest first. */
@@ -103,11 +105,16 @@ export function DashboardView({
   // The range lives in the address (?range=1y), so refresh, Back and shared links keep it.
   const [params] = useSearchParams()
   const range = parseRange(params.get('range'))
+  // So do the sessions (?session=zone2,race): numbers and charts then count only those runs.
+  const picked = parseLabels(params.get('session'))
+  const only = picked.length > 0
+  const counted = only ? runs.filter((r) => picked.includes(labelOf(r))) : runs
+  const names = picked.map(labelName).join(', ')
   const start = rangeStart(range, today, runs)
   const bucket = bucketFor(start, today)
   const unit = bucket === 'month' ? 'month' : 'week'
-  const inRange = runsInRange(runs, start, today)
-  const firstRun = runs.reduce<string | null>(
+  const inRange = runsInRange(counted, start, today)
+  const firstRun = counted.reduce<string | null>(
     (a, r) => (a === null || r.date < a ? r.date : a),
     null,
   )
@@ -119,13 +126,14 @@ export function DashboardView({
   const gap = inRange.length
     ? Math.round(inRange.reduce((sum, r) => sum + paceOf(r) - goal, 0) / inRange.length)
     : null
-  const rangeName = RANGES.find((r) => r.id === range)?.name.toLowerCase() ?? ''
+  const rangeName = `${RANGES.find((r) => r.id === range)?.name.toLowerCase() ?? ''}${only ? ` · ${names}` : ''}`
   const since =
     firstRun !== null && firstRun > start
       ? ` · since ${formatShortDate(firstRun)}${firstRun.slice(0, 4) === today.slice(0, 4) ? '' : ` ${firstRun.slice(0, 4)}`}`
       : ''
+  const noRuns = `No ${picked.length === 1 ? `${names} ` : only ? 'picked ' : ''}runs in this range`
   const change = rangeChange(inRange, goal, paceOf)
-  const rawPoints = pacePoints(runs, goal, Infinity, paceOf).filter(
+  const rawPoints = pacePoints(counted, goal, Infinity, paceOf).filter(
     (p) => p.date >= start && p.date <= today,
   )
   const points = bucketPacePoints(rawPoints, bucket)
@@ -141,7 +149,7 @@ export function DashboardView({
   const [volumeBy, setVolumeBy] = useState<Period | null>(null)
   const volumeUnit = volumeBy ?? unit
   const [asRun, setAsRun] = useState(false)
-  const weeks = kmByPeriod(runs, start, today, volumeUnit)
+  const weeks = kmByPeriod(counted, start, today, volumeUnit)
   const longest = longestByPeriod(profile, runs, start, today, unit)
   const kmInRange = inRange.reduce((sum, r) => sum + r.distanceKm, 0)
   const per = bucket === 'week' ? 'week' : bucket === 'month' ? 'month' : null
@@ -154,7 +162,7 @@ export function DashboardView({
   const before =
     range === 'all' || firstRun === null || firstRun >= start
       ? null
-      : runsInRange(runs, addDays(start, -days), addDays(start, -1))
+      : runsInRange(counted, addDays(start, -days), addDays(start, -1))
   const kmBefore = before?.reduce((sum, r) => sum + r.distanceKm, 0) ?? null
   const longestKm = inRange.reduce((m, r) => Math.max(m, r.distanceKm), 0)
   const weeksInRange = Math.max(1, days / 7)
@@ -163,21 +171,19 @@ export function DashboardView({
   return (
     <div className="flex flex-col gap-4 lg:gap-6">
       {/* Desktop: the title. The range is in the app bar on every size. */}
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-lg:sr-only">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
-          <h1
-            tabIndex={-1}
-            className={
-              nameInBar
-                ? 'sr-only'
-                : 'font-display text-4xl font-bold tracking-tight wrap-anywhere outline-none'
-            }
-          >
-            {title}
-          </h1>
+      {head ? null : (
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-lg:sr-only">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
+            <h1
+              tabIndex={-1}
+              className="font-display text-4xl font-bold tracking-tight wrap-anywhere outline-none"
+            >
+              {title}
+            </h1>
+          </div>
         </div>
-      </div>
+      )}
       {aside}
       {children}
 
@@ -185,6 +191,7 @@ export function DashboardView({
         {/* Both cards end at the same line, whichever is taller. */}
         <div className="grid min-w-0 lg:col-span-7">
           <HeroCard
+            head={head}
             label={`Gap to goal pace (${formatPace(goal)} /km)`}
             eyebrow={
               <>
@@ -214,7 +221,7 @@ export function DashboardView({
               ) : (
                 <span>
                   {runs.length > 0
-                    ? 'No runs in this range.'
+                    ? `${noRuns}.`
                     : progress
                       ? 'Log a run to see your gap to goal pace.'
                       : 'No runs yet.'}
@@ -274,9 +281,9 @@ export function DashboardView({
         </div>
         <div className="min-w-0 lg:col-span-5">
           <Heatmap
-            weeks={heatmapWeeks(runs, today, planned)}
+            weeks={heatmapWeeks(counted, today, only ? undefined : planned)}
             today={today}
-            subtitle="Last 12 weeks"
+            subtitle={`Last 12 weeks${only ? ` · only ${names}` : ''}`}
             below={races?.length ? <UpcomingRaces races={races} /> : null}
             footer={squad?.length ? <SquadHeads squad={squad} /> : null}
           />
@@ -360,6 +367,15 @@ export function DashboardView({
         />
       </dl>
 
+      {only && inRange.length ? (
+        <SessionRuns
+          title={picked.length === 1 ? `${names} runs` : 'Picked runs'}
+          icons={picked.length > 1}
+          runs={inRange}
+          today={today}
+        />
+      ) : null}
+
       {jump ? (
         <Notice tone="warning">
           <strong>
@@ -394,7 +410,7 @@ export function DashboardView({
 
       {runs.length > 0 && inRange.length === 0 ? (
         <EmptyState
-          title="No runs in this range"
+          title={noRuns}
           action={
             progress ? (
               <Link
@@ -412,7 +428,9 @@ export function DashboardView({
         </EmptyState>
       ) : inRange.length < 2 ? (
         <Notice>
-          Log at least 2 runs to see your charts. Every run you add makes them more useful.
+          {only
+            ? 'The charts need at least 2 of these runs. Pick a longer range to see more.'
+            : 'Log at least 2 runs to see your charts. Every run you add makes them more useful.'}
         </Notice>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
@@ -477,34 +495,39 @@ export function DashboardView({
             <GapTrendChart data={points} colors={colors} />
           </ChartCard>
 
-          <ChartCard
-            id="sessions"
-            title="What you ran: by session"
-            description="Share of your runs in this range, with their km."
-            table={{
-              columns: ['Session', 'Runs', 'Share', 'Km'],
-              rows: mix.map((m) => [
-                m.name,
-                m.runs,
-                `${Math.round((m.runs / Math.max(1, inRange.length)) * 100)} %`,
-                formatKm(m.km),
-              ]),
-            }}
-          >
-            <SessionMix data={mix} />
-          </ChartCard>
+          {/* Nothing to compare with only one of them. */}
+          {picked.length === 1 ? null : (
+            <>
+              <ChartCard
+                id="sessions"
+                title="What you ran: by session"
+                description="Share of your runs in this range, with their km."
+                table={{
+                  columns: ['Session', 'Runs', 'Share', 'Km'],
+                  rows: mix.map((m) => [
+                    m.name,
+                    m.runs,
+                    `${Math.round((m.runs / Math.max(1, inRange.length)) * 100)} %`,
+                    formatKm(m.km),
+                  ]),
+                }}
+              >
+                <SessionMix data={mix} />
+              </ChartCard>
 
-          <ChartCard
-            id="by-type"
-            title="Where you’re missing: by session"
-            description={`Per km vs goal · Zone 2 and Long are slower on purpose.${typeNote}`}
-            table={{
-              columns: ['Session', 'Runs', 'vs goal (per km)'],
-              rows: byType.map((t) => [t.label, t.runs, signedSec(t.avgGapSec)]),
-            }}
-          >
-            <TypeGapChart data={byType} colors={colors} />
-          </ChartCard>
+              <ChartCard
+                id="by-type"
+                title="Where you’re missing: by session"
+                description={`Per km vs goal · Zone 2 and Long are slower on purpose.${typeNote}`}
+                table={{
+                  columns: ['Session', 'Runs', 'vs goal (per km)'],
+                  rows: byType.map((t) => [t.label, t.runs, signedSec(t.avgGapSec)]),
+                }}
+              >
+                <TypeGapChart data={byType} colors={colors} />
+              </ChartCard>
+            </>
+          )}
 
           <ChartCard
             id="weekly"
@@ -540,7 +563,7 @@ export function DashboardView({
           <ChartCard
             id="longest"
             title="Longest run vs the spike limit"
-            description="Over 10% longer than your previous 30 days is a big jump."
+            description={`${only ? 'All sessions · over' : 'Over'} 10% longer than your previous 30 days is a big jump.`}
             legend={
               <Legend>
                 <LegendItem color={colors.series1} kind="block">

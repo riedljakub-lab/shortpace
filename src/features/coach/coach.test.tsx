@@ -224,6 +224,7 @@ describe('the coach switch', () => {
       // Dashboard is the squad's too while no runner is chosen; only Squad is marked.
       const current = within(menu).getAllByRole('link', { current: 'page' })
       expect(current.map((l) => l.textContent)).toEqual(['Squad'])
+      expect(current[0]).toHaveAttribute('aria-disabled', 'true') // already there
     }
     // The logo leads to the squad, as in runner mode it leads to your dashboard.
     expect(screen.getByRole('link', { name: /^ShortPace home/ })).toHaveAttribute('href', '/coach')
@@ -276,12 +277,14 @@ describe('working on one runner', () => {
       ['Go to messages', '/coach/messages'],
     ])
   })
-  it('names the runner, and the name goes back to the whole squad', async () => {
+  it('names the runner, and the logo opens their dashboard', async () => {
     open('/coach/plan/Anna', makeDesk())
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    const name = screen.getByTitle('Anna · back to the squad')
+    const name = screen.getByTitle('Anna’s dashboard')
     expect(name).toHaveTextContent('Coach | Anna')
-    expect(name).toHaveAttribute('href', '/coach')
+    expect(name).toHaveAttribute('href', '/coach/runner/Anna')
+    // Squad lets go of the runner.
+    expect(screen.getAllByRole('link', { name: 'Squad' })[0]).toHaveAttribute('href', '/coach')
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
   })
   it('keeps the runner on pages that belong to nobody', async () => {
@@ -307,14 +310,29 @@ describe('whose plan (the Plan tab)', () => {
     })
   const cards = () =>
     within(screen.getByRole('list', { name: 'Your trainees' })).getAllByRole('link')
-  it('shows each goal and how much of the plan was kept, linking to the plan', async () => {
+  it('shows each goal and how much of the plan was kept, linking to the dashboard', async () => {
     open('/coach/plan', squad())
     await screen.findByRole('list', { name: 'Your trainees' })
-    const anna = screen.getByRole('link', { name: 'Anna, open plan' })
-    expect(anna).toHaveAttribute('href', '/coach/plan/Anna')
+    const anna = screen.getByRole('link', { name: 'Anna, open dashboard' })
+    expect(anna).toHaveAttribute('href', '/coach/runner/Anna')
     expect(anna).toHaveTextContent('Goal')
     expect(anna).toHaveTextContent('Plan kept · 4 weeks')
     expect(anna).toHaveTextContent(/\d+ %/)
+  })
+  it('lights the Squad button until a runner is chosen, but the page is Plan', async () => {
+    const { unmount } = open('/coach/plan', squad())
+    await screen.findByRole('list', { name: 'Your trainees' })
+    const lit = () =>
+      screen
+        .getAllByRole('link', { name: 'Squad' })
+        .map((l) => l.querySelector('[data-on]')?.getAttribute('data-on'))
+    expect(new Set(lit())).toEqual(new Set(['true']))
+    for (const l of screen.getAllByRole('link', { name: 'Squad' }))
+      expect(l).not.toHaveAttribute('aria-current', 'page')
+    unmount()
+    open('/coach/plan/Anna', squad())
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    expect(new Set(lit())).toEqual(new Set(['false']))
   })
   it('filters by goal', async () => {
     open('/coach/plan', squad())
@@ -323,7 +341,7 @@ describe('whose plan (the Plan tab)', () => {
     const goals = screen.getByRole('group', { name: 'Goal' })
     expect(within(goals).getByRole('button', { name: 'Marathon, 1 runner' })).toBeInTheDocument()
     fireEvent.click(within(goals).getByRole('button', { name: 'Marathon, 1 runner' }))
-    expect(cards().map((c) => c.getAttribute('href'))).toEqual(['/coach/plan/Bob'])
+    expect(cards().map((c) => c.getAttribute('href'))).toEqual(['/coach/runner/Bob'])
     fireEvent.click(within(goals).getByRole('button', { name: 'All goals, 2 runners' }))
     expect(cards()).toHaveLength(2)
   })
@@ -464,6 +482,43 @@ describe('the trainee’s plan', () => {
     expect(screen.getByText('Saved Thu 3 Dec.')).toBeInTheDocument()
     expect(screen.queryByRole('radio', { name: 'Zone 2' })).not.toBeInTheDocument()
     expect(desk.plan).toHaveBeenCalledTimes(2)
+  })
+  it('writes a note only on request, and nudges km and minutes', async () => {
+    const desk = makeDesk()
+    open('/coach/plan/Anna', desk)
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    await edit('Thu 3 Dec')
+    fireEvent.click(screen.getByRole('radio', { name: 'Intervals' }))
+    expect(screen.queryByLabelText('Note')).not.toBeInTheDocument()
+    type('Distance (km)', '8')
+    await click('More distance')
+    await click('More time')
+    await click('Save with note')
+    expect(screen.getByLabelText('Note')).toHaveFocus()
+    type('Note', '6x')
+    await click('Save with note')
+    expect(screen.getByText(/^Write at least 5 letters/)).toBeInTheDocument()
+    expect(desk.saveSession).not.toHaveBeenCalled()
+    type('Note', '6 × 400 m')
+    await click('Save with note')
+    expect(desk.saveSession).toHaveBeenCalledWith(
+      'w1',
+      '2026-12-03',
+      expect.objectContaining({ detail: '6 × 400 m', targetKm: 8.1, targetMin: 35 }),
+    )
+  })
+  it('strength has no distance or time, like rest', async () => {
+    const desk = makeDesk()
+    open('/coach/plan/Anna', desk)
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    await edit('Thu 3 Dec')
+    fireEvent.click(screen.getByRole('radio', { name: 'Strength' }))
+    expect(screen.queryByLabelText('Distance (km)')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Time (min)')).not.toBeInTheDocument()
+    await click('Save')
+    const saved = vi.mocked(desk.saveSession).mock.calls[0]?.[2]
+    expect(saved).toMatchObject({ kind: 'strength', title: 'Strength' })
+    expect(saved).not.toHaveProperty('targetMin')
   })
   it('plans a race, which the runner logs as a race', async () => {
     const desk = makeDesk()

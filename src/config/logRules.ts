@@ -14,4 +14,6 @@ export const LOG_LIMITS = {
   /** More climbing than this in one run is a typo. */
   maxClimbM: 15000,
   maxNotesLength: 500,
+  /** A note you ask for has to say something. */
+  minNoteLength: 5,
 } as const

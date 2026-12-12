@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { EMOJI, REACTIONS, type Reaction } from '../../config/emoji'
+import { useOutside } from '../../ui/useOutside'
 
 const PICK =
   'grid size-10 place-items-center rounded-lg text-xl hover:bg-accent-soft aria-pressed:bg-accent-soft aria-pressed:ring-2 aria-pressed:ring-accent'
@@ -13,8 +14,10 @@ export function EmojiButton({
   disabled?: boolean
 }) {
   const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useOutside(box, open, () => setOpen(false))
   return (
-    <div className="relative">
+    <div ref={box} className="relative">
       <button
         type="button"
         aria-expanded={open}
@@ -63,6 +66,8 @@ export function Reactions({
   onReact: (next: Reaction | null) => void
 }) {
   const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useOutside(box, open, () => setOpen(false))
   const shownReaction = reaction ? (
     <span
       className="rounded-full border border-hairline bg-surface px-2 py-0.5 text-sm text-ink shadow-card"
@@ -77,7 +82,7 @@ export function Reactions({
       <div className={mine ? 'flex justify-end' : 'flex'}>{shownReaction}</div>
     ) : null
   return (
-    <div className="flex flex-wrap items-center gap-1">
+    <div ref={box} className="flex flex-wrap items-center gap-1">
       {open ? (
         <div
           role="group"

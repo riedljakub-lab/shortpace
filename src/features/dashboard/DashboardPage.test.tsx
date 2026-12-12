@@ -179,6 +179,38 @@ describe('Dashboard', () => {
       expect(range).toHaveFocus()
     })
 
+    it('shows one kind of session: its numbers, its runs, and no comparison between sessions', async () => {
+      openDashboard([...history(), ...series('2026-10-30', 1, 300, { id: 'race', type: 'race' })])
+      const range = await picker()
+      fireEvent.click(range)
+      const boxes = within(screen.getByRole('group', { name: 'Sessions' }))
+      expect(boxes.getByRole('button', { pressed: true })).toHaveAccessibleName('All sessions')
+      fireEvent.click(boxes.getByRole('button', { name: 'Race' }))
+      expect(window.location.hash).toContain('session=race')
+      expect(range).toHaveAccessibleName('Time range: 3 months, only Race')
+      expect(stat('Runs')).toHaveTextContent('1')
+      const list = screen.getByRole('region', { name: 'Race runs' })
+      expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+      expect(
+        screen.queryByRole('region', { name: 'What you ran: by session' }),
+      ).not.toBeInTheDocument()
+
+      // It stays open for more: both kinds together, and now they can be compared.
+      fireEvent.click(boxes.getByRole('button', { name: 'Zone 2' }))
+      expect(range).toHaveAccessibleName('Time range: 3 months, only Zone 2, Race')
+      expect(stat('Runs')).toHaveTextContent('11')
+      expect(screen.getByRole('region', { name: 'Picked runs' })).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'What you ran: by session' })).toBeInTheDocument()
+      fireEvent.click(boxes.getByRole('button', { name: 'Zone 2' }))
+      fireEvent.click(boxes.getByRole('button', { name: 'Race' })) // none left means all
+      expect(boxes.getByRole('button', { pressed: true })).toHaveAccessibleName('All sessions')
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+      expect(screen.queryByRole('group', { name: 'Sessions' })).not.toBeInTheDocument()
+      expect(range).toHaveFocus()
+      expect(window.location.hash).not.toContain('session')
+      expect(stat('Runs')).toHaveTextContent('11')
+    })
+
     it('keeps the range from the address', async () => {
       openDashboard(history(), '#/?range=1m')
       expect(await picker()).toHaveAccessibleName('Time range: 1 month')

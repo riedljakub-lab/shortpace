@@ -5,8 +5,10 @@ import { useLoad } from '../../data/useLoad'
 import { todayIso } from '../../domain/dates'
 import { plannedRunDays } from '../../domain/dayState'
 import { upcomingRaces } from '../../domain/races'
+import { distanceClass } from '../../config/distances'
 import { DashboardView } from '../dashboard/DashboardView'
 import { CoachError, CoachLoading } from './CoachLoad'
+import { TraineeHead } from './TraineeHead'
 
 const LINK = 'font-semibold text-accent underline-offset-4 hover:underline'
 
@@ -45,9 +47,9 @@ export default function CoachRunnerPage() {
       runs={data.runs}
       today={todayIso()}
       progress={null}
-      title={trainee.nickname}
-      nameInBar
-      eyebrow={trainee.realName}
+      head={
+        <TraineeHead trainee={trainee} distance={distanceClass(data.profile.distanceClass).label} />
+      }
       planned={plannedRunDays(data.weeks, data.profile.classChosenOn)}
       races={upcomingRaces(data.weeks, todayIso())}
     />

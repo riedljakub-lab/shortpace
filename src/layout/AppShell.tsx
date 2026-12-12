@@ -7,6 +7,7 @@ import { badge, unreadIn, useChat } from '../chat/chatContext'
 import { PendingInvite } from '../features/invite/PendingInvite'
 import { runnerPath, useChosenRunner } from '../features/coach/useChosenRunner'
 import { Logo } from '../ui/Logo'
+import { parseLabels } from '../config/runTypes'
 import { parseRange } from '../domain/range'
 import { RangeButton } from '../features/dashboard/RangeButton'
 import { GearIcon, ShopIcon } from '../ui/icons'
@@ -48,6 +49,30 @@ const ROUND =
 
 /** Stays on top while the page scrolls under it. */
 const STICKY = 'sticky top-0 z-20 bg-canvas/90 backdrop-blur'
+
+/** The raised button: a diamond that sticks out of the bar. Light green when it's where you are. */
+function Diamond({
+  Icon,
+  on,
+  dead,
+  className,
+}: Pick<NavItem, 'Icon'> & {
+  on: boolean
+  /** Already there: no press effect. */
+  dead?: boolean
+  className: string
+}) {
+  return (
+    <span
+      data-on={on}
+      className={`absolute flex -translate-x-1/2 rotate-45 items-center justify-center rounded-md border border-hairline text-accent shadow-pop transition-[transform,background-color] ${
+        on ? 'bg-accent-soft' : 'bg-paper'
+      } ${dead ? '' : 'group-hover:scale-105 group-active:scale-90'} ${className}`}
+    >
+      <Icon width={20} height={20} className="-rotate-45" />
+    </span>
+  )
+}
 
 /** The phone's green bar, with a notch in the middle for the raised button to sit in. */
 function NotchedBar() {
@@ -119,6 +144,10 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
   /** With no runner chosen Dashboard is the squad's too; then Squad is the one to mark. */
   const marked = (item: NavItem, isActive: boolean) =>
     isActive && !(item.to === '/coach' && !item.raised)
+  /** Squad is lit as long as no runner is chosen, also on the squad's plans and messages. */
+  const raisedOn = (isActive: boolean) => (coachMode ? !runnerId : isActive)
+  /** Already there: the raised button does nothing, also under a finger or a mouse. */
+  const isDead = (item: NavItem) => (item.raised && item.to === pathname) || undefined
   const isHere = (item: NavItem) => (item.to === pathname && !marked(item, true) ? 'false' : 'page')
   const countOf = ({ label, switch: isSwitch }: NavItem) =>
     isSwitch ? otherSide : label === 'Messages' ? unread : 0
@@ -127,18 +156,29 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
   const here = section
     ? { dashboard: 'Dashboard', plan: 'Plan', messages: 'Messages' }[section]
     : null
+  /** Under your own logo, like Coach | Squad on the other side. */
+  const mySub =
+    showNav && status === 'in' && account?.nickname ? (
+      <>
+        My stats <span className="text-highlight">|</span>{' '}
+        <span className="font-semibold text-ink">{account.nickname}</span>
+      </>
+    ) : undefined
+  const setParam = (name: string, value: string | null) =>
+    setParams(
+      (p) => {
+        if (value) p.set(name, value)
+        else p.delete(name)
+        return p
+      },
+      { replace: true },
+    )
   const range = hasRange ? (
     <RangeButton
       value={parseRange(params.get('range'))}
-      onChange={(id) =>
-        setParams(
-          (p) => {
-            p.set('range', id)
-            return p
-          },
-          { replace: true },
-        )
-      }
+      onChange={(id) => setParam('range', id)}
+      sessions={parseLabels(params.get('session'))}
+      onSessions={(ids) => setParam('session', ids.join(','))}
     />
   ) : null
   const desktopNav = (
@@ -153,19 +193,36 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
                 end={item.to === '/' || item.to === '/coach'}
                 aria-label={ariaLabel(item)}
                 aria-current={isHere(item)}
+                aria-disabled={isDead(item)}
+                onClick={isDead(item) ? (e) => e.preventDefault() : undefined}
                 className={({ isActive }) =>
                   `inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm whitespace-nowrap transition-colors ${
-                    item.switch
-                      ? 'bg-cta font-semibold text-on-cta shadow-cta hover:bg-cta-hover'
-                      : marked(item, isActive)
-                        ? 'bg-accent font-semibold text-on-accent'
-                        : 'font-medium text-muted hover:bg-canvas hover:text-ink'
+                    item.raised
+                      ? `group relative ml-1 pl-17 aria-disabled:cursor-default ${raisedOn(isActive) ? 'font-semibold text-ink' : 'font-medium text-muted hover:text-ink'}`
+                      : item.switch
+                        ? 'bg-cta font-semibold text-on-cta shadow-cta hover:bg-cta-hover'
+                        : marked(item, isActive)
+                          ? 'bg-accent font-semibold text-on-accent'
+                          : 'font-medium text-muted hover:bg-canvas hover:text-ink'
                   }`
                 }
               >
-                <item.Icon width={16} height={16} />
-                {item.label}
-                <UnreadBadge count={countOf(item)} onCta={item.switch} />
+                {({ isActive }) => (
+                  <>
+                    {item.raised ? (
+                      <Diamond
+                        Icon={item.Icon}
+                        on={raisedOn(isActive)}
+                        dead={isDead(item)}
+                        className="top-1/2 left-8 size-11 -translate-y-1/2"
+                      />
+                    ) : (
+                      <item.Icon width={16} height={16} />
+                    )}
+                    {item.label}
+                    <UnreadBadge count={countOf(item)} onCta={item.switch} />
+                  </>
+                )}
               </NavLink>
             </li>
           ))}
@@ -186,12 +243,12 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
       {coachBar ? (
         <header className={STICKY}>
           <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-8 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-4">
-            {/* Whose pages these are: Coach | Squad, or Coach | the runner's name. The logo always
-                goes back to the whole squad. */}
+            {/* Whose pages these are: Coach | Squad, or Coach | the runner's name. The logo is
+                home: their dashboard, or the squad's. The Squad button lets go of the runner. */}
             <Link
-              to="/coach"
+              to={runnerId ? runnerPath('dashboard', runnerId, chats) : '/coach'}
               aria-label={`ShortPace home, ${runnerId ? `now with ${chosen.name}` : 'the squad'}`}
-              title={runnerId ? `${chosen.name} · back to the squad` : 'Squad'}
+              title={runnerId ? `${chosen.name}’s dashboard` : 'Squad'}
               className="min-w-0 rounded-md"
             >
               <Logo
@@ -249,9 +306,9 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
             <Link
               to={status === 'out' ? '/login' : coachMode ? '/coach' : '/'}
               aria-label="ShortPace home"
-              className="shrink-0 rounded-md"
+              className={`rounded-md ${mySub ? 'min-w-0' : 'shrink-0'}`}
             >
-              <Logo sub={coachMode ? 'Coach' : undefined} />
+              <Logo sub={coachMode ? 'Coach' : mySub} />
             </Link>
 
             {showNav ? desktopNav : null}
@@ -273,10 +330,9 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
                   aria-label={`Your runner: ${account?.nickname ?? 'you'}`}
                   title="Your runner"
                   className={({ isActive }) =>
-                    `${ROUND} font-display font-bold text-accent ${isActive ? 'border-accent! bg-accent!' : ''}`
+                    `${ROUND} font-display font-bold text-accent ${isActive ? 'bg-accent-soft' : ''}`
                   }
                 >
-                  {/* Open: a green rim inside the button, so it stays as big as the others. */}
                   {/* Your runner's head; the first letter until you have a runner. */}
                   {profile ? (
                     <RunnerAvatar
@@ -363,12 +419,14 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
                     end={item.to === '/' || item.to === '/coach'}
                     aria-label={ariaLabel(item)}
                     aria-current={isHere(item)}
+                    aria-disabled={isDead(item)}
+                    onClick={isDead(item) ? (e) => e.preventDefault() : undefined}
                     className={({ isActive }) =>
                       // Active tab: a filled pill with Bone text (shape, not only colour).
                       // The mode switch is always a vermilion pill, so nobody misses it.
                       `mx-auto flex min-h-13 max-w-22 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 text-[11px] whitespace-nowrap transition-colors sm:text-xs ${
                         item.raised
-                          ? `group relative justify-end pb-1.5 ${marked(item, isActive) ? 'font-bold text-on-hero' : 'font-medium text-on-hero-muted'}`
+                          ? `group relative justify-end pb-1.5 aria-disabled:cursor-default ${raisedOn(isActive) ? 'font-bold text-on-hero' : 'font-medium text-on-hero-muted'}`
                           : item.switch
                             ? 'bg-cta font-bold text-on-cta hover:bg-cta-hover'
                             : marked(item, isActive)
@@ -377,18 +435,25 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
                       }`
                     }
                   >
-                    {item.raised ? (
-                      // A diamond half above the bar: the main thing to do here.
-                      <span className="absolute -top-8 left-1/2 flex size-11 -translate-x-1/2 rotate-45 items-center justify-center rounded-md border border-hairline bg-paper text-accent shadow-pop transition-transform group-hover:scale-105 group-active:scale-90">
-                        <item.Icon width={22} height={22} className="-rotate-45" />
-                      </span>
-                    ) : (
-                      <span className="relative">
-                        <item.Icon width={22} height={22} />
-                        <UnreadBadge count={countOf(item)} corner onCta={item.switch} />
-                      </span>
+                    {({ isActive }) => (
+                      <>
+                        {item.raised ? (
+                          // Half above the bar: the main thing to do here.
+                          <Diamond
+                            Icon={item.Icon}
+                            on={raisedOn(isActive)}
+                            dead={isDead(item)}
+                            className="-top-8 left-1/2 size-11"
+                          />
+                        ) : (
+                          <span className="relative">
+                            <item.Icon width={22} height={22} />
+                            <UnreadBadge count={countOf(item)} corner onCta={item.switch} />
+                          </span>
+                        )}
+                        {item.label}
+                      </>
                     )}
-                    {item.label}
                   </NavLink>
                 </li>
               ))}

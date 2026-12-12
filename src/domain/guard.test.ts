@@ -1,6 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import { sampleRun } from '../test/fixtures'
-import { checkSpike, restDayAdvice, restDayMessage, spikeMessage } from './guard'
+import { checkSpike, paceWarning, restDayAdvice, restDayMessage, spikeMessage } from './guard'
+
+describe('pace warning', () => {
+  it('speaks up when an easy run is faster than the goal pace', () => {
+    expect(paceWarning(290, 300, 'zone2')?.title).toBe('Too fast for an easy run.')
+    expect(paceWarning(290, 300, 'long')?.body).toContain('Long runs')
+    expect(paceWarning(296, 300, 'zone2')).toBeNull() // on goal, give or take
+    expect(paceWarning(290, 300, 'intervals')).toBeNull()
+  })
+
+  it('asks to check the numbers when any run is over 20% faster', () => {
+    expect(paceWarning(239, 300, 'race')?.title).toBe('That’s very fast.')
+    expect(paceWarning(240, 300, 'race')).toBeNull()
+  })
+
+  it('never minds a slow run, and needs a goal', () => {
+    expect(paceWarning(600, 300, 'long')).toBeNull()
+    expect(paceWarning(150, undefined, 'zone2')).toBeNull()
+  })
+})
 
 describe('spike guard (more than 10% over the longest run of the last 30 days)', () => {
   it('allows up to exactly +10%', () => {

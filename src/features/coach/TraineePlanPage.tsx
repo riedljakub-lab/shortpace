@@ -8,7 +8,7 @@ import { historyFrom, weekPlanFor } from '../../data/ledger'
 import { useLoad } from '../../data/useLoad'
 import { addDays, formatShortDate, mondayOf, todayIso } from '../../domain/dates'
 import { dayState, RUN_SESSIONS } from '../../domain/dayState'
-import { longestRecentKm } from '../../domain/history'
+import { longestRecentKm, usualDistances } from '../../domain/history'
 import { monthName, weeksOfMonth } from '../../domain/month'
 import { formatDuration, formatKm } from '../../domain/pace'
 import { upcomingRaces } from '../../domain/races'
@@ -77,6 +77,7 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
   const { profile, runs, weeks } = data
   // A future week is built on the fitness they have now, not on an empty month before it.
   const longest = longestRecentKm({ profile, runs, onDate: today })
+  const usual = usualDistances(runs, today)
   const planOf = (weekOf: string) =>
     weekPlanFor(weeks, { profile, weekOf, longestRecentKm: longest })
   const thisMonday = mondayOf(today)
@@ -214,6 +215,7 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
           <SessionEditor
             day={when}
             session={session}
+            picks={usual}
             onSave={(next) => change(saveOn(date, next), `Saved ${when}.`)}
             onRemove={() => change(saveOn(date, null), `${when} is a free day now.`)}
             onCancel={() => setEditing(null)}
