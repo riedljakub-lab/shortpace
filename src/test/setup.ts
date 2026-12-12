@@ -26,3 +26,6 @@ console.warn = (...args: unknown[]) => {
   if (typeof args[0] === 'string' && args[0].includes('of chart should be greater than 0')) return
   originalWarn(...args)
 }
+
+// jsdom can't scroll and says so on every call.
+window.scrollTo = () => undefined
