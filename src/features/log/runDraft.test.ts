@@ -24,9 +24,9 @@ describe('validateRunDraft', () => {
     expect(validateRunDraft(GOOD, TODAY)).toEqual({})
   })
 
-  it('asks for distance, time and effort on an empty form', () => {
+  it('asks for distance and time on an empty form', () => {
     const errors = validateRunDraft(emptyRunDraft(TODAY), TODAY)
-    expect(Object.keys(errors).sort()).toEqual(['distanceKm', 'duration', 'effort'])
+    expect(Object.keys(errors).sort()).toEqual(['distanceKm', 'duration'])
   })
 
   it('refuses future dates', () => {
@@ -170,7 +170,7 @@ describe('the plan fills the form', () => {
     expect(at('type=fast&focus=swim').focus).toBe('')
     expect(at('type=easy&focus=hills').focus).toBe('')
     expect(at('min=-5&km=8').duration).toBe('')
-    expect(at('km=8').effort).toBe('') // no time yet: you still rate it
+    expect(at('km=8').effort).toBe('1') // Zone 2, also without a time
   })
 })
 
