@@ -15,6 +15,7 @@ import { Notice } from '../../ui/Notice'
 import {
   draftTag,
   draftToSession,
+  hasNumbers,
   TAG_IDS,
   ownNote,
   sessionDraft,
@@ -121,7 +122,7 @@ export function SessionEditor({
         error={errors.title}
         className="max-w-md"
       />
-      {draft.kind === 'rest' ? null : (
+      {!hasNumbers(draft.kind) ? null : (
         <div className="grid items-start gap-4 sm:grid-cols-2">
           <DistanceField
             id="session-km"

@@ -195,8 +195,18 @@ describe('Dashboard', () => {
         screen.queryByRole('region', { name: 'What you ran: by session' }),
       ).not.toBeInTheDocument()
 
-      fireEvent.click(range)
-      fireEvent.click(screen.getByRole('button', { name: 'All sessions' }))
+      // It stays open for more: both kinds together, and now they can be compared.
+      fireEvent.click(boxes.getByRole('button', { name: 'Zone 2' }))
+      expect(range).toHaveAccessibleName('Time range: 3 months, only Zone 2, Race')
+      expect(stat('Runs')).toHaveTextContent('11')
+      expect(screen.getByRole('region', { name: 'Picked runs' })).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'What you ran: by session' })).toBeInTheDocument()
+      fireEvent.click(boxes.getByRole('button', { name: 'Zone 2' }))
+      fireEvent.click(boxes.getByRole('button', { name: 'Race' })) // none left means all
+      expect(boxes.getByRole('button', { pressed: true })).toHaveAccessibleName('All sessions')
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+      expect(screen.queryByRole('group', { name: 'Sessions' })).not.toBeInTheDocument()
+      expect(range).toHaveFocus()
       expect(window.location.hash).not.toContain('session')
       expect(stat('Runs')).toHaveTextContent('11')
     })

@@ -507,6 +507,19 @@ describe('the trainee’s plan', () => {
       expect.objectContaining({ detail: '6 × 400 m', targetKm: 8.1, targetMin: 35 }),
     )
   })
+  it('strength has no distance or time, like rest', async () => {
+    const desk = makeDesk()
+    open('/coach/plan/Anna', desk)
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    await edit('Thu 3 Dec')
+    fireEvent.click(screen.getByRole('radio', { name: 'Strength' }))
+    expect(screen.queryByLabelText('Distance (km)')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Time (min)')).not.toBeInTheDocument()
+    await click('Save')
+    const saved = vi.mocked(desk.saveSession).mock.calls[0]?.[2]
+    expect(saved).toMatchObject({ kind: 'strength', title: 'Strength' })
+    expect(saved).not.toHaveProperty('targetMin')
+  })
   it('plans a race, which the runner logs as a race', async () => {
     const desk = makeDesk()
     open('/coach/plan/Anna', desk)

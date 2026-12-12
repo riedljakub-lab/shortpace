@@ -35,9 +35,15 @@ export function fromLabel(label: LabelId): { type: RunType; focus: RunFocus | ''
   return { type: 'fast', focus: label }
 }
 
-/** One kind of session from the address (`?session=race`); anything else means all of them. */
-export const parseLabel = (value: string | null): LabelId | null =>
-  SESSION_LABELS.find((l) => l.id === value)?.id ?? null
+/**
+ * The sessions picked in the address (`?session=zone2,race`), in the usual order. Empty means all
+ * of them, and so does picking every one.
+ */
+export function parseLabels(value: string | null): LabelId[] {
+  const asked = value?.split(',') ?? []
+  const picked = SESSION_LABELS.filter((l) => asked.includes(l.id)).map((l) => l.id)
+  return picked.length === SESSION_LABELS.length ? [] : picked
+}
 
 export const labelName = (id: LabelId) => SESSION_LABELS.find((l) => l.id === id)?.name ?? id
 

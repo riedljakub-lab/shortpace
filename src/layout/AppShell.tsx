@@ -7,7 +7,7 @@ import { badge, unreadIn, useChat } from '../chat/chatContext'
 import { PendingInvite } from '../features/invite/PendingInvite'
 import { runnerPath, useChosenRunner } from '../features/coach/useChosenRunner'
 import { Logo } from '../ui/Logo'
-import { parseLabel } from '../config/runTypes'
+import { parseLabels } from '../config/runTypes'
 import { parseRange } from '../domain/range'
 import { RangeButton } from '../features/dashboard/RangeButton'
 import { GearIcon, ShopIcon } from '../ui/icons'
@@ -177,8 +177,8 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
     <RangeButton
       value={parseRange(params.get('range'))}
       onChange={(id) => setParam('range', id)}
-      session={parseLabel(params.get('session'))}
-      onSession={(id) => setParam('session', id)}
+      sessions={parseLabels(params.get('session'))}
+      onSessions={(ids) => setParam('session', ids.join(','))}
     />
   ) : null
   const desktopNav = (

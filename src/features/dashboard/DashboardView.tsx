@@ -27,7 +27,7 @@ import { addDays, daysBetween, formatShortDate } from '../../domain/dates'
 import { regressMessage, type Progression } from '../../domain/levels'
 import type { Profile, Run } from '../../domain/types'
 import { formatDuration, formatKm, formatPace, paceFromTime } from '../../domain/pace'
-import { labelName, labelOf, parseLabel, runLabel } from '../../config/runTypes'
+import { labelName, labelOf, parseLabels, runLabel } from '../../config/runTypes'
 import { RunnerAvatar } from '../../ui/RunnerAvatar'
 import { Notice } from '../../ui/Notice'
 import { EmptyState, Eyebrow, HeroCard } from '../../ui/Card'
@@ -105,9 +105,11 @@ export function DashboardView({
   // The range lives in the address (?range=1y), so refresh, Back and shared links keep it.
   const [params] = useSearchParams()
   const range = parseRange(params.get('range'))
-  // So does the session (?session=race): the numbers and charts then count only those runs.
-  const only = parseLabel(params.get('session'))
-  const counted = only ? runs.filter((r) => labelOf(r) === only) : runs
+  // So do the sessions (?session=zone2,race): numbers and charts then count only those runs.
+  const picked = parseLabels(params.get('session'))
+  const only = picked.length > 0
+  const counted = only ? runs.filter((r) => picked.includes(labelOf(r))) : runs
+  const names = picked.map(labelName).join(', ')
   const start = rangeStart(range, today, runs)
   const bucket = bucketFor(start, today)
   const unit = bucket === 'month' ? 'month' : 'week'
@@ -124,12 +126,12 @@ export function DashboardView({
   const gap = inRange.length
     ? Math.round(inRange.reduce((sum, r) => sum + paceOf(r) - goal, 0) / inRange.length)
     : null
-  const rangeName = `${RANGES.find((r) => r.id === range)?.name.toLowerCase() ?? ''}${only ? ` · ${labelName(only)}` : ''}`
+  const rangeName = `${RANGES.find((r) => r.id === range)?.name.toLowerCase() ?? ''}${only ? ` · ${names}` : ''}`
   const since =
     firstRun !== null && firstRun > start
       ? ` · since ${formatShortDate(firstRun)}${firstRun.slice(0, 4) === today.slice(0, 4) ? '' : ` ${firstRun.slice(0, 4)}`}`
       : ''
-  const noRuns = `No ${only ? `${labelName(only)} ` : ''}runs in this range`
+  const noRuns = `No ${picked.length === 1 ? `${names} ` : only ? 'picked ' : ''}runs in this range`
   const change = rangeChange(inRange, goal, paceOf)
   const rawPoints = pacePoints(counted, goal, Infinity, paceOf).filter(
     (p) => p.date >= start && p.date <= today,
@@ -281,7 +283,7 @@ export function DashboardView({
           <Heatmap
             weeks={heatmapWeeks(counted, today, only ? undefined : planned)}
             today={today}
-            subtitle={`Last 12 weeks${only ? ` · only ${labelName(only)}` : ''}`}
+            subtitle={`Last 12 weeks${only ? ` · only ${names}` : ''}`}
             below={races?.length ? <UpcomingRaces races={races} /> : null}
             footer={squad?.length ? <SquadHeads squad={squad} /> : null}
           />
@@ -366,7 +368,12 @@ export function DashboardView({
       </dl>
 
       {only && inRange.length ? (
-        <SessionRuns name={labelName(only)} runs={inRange} today={today} />
+        <SessionRuns
+          title={picked.length === 1 ? `${names} runs` : 'Picked runs'}
+          icons={picked.length > 1}
+          runs={inRange}
+          today={today}
+        />
       ) : null}
 
       {jump ? (
@@ -488,8 +495,8 @@ export function DashboardView({
             <GapTrendChart data={points} colors={colors} />
           </ChartCard>
 
-          {/* Comparing sessions makes no sense with one of them. */}
-          {only ? null : (
+          {/* Nothing to compare with only one of them. */}
+          {picked.length === 1 ? null : (
             <>
               <ChartCard
                 id="sessions"

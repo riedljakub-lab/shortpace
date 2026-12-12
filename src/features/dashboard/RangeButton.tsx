@@ -10,20 +10,20 @@ const boxColors = (on: boolean) =>
 
 /**
  * What the dashboard shows, as one button in the app bar, on every size: the time range and which
- * sessions. It opens a small card with a box per choice: the chosen one vermilion, the others
- * green. Escape or a tap outside closes it.
+ * sessions, as many as you like. It opens a small card with a box per choice: the chosen ones
+ * vermilion, the others green. It stays open while you pick; Close, Escape or a tap outside closes it.
  */
 export function RangeButton({
   value,
   onChange,
-  session,
-  onSession,
+  sessions,
+  onSessions,
 }: {
   value: RangeId
   onChange: (id: RangeId) => void
-  /** null: every session. */
-  session: LabelId | null
-  onSession: (id: LabelId | null) => void
+  /** Empty: every session. */
+  sessions: readonly LabelId[]
+  onSessions: (ids: readonly LabelId[]) => void
 }) {
   const [open, setOpen] = useState(false)
   const wrap = useRef<HTMLDivElement>(null)
@@ -52,24 +52,30 @@ export function RangeButton({
     }
   }, [open])
 
-  function pickSession(id: LabelId | null) {
-    onSession(id)
-    setOpen(false)
-    button.current?.focus()
-  }
+  const toggle = (id: LabelId) =>
+    onSessions(sessions.includes(id) ? sessions.filter((s) => s !== id) : [...sessions, id])
+  const all = sessions.length === 0
 
   return (
     <div ref={wrap} className="relative shrink-0">
       <button
         ref={button}
         type="button"
-        aria-label={`Time range: ${current?.name}${session ? `, only ${labelName(session)}` : ''}`}
+        aria-label={`Time range: ${current?.name}${all ? '' : `, only ${sessions.map(labelName).join(', ')}`}`}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         className="relative flex h-9 items-center gap-1 rounded-full border border-hairline bg-paper px-2.5 text-sm font-semibold shadow-card transition-colors after:absolute after:-inset-y-1 after:inset-x-0 hover:bg-accent-soft"
       >
-        {session ? (
-          <TagIcon id={session} className="text-danger" />
+        {/* One session picked: its icon. Several: how many. */}
+        {sessions.length > 1 ? (
+          <span
+            aria-hidden="true"
+            className="flex size-4 items-center justify-center rounded-full bg-cta text-[10px] font-bold text-on-cta"
+          >
+            {sessions.length}
+          </span>
+        ) : sessions[0] ? (
+          <TagIcon id={sessions[0]} className="text-danger" />
         ) : (
           <PlanIcon width={16} height={16} aria-hidden="true" />
         )}
@@ -97,11 +103,7 @@ export function RangeButton({
                   aria-label={r.name}
                   aria-pressed={on}
                   title={r.name}
-                  onClick={() => {
-                    onChange(r.id)
-                    setOpen(false)
-                    button.current?.focus()
-                  }}
+                  onClick={() => onChange(r.id)}
                   className={`${BOX} h-10 text-sm ${boxColors(on)}`}
                 >
                   {r.label}
@@ -115,9 +117,9 @@ export function RangeButton({
           <div role="group" aria-label="Sessions" className="grid grid-cols-3 gap-2">
             <button
               type="button"
-              aria-pressed={session === null}
-              onClick={() => pickSession(null)}
-              className={`${BOX} col-span-3 h-9 text-xs ${boxColors(session === null)}`}
+              aria-pressed={all}
+              onClick={() => onSessions([])}
+              className={`${BOX} col-span-3 h-9 text-xs ${boxColors(all)}`}
             >
               All sessions
             </button>
@@ -125,15 +127,25 @@ export function RangeButton({
               <button
                 key={l.id}
                 type="button"
-                aria-pressed={session === l.id}
-                onClick={() => pickSession(l.id)}
-                className={`${BOX} h-12 flex-col gap-1 text-xs ${boxColors(session === l.id)}`}
+                aria-pressed={sessions.includes(l.id)}
+                onClick={() => toggle(l.id)}
+                className={`${BOX} h-12 flex-col gap-1 text-xs ${boxColors(sessions.includes(l.id))}`}
               >
                 <TagIcon id={l.id} />
                 {l.name}
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false)
+              button.current?.focus()
+            }}
+            className="min-h-9 self-center rounded-md px-4 text-sm font-semibold text-accent underline-offset-4 hover:underline"
+          >
+            Close
+          </button>
         </div>
       ) : null}
     </div>
