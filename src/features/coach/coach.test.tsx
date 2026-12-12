@@ -391,6 +391,21 @@ describe('whose plan (the Plan tab)', () => {
 })
 
 describe('the trainee’s plan', () => {
+  it('lists the next races under the calendar, and nothing without a race', async () => {
+    const days = [0, 1, 2, 3, 4, 5, 6].map((i) =>
+      row(i, i === 5 ? { kind: 'quality', focus: 'race', title: 'City 10K' } : {}),
+    )
+    const { unmount } = open(
+      '/coach/plan/Anna',
+      makeDesk({ plan: vi.fn(async () => planOf('Anna', [week(days)])) }),
+    )
+    const races = await screen.findByRole('region', { name: 'Next race' })
+    expect(within(races).getByRole('listitem')).toHaveTextContent('Sat 5 DecCity 10K')
+    unmount()
+    open('/coach/plan/Anna', makeDesk())
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    expect(screen.queryByRole('region', { name: /^Next race/ })).not.toBeInTheDocument()
+  })
   it('is titled with the runner, never "Your plan"; past days cannot be edited', async () => {
     open('/coach/plan/Anna', makeDesk())
     expect(await screen.findByRole('heading', { level: 1, name: 'Anna' })).toBeInTheDocument()

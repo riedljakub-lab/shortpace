@@ -6,12 +6,12 @@ import { FlagIcon } from '../../ui/icons'
 import { useFit } from '../../ui/useFit'
 
 const ROW = 28
-const ON_PHONE = 3
+const ON_PHONE = 2
 /** A desktop makes room for two, even when the squad is under them. */
 const AT_LEAST = 2
 
 /**
- * The races still ahead, one row each. A phone shows the next three; a desktop as many as fit in
+ * The races still ahead, one row each. A phone shows the next two; a desktop as many as fit in
  * the room the card has left, so thirty races never make the card taller.
  */
 export function UpcomingRaces({ races }: { races: readonly UpcomingRace[] }) {

@@ -11,6 +11,7 @@ import { dayState, RUN_SESSIONS } from '../../domain/dayState'
 import { longestRecentKm } from '../../domain/history'
 import { monthName, weeksOfMonth } from '../../domain/month'
 import { formatDuration, formatKm } from '../../domain/pace'
+import { upcomingRaces } from '../../domain/races'
 import { addMonths } from '../../domain/range'
 import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -20,6 +21,7 @@ import { SessionRow } from '../../ui/SessionRow'
 import { END_WARNING } from '../invite/code'
 import { minutesText } from '../log/runDraft'
 import { sessionTag } from '../plan/sessionText'
+import { UpcomingRaces } from '../dashboard/UpcomingRaces'
 import { CoachError, CoachLoading } from './CoachLoad'
 import { MonthGrid, type MonthDay } from './MonthGrid'
 import { SessionEditor } from './SessionEditor'
@@ -96,6 +98,7 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
       }
     })
   })
+  const races = upcomingRaces(weeks, today)
   // The day picked and every day after it to the end of the month shown.
   const monthEnd = addDays(addMonths(month, 1), -1)
   const following = monthDays.filter((d) => d.date >= picked && d.date <= monthEnd)
@@ -240,6 +243,7 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
             today={today}
             selected={picked}
             limits={limits}
+            footer={races.length ? <UpcomingRaces races={races} /> : null}
             onMonth={(m) => {
               setMonth(m)
               setPicked(m.slice(0, 7) === today.slice(0, 7) ? today : m)
