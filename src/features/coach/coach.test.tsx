@@ -224,6 +224,7 @@ describe('the coach switch', () => {
       // Dashboard is the squad's too while no runner is chosen; only Squad is marked.
       const current = within(menu).getAllByRole('link', { current: 'page' })
       expect(current.map((l) => l.textContent)).toEqual(['Squad'])
+      expect(current[0]).toHaveAttribute('aria-disabled', 'true') // already there
     }
     // The logo leads to the squad, as in runner mode it leads to your dashboard.
     expect(screen.getByRole('link', { name: /^ShortPace home/ })).toHaveAttribute('href', '/coach')
@@ -276,12 +277,14 @@ describe('working on one runner', () => {
       ['Go to messages', '/coach/messages'],
     ])
   })
-  it('names the runner, and the name goes back to the whole squad', async () => {
+  it('names the runner, and the logo opens their dashboard', async () => {
     open('/coach/plan/Anna', makeDesk())
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    const name = screen.getByTitle('Anna · back to the squad')
+    const name = screen.getByTitle('Anna’s dashboard')
     expect(name).toHaveTextContent('Coach | Anna')
-    expect(name).toHaveAttribute('href', '/coach')
+    expect(name).toHaveAttribute('href', '/coach/runner/Anna')
+    // Squad lets go of the runner.
+    expect(screen.getAllByRole('link', { name: 'Squad' })[0]).toHaveAttribute('href', '/coach')
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
   })
   it('keeps the runner on pages that belong to nobody', async () => {

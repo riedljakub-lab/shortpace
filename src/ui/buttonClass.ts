@@ -1,4 +1,4 @@
-export type Variant = 'cta' | 'primary' | 'secondary' | 'ghost'
+export type Variant = 'cta' | 'ctaInverse' | 'primary' | 'secondary' | 'ghost'
 
 /** Shared look for buttons and button-like links. */
 export const BUTTON_BASE =
@@ -8,6 +8,8 @@ export const BUTTON_VARIANTS: Record<Variant, string> = {
   /** Deep vermilion: the ONE main action on a screen (Save run, Next, Import…). */
   // Each variant sets its own border colour: two in one class list fight, and the wrong one won.
   cta: 'border-transparent bg-cta text-on-cta font-bold shadow-cta hover:enabled:bg-cta-hover',
+  /** The same action in another way, next to a cta: outlined. */
+  ctaInverse: 'border-cta bg-paper text-cta font-bold hover:enabled:bg-highlight-soft',
   primary: 'border-transparent bg-accent text-on-accent hover:enabled:bg-accent-hover',
   secondary: 'border-control bg-paper text-ink hover:enabled:bg-accent-soft',
   ghost: 'border-transparent text-accent underline-offset-4 hover:enabled:underline',

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { formatDuration, parseDuration } from '../domain/pace'
 import { TextField } from './form'
+import { useOutside } from './useOutside'
 import { WheelPanel } from './WheelPicker'
 
 const upTo = (n: number) => Array.from({ length: n }, (_, i) => i)
@@ -24,6 +25,7 @@ export function DurationField({
 }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  useOutside(box, open, () => setOpen(false))
   const total = parseDuration(value) ?? 0
   const [h, m, s] = [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60]
   // All drums at zero is no time yet, not a time of 0:00.
@@ -45,7 +47,7 @@ export function DurationField({
         inputMode="none"
         autoComplete="off"
         placeholder="47:00"
-        className="w-full"
+        className="min-h-9! w-full py-1!"
       />
       {open ? (
         <WheelPanel

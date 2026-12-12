@@ -65,7 +65,8 @@ import { Scissors } from '../progress/LevelUpMoment'
 
 const LABEL_IDS = SESSION_LABELS.map((l) => l.id)
 const upTo = (n: number) => Array.from({ length: n }, (_, i) => i)
-const KM_WHEEL = upTo(61)
+const KM_WHEEL = upTo(51)
+const NOTE_MIN = 5
 const TENTHS = upTo(10)
 
 const OPTIONAL_FIELDS: (keyof RunDraft)[] = ['avgHeartRate', 'maxHeartRate']
@@ -99,6 +100,8 @@ export function LogPage() {
     text: string
     guard: GuardMessage | null
   } | null>(null)
+  // The note is out of the way until you ask for it; then it has to say something.
+  const [noteOpen, setNoteOpen] = useState(draft.notes !== '')
   const formRef = useRef<HTMLFormElement>(null)
   // The shorts get a snip after each saved run (a little thank-you, not a level).
   const [snipped, setSnipped] = useState(false)
@@ -173,6 +176,9 @@ export function LogPage() {
   function save() {
     if (busy) return
     const found = validateRunDraft(draft, today)
+    if (noteOpen && draft.notes.trim().length < NOTE_MIN) {
+      found.notes = `Write at least ${NOTE_MIN} letters, or save without a note.`
+    }
     if (Object.keys(found).length > 0) {
       setPlanned(false)
       // Open "More details" if the problem is in there, then focus the first error.
@@ -225,6 +231,7 @@ export function LogPage() {
       setDraft({ ...emptyRunDraft(today), date: draft.date })
       setErrors({})
       setShowMore(false)
+      setNoteOpen(false)
       setPlanned(false)
       setSnipped(true)
       // Drop the plan's details from the address: a reload or Back must not offer "Done" again.
@@ -459,6 +466,7 @@ export function LogPage() {
 
           <RunTagPicker
             label="Session"
+            meter={false}
             name="run-label"
             options={LABEL_IDS}
             value={labelOf(draft)}
@@ -469,15 +477,6 @@ export function LogPage() {
             value={draft.effort}
             onChange={(effort) => update({ effort })}
             error={errors.effort}
-          />
-
-          <TextArea
-            id="run-notes"
-            label="Notes"
-            hint="Optional. How it went, in your words."
-            value={draft.notes}
-            onChange={(e) => update({ notes: e.target.value })}
-            error={errors.notes}
           />
 
           {showHr ? (
@@ -520,10 +519,44 @@ export function LogPage() {
           ) : null}
 
           <div className="flex flex-col gap-4">
-            <div>
+            {noteOpen ? (
+              <TextArea
+                id="run-notes"
+                label="Note"
+                hint={`How it went, in your words. At least ${NOTE_MIN} letters.`}
+                value={draft.notes}
+                onChange={(e) => update({ notes: e.target.value })}
+                error={errors.notes}
+              />
+            ) : null}
+            <div className="flex flex-wrap gap-3">
               <Button type="submit" variant="cta" disabled={busy}>
-                {busy ? 'Saving…' : 'Save run'}
+                {busy ? 'Saving…' : noteOpen ? 'Save with note' : 'Save run'}
               </Button>
+              {noteOpen ? (
+                <Button
+                  // Its own key: the tap that opened the note must not reach this one.
+                  key="without"
+                  variant="ghost"
+                  onClick={() => {
+                    update({ notes: '' })
+                    setNoteOpen(false)
+                  }}
+                >
+                  Without a note
+                </Button>
+              ) : (
+                <Button
+                  key="with"
+                  variant="ctaInverse"
+                  onClick={() => {
+                    flushSync(() => setNoteOpen(true))
+                    document.getElementById('run-notes')?.focus()
+                  }}
+                >
+                  Save with note
+                </Button>
+              )}
             </div>
             {feedbackOnTop ? null : feedback}
           </div>

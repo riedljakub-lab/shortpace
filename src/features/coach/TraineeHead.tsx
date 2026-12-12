@@ -6,7 +6,10 @@ import { RunnerAvatar } from '../../ui/RunnerAvatar'
 import { runnerPath } from './useChosenRunner'
 
 const ACTION =
-  'inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-md border border-hero-line bg-hero-raised px-3.5 text-sm font-semibold whitespace-nowrap text-on-hero transition-colors hover:bg-accent-soft hover:text-accent'
+  'inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-md border px-3.5 text-sm font-semibold whitespace-nowrap transition-colors'
+const QUIET = 'border-hero-line bg-hero-raised text-on-hero hover:bg-accent-soft hover:text-accent'
+/** Inverse: the step a coach takes most. */
+const MAIN = 'border-transparent bg-on-hero text-hero hover:bg-paper'
 
 /** Top of a trainee's hero: who it is, and the two things a coach does next. */
 export function TraineeHead({ trainee, distance }: { trainee: Trainee; distance: string }) {
@@ -41,7 +44,7 @@ export function TraineeHead({ trainee, distance }: { trainee: Trainee; distance:
         <Link
           to={runnerPath('messages', trainee.id, chats)}
           aria-label={`Message ${trainee.nickname}${unread ? `, ${badge(unread)} unread` : ''}`}
-          className={ACTION}
+          className={`${ACTION} ${QUIET}`}
         >
           <MessageIcon width={16} height={16} />
           Message
@@ -57,7 +60,7 @@ export function TraineeHead({ trainee, distance }: { trainee: Trainee; distance:
         <Link
           to={runnerPath('plan', trainee.id, chats)}
           aria-label={`Open plan of ${trainee.nickname}`}
-          className={ACTION}
+          className={`${ACTION} ${MAIN}`}
         >
           <PlanIcon width={16} height={16} />
           Open plan

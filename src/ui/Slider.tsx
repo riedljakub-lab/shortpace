@@ -1,4 +1,5 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
+import { useOutside } from './useOutside'
 
 const NUDGE =
   // Looks 35px, taps like 44.
@@ -38,6 +39,8 @@ export function Slider({
 }) {
   const auto = useId()
   const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useOutside(box, open, () => setOpen(false))
   const number = Number(value.replace(',', '.'))
   const set = value.trim() !== '' && Number.isFinite(number)
   const now = set ? number : 0
@@ -45,7 +48,7 @@ export function Slider({
   const text = (n: number) => String(Math.round(Math.round(n / step) * step * 10) / 10)
   const shown = set ? `${text(now)} ${unit}` : 'Not set'
   return (
-    <div className="flex flex-col gap-1" data-invalid={error ? true : undefined}>
+    <div ref={box} className="flex flex-col gap-1" data-invalid={error ? true : undefined}>
       <div className="flex items-baseline justify-between gap-3">
         <label htmlFor={id} className="text-sm font-semibold">
           {label}
