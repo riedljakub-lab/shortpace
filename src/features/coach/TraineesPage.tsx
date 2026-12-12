@@ -4,12 +4,18 @@ import { DISTANCE_CLASSES, distanceClass, type DistanceClassId } from '../../con
 import type { CoachDesk } from '../../data/coachDesk'
 import { useData } from '../../data/dataContext'
 import { useLoad } from '../../data/useLoad'
-import { runnerOverview } from '../../domain/coachOverview'
+import { byPlanKept, runnerOverview } from '../../domain/coachOverview'
 import { formatPace } from '../../domain/pace'
 import { CARD, EmptyState, PageHead } from '../../ui/Card'
 import { ChevronRightIcon, DistanceIcon, PeopleIcon } from '../../ui/icons'
+import { Segmented } from '../../ui/Segmented'
 import { RunnerAvatar } from '../../ui/RunnerAvatar'
 import { CoachError, CoachLoading } from './CoachLoad'
+
+const ORDERS = [
+  { id: 'attention', label: 'Needs attention' },
+  { id: 'name', label: 'Name' },
+] as const
 
 const CHIP =
   'inline-flex min-h-10 items-center gap-2 rounded-full border border-control px-3.5 text-sm font-semibold hover:bg-accent-soft aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent'
@@ -24,7 +30,10 @@ export function TraineesPage() {
   const { data, failed, reload } = useLoad('squad-plans', () => desk.overview())
   const [distance, setDistance] = useState<DistanceClassId | ''>('')
   const rows = (data ?? []).map((d) => ({ ...d, kept: runnerOverview(d).kept }))
+  const [order, setOrder] = useState<(typeof ORDERS)[number]['id']>('attention')
   const shown = rows.filter((r) => !distance || r.profile.distanceClass === distance)
+  // They come sorted by name, so that also decides between equals.
+  if (order === 'attention') shown.sort(byPlanKept)
 
   return (
     <section className="flex flex-col gap-6">
@@ -70,6 +79,19 @@ export function TraineesPage() {
                 </button>
               )
             })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span aria-hidden="true" className="text-sm text-muted">
+              Sort by
+            </span>
+            <Segmented
+              label="Sort by"
+              name="sort-plans"
+              options={ORDERS}
+              value={order}
+              onChange={setOrder}
+            />
           </div>
 
           {shown.length ? (

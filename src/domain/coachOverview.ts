@@ -159,6 +159,13 @@ export function runnerOverview(input: OverviewInput): RunnerOverview {
   }
 }
 
+/** Worst first: the lowest share of the plan kept. No plan to keep yet comes last. */
+export function byPlanKept(a: Pick<RunnerOverview, 'kept'>, b: Pick<RunnerOverview, 'kept'>) {
+  const share = ({ kept }: Pick<RunnerOverview, 'kept'>) =>
+    kept.planned ? kept.done / kept.planned : 2
+  return share(a) - share(b)
+}
+
 const ran = (d: DayLoad) => d.easy + d.long + d.hard
 const round1 = (n: number) => Math.round(n * 10) / 10
 

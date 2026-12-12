@@ -214,8 +214,16 @@ describe('the coach switch', () => {
     ).toBeInTheDocument()
     for (const menu of screen.getAllByRole('navigation', { name: 'Main' })) {
       const links = within(menu).getAllByRole('link')
-      expect(links.map((l) => l.textContent)).toEqual(['Dashboard', 'Plan', 'Messages', 'My stats'])
-      expect(links.filter((l) => l.getAttribute('aria-current'))).toHaveLength(1)
+      expect(links.map((l) => l.textContent)).toEqual([
+        'Dashboard',
+        'Plan',
+        'Squad',
+        'Messages',
+        'My stats',
+      ])
+      // Dashboard is the squad's too while no runner is chosen; only Squad is marked.
+      const current = within(menu).getAllByRole('link', { current: 'page' })
+      expect(current.map((l) => l.textContent)).toEqual(['Squad'])
     }
     // The logo leads to the squad, as in runner mode it leads to your dashboard.
     expect(screen.getByRole('link', { name: 'ShortPace home' })).toHaveAttribute('href', '/coach')
@@ -241,13 +249,12 @@ describe('working on one runner', () => {
         .getAllByRole('link')
         .map((l) => l.getAttribute('href')),
     )
-  const ANNA = ['/coach/runner/Anna', '/coach/plan/Anna', '/coach/messages', '/']
+  const ANNA = ['/coach/runner/Anna', '/coach/plan/Anna', '/coach', '/coach/messages', '/']
   /** The two icons in the app bar: the sections you're not on. */
   const icons = () =>
     screen
       .getAllByRole('link', { name: /^Go to / })
       .map((l) => [l.getAttribute('aria-label'), l.getAttribute('href')])
-  const title = (name: string) => screen.findByRole('link', { name })
 
   beforeEach(() => window.sessionStorage.clear())
 
@@ -263,7 +270,7 @@ describe('working on one runner', () => {
   })
   it('names the squad when no runner is chosen', async () => {
     open('/coach/plan', makeDesk())
-    expect(await title('Squad')).toHaveAttribute('href', '/coach')
+    expect(await screen.findByTitle('All runners')).toHaveTextContent('Squad')
     expect(icons()).toEqual([
       ['Go to dashboard', '/coach'],
       ['Go to messages', '/coach/messages'],
@@ -272,7 +279,7 @@ describe('working on one runner', () => {
   it('names the runner, and the name goes back to the whole squad', async () => {
     open('/coach/plan/Anna', makeDesk())
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    const name = screen.getByTitle('All runners')
+    const name = screen.getByTitle('Anna · back to all runners')
     expect(name).toHaveTextContent('Anna')
     expect(name).toHaveAttribute('href', '/coach')
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
@@ -319,6 +326,23 @@ describe('whose plan (the Plan tab)', () => {
     expect(cards().map((c) => c.getAttribute('href'))).toEqual(['/coach/plan/Bob'])
     fireEvent.click(within(goals).getByRole('button', { name: 'All goals, 2 runners' }))
     expect(cards()).toHaveLength(2)
+  })
+  it('starts with who kept the least of the plan; Name sorts by name', async () => {
+    const ranAll = [0, 1].map((i) => sampleRun({ id: `r${i}`, date: addDays(MONDAY, i) }))
+    const base = { coachedSince: '2026-01-01', today: '2026-12-02' }
+    const overview = vi.fn(async (): Promise<RunnerData[]> => [
+      { ...planOf('Anna'), ...base, runs: ranAll },
+      { ...planOf('Bob'), ...base },
+      // Coached since today: nothing to keep yet.
+      { ...planOf('Cyril'), ...base, coachedSince: '2026-12-02' },
+    ])
+    open('/coach/plan', makeDesk({ overview }))
+    await screen.findByRole('list', { name: 'Your trainees' })
+    const names = () => cards().map((c) => c.getAttribute('href')?.split('/').at(-1))
+    expect(screen.getByRole('radio', { name: 'Needs attention' })).toBeChecked()
+    expect(names()).toEqual(['Bob', 'Anna', 'Cyril'])
+    fireEvent.click(screen.getByRole('radio', { name: 'Name' }))
+    expect(names()).toEqual(['Anna', 'Bob', 'Cyril'])
   })
   it('says so when there are none', async () => {
     open('/coach/plan', makeDesk())
