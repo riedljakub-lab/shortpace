@@ -214,11 +214,19 @@ describe('the coach switch', () => {
     ).toBeInTheDocument()
     for (const menu of screen.getAllByRole('navigation', { name: 'Main' })) {
       const links = within(menu).getAllByRole('link')
-      expect(links.map((l) => l.textContent)).toEqual(['Dashboard', 'Plan', 'Messages', 'My stats'])
-      expect(links.filter((l) => l.getAttribute('aria-current'))).toHaveLength(1)
+      expect(links.map((l) => l.textContent)).toEqual([
+        'Dashboard',
+        'Plan',
+        'Squad',
+        'Messages',
+        'My stats',
+      ])
+      // Dashboard is the squad's too while no runner is chosen; only Squad is marked.
+      const current = within(menu).getAllByRole('link', { current: 'page' })
+      expect(current.map((l) => l.textContent)).toEqual(['Squad'])
     }
     // The logo leads to the squad, as in runner mode it leads to your dashboard.
-    expect(screen.getByRole('link', { name: 'ShortPace home' })).toHaveAttribute('href', '/coach')
+    expect(screen.getByRole('link', { name: /^ShortPace home/ })).toHaveAttribute('href', '/coach')
     const [toRunner] = screen.getAllByRole('link', { name: /switch to runner/ })
     fireEvent.click(toRunner as HTMLElement)
     expect(screen.getByRole('heading', { level: 1, name: 'Your plan' })).toBeInTheDocument()
@@ -241,13 +249,12 @@ describe('working on one runner', () => {
         .getAllByRole('link')
         .map((l) => l.getAttribute('href')),
     )
-  const ANNA = ['/coach/runner/Anna', '/coach/plan/Anna', '/coach/messages', '/']
+  const ANNA = ['/coach/runner/Anna', '/coach/plan/Anna', '/coach', '/coach/messages', '/']
   /** The two icons in the app bar: the sections you're not on. */
   const icons = () =>
     screen
       .getAllByRole('link', { name: /^Go to / })
       .map((l) => [l.getAttribute('aria-label'), l.getAttribute('href')])
-  const title = (name: string) => screen.findByRole('link', { name })
 
   beforeEach(() => window.sessionStorage.clear())
 
@@ -263,7 +270,7 @@ describe('working on one runner', () => {
   })
   it('names the squad when no runner is chosen', async () => {
     open('/coach/plan', makeDesk())
-    expect(await title('Squad')).toHaveAttribute('href', '/coach')
+    expect(await screen.findByTitle('Squad')).toHaveTextContent('Coach | Squad')
     expect(icons()).toEqual([
       ['Go to dashboard', '/coach'],
       ['Go to messages', '/coach/messages'],
@@ -272,8 +279,8 @@ describe('working on one runner', () => {
   it('names the runner, and the name goes back to the whole squad', async () => {
     open('/coach/plan/Anna', makeDesk())
     await screen.findByRole('heading', { level: 1, name: 'Anna' })
-    const name = screen.getByTitle('All runners')
-    expect(name).toHaveTextContent('Anna')
+    const name = screen.getByTitle('Anna · back to the squad')
+    expect(name).toHaveTextContent('Coach | Anna')
     expect(name).toHaveAttribute('href', '/coach')
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
   })
@@ -320,6 +327,55 @@ describe('whose plan (the Plan tab)', () => {
     fireEvent.click(within(goals).getByRole('button', { name: 'All goals, 2 runners' }))
     expect(cards()).toHaveLength(2)
   })
+  it('finds a runner by typing; letters only for a big squad, and only the ones in use', async () => {
+    const people = (names: string[]) =>
+      makeDesk({
+        overview: vi.fn(async (): Promise<RunnerData[]> =>
+          names.map((n) => ({
+            ...planOf(n),
+            coachedSince: '2026-01-01',
+            today: '2026-12-02',
+          })),
+        ),
+      })
+    const names = () => cards().map((c) => c.getAttribute('href')?.split('/').at(-1))
+    const { unmount } = open('/coach/plan', people(['Zeno', 'Zuzana', 'Anna']))
+    const search = await screen.findByRole('searchbox', { name: 'Find a runner' })
+    fireEvent.change(search, { target: { value: 'z' } })
+    expect(names()).toEqual(['Zeno', 'Zuzana'])
+    fireEvent.change(search, { target: { value: 'ze' } })
+    expect(names()).toEqual(['Zeno'])
+    fireEvent.change(search, { target: { value: 'x' } })
+    expect(screen.getByText('No runner found.')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'First letter' })).not.toBeInTheDocument()
+    unmount()
+
+    open('/coach/plan', people(['Zeno', ...Array.from({ length: 19 }, (_, i) => `Anna${i}`)]))
+    const letters = within(await screen.findByRole('group', { name: 'First letter' }))
+    expect(letters.getAllByRole('button').map((b) => b.textContent)).toEqual(['A', 'Z'])
+    fireEvent.click(letters.getByRole('button', { name: 'Z' }))
+    expect(names()).toEqual(['Zeno'])
+    fireEvent.click(letters.getByRole('button', { name: 'Z' }))
+    expect(names()).toHaveLength(20)
+  })
+  it('starts with who kept the least of the plan; off, it goes by name', async () => {
+    const ranAll = [0, 1].map((i) => sampleRun({ id: `r${i}`, date: addDays(MONDAY, i) }))
+    const base = { coachedSince: '2026-01-01', today: '2026-12-02' }
+    const overview = vi.fn(async (): Promise<RunnerData[]> => [
+      { ...planOf('Anna'), ...base, runs: ranAll },
+      { ...planOf('Bob'), ...base },
+      // Coached since today: nothing to keep yet.
+      { ...planOf('Cyril'), ...base, coachedSince: '2026-12-02' },
+    ])
+    open('/coach/plan', makeDesk({ overview }))
+    await screen.findByRole('list', { name: 'Your trainees' })
+    const names = () => cards().map((c) => c.getAttribute('href')?.split('/').at(-1))
+    const sort = screen.getByRole('button', { name: 'Sort by needs attention' })
+    expect(sort).toHaveAttribute('aria-pressed', 'true')
+    expect(names()).toEqual(['Bob', 'Anna', 'Cyril'])
+    fireEvent.click(sort)
+    expect(names()).toEqual(['Anna', 'Bob', 'Cyril'])
+  })
   it('says so when there are none', async () => {
     open('/coach/plan', makeDesk())
     expect(await screen.findByText('No trainees yet')).toBeInTheDocument()
@@ -335,6 +391,21 @@ describe('whose plan (the Plan tab)', () => {
 })
 
 describe('the trainee’s plan', () => {
+  it('lists the next races under the calendar, and nothing without a race', async () => {
+    const days = [0, 1, 2, 3, 4, 5, 6].map((i) =>
+      row(i, i === 5 ? { kind: 'quality', focus: 'race', title: 'City 10K' } : {}),
+    )
+    const { unmount } = open(
+      '/coach/plan/Anna',
+      makeDesk({ plan: vi.fn(async () => planOf('Anna', [week(days)])) }),
+    )
+    const races = await screen.findByRole('region', { name: 'Next race' })
+    expect(within(races).getByRole('listitem')).toHaveTextContent('Sat 5 DecCity 10K')
+    unmount()
+    open('/coach/plan/Anna', makeDesk())
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    expect(screen.queryByRole('region', { name: /^Next race/ })).not.toBeInTheDocument()
+  })
   it('is titled with the runner, never "Your plan"; past days cannot be edited', async () => {
     open('/coach/plan/Anna', makeDesk())
     expect(await screen.findByRole('heading', { level: 1, name: 'Anna' })).toBeInTheDocument()

@@ -4,6 +4,7 @@ import { useData } from '../../data/dataContext'
 import { useLoad } from '../../data/useLoad'
 import { todayIso } from '../../domain/dates'
 import { plannedRunDays } from '../../domain/dayState'
+import { upcomingRaces } from '../../domain/races'
 import { DashboardView } from '../dashboard/DashboardView'
 import { CoachError, CoachLoading } from './CoachLoad'
 
@@ -48,6 +49,7 @@ export default function CoachRunnerPage() {
       nameInBar
       eyebrow={trainee.realName}
       planned={plannedRunDays(data.weeks, data.profile.classChosenOn)}
+      races={upcomingRaces(data.weeks, todayIso())}
     />
   )
 }

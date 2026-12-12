@@ -37,6 +37,8 @@ import { heatmapWeeks } from '../../domain/heatmap'
 import { ChartCard, Legend, LegendItem } from './ChartCard'
 import { SessionMix } from './SessionMix'
 import { SquadHeads } from './SquadHeads'
+import { UpcomingRaces } from './UpcomingRaces'
+import type { UpcomingRace } from '../../domain/races'
 import type { SquadHead } from '../../data/inviteDesk'
 import { TrendLine } from '../../ui/charts'
 import { GapTrendChart, LongestChart, PaceChart, TypeGapChart, WeeklyKmChart } from './charts'
@@ -75,6 +77,7 @@ export function DashboardView({
   children,
   nameInBar = false,
   planned,
+  races,
   squad,
 }: {
   profile: Profile
@@ -90,6 +93,8 @@ export function DashboardView({
   nameInBar?: boolean
   /** Days the stored plan had a run on, so the heatmap can show what was missed. */
   planned?: ReadonlySet<string>
+  /** Races still ahead in the plan, soonest first. */
+  races?: readonly UpcomingRace[]
   /** Your coach and teammates (your own dashboard, with a coach). */
   squad?: readonly SquadHead[]
 }) {
@@ -177,7 +182,8 @@ export function DashboardView({
       {children}
 
       <div className="grid gap-4 lg:grid-cols-12 lg:gap-6">
-        <div className="min-w-0 lg:col-span-7">
+        {/* Both cards end at the same line, whichever is taller. */}
+        <div className="grid min-w-0 lg:col-span-7">
           <HeroCard
             label={`Gap to goal pace (${formatPace(goal)} /km)`}
             eyebrow={
@@ -271,6 +277,7 @@ export function DashboardView({
             weeks={heatmapWeeks(runs, today, planned)}
             today={today}
             subtitle="Last 12 weeks"
+            below={races?.length ? <UpcomingRaces races={races} /> : null}
             footer={squad?.length ? <SquadHeads squad={squad} /> : null}
           />
         </div>

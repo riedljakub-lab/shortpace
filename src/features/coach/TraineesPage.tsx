@@ -4,12 +4,16 @@ import { DISTANCE_CLASSES, distanceClass, type DistanceClassId } from '../../con
 import type { CoachDesk } from '../../data/coachDesk'
 import { useData } from '../../data/dataContext'
 import { useLoad } from '../../data/useLoad'
-import { runnerOverview } from '../../domain/coachOverview'
+import { byPlanKept, runnerOverview } from '../../domain/coachOverview'
+import { initialOf, initialsOf, startsWith } from '../../domain/findRunner'
 import { formatPace } from '../../domain/pace'
 import { CARD, EmptyState, PageHead } from '../../ui/Card'
-import { ChevronRightIcon, DistanceIcon, PeopleIcon } from '../../ui/icons'
+import { ChevronRightIcon, DistanceIcon, PeopleIcon, SearchIcon } from '../../ui/icons'
 import { RunnerAvatar } from '../../ui/RunnerAvatar'
 import { CoachError, CoachLoading } from './CoachLoad'
+
+/** With a big squad the letters help; a small one fits on the screen anyway. */
+const LETTERS_FROM = 20
 
 const CHIP =
   'inline-flex min-h-10 items-center gap-2 rounded-full border border-control px-3.5 text-sm font-semibold hover:bg-accent-soft aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent'
@@ -24,7 +28,18 @@ export function TraineesPage() {
   const { data, failed, reload } = useLoad('squad-plans', () => desk.overview())
   const [distance, setDistance] = useState<DistanceClassId | ''>('')
   const rows = (data ?? []).map((d) => ({ ...d, kept: runnerOverview(d).kept }))
-  const shown = rows.filter((r) => !distance || r.profile.distanceClass === distance)
+  const [worstFirst, setWorstFirst] = useState(true)
+  const [query, setQuery] = useState('')
+  const [letter, setLetter] = useState('')
+  const letters = rows.length >= LETTERS_FROM ? initialsOf(rows.map((r) => r.trainee.nickname)) : []
+  const shown = rows.filter(
+    (r) =>
+      (!distance || r.profile.distanceClass === distance) &&
+      (!letters.includes(letter) || initialOf(r.trainee.nickname) === letter) &&
+      startsWith(query, r.trainee.nickname, r.trainee.realName),
+  )
+  // They come sorted by name, so that also decides between equals.
+  if (worstFirst) shown.sort(byPlanKept)
 
   return (
     <section className="flex flex-col gap-6">
@@ -70,6 +85,69 @@ export function TraineesPage() {
                 </button>
               )
             })}
+          </div>
+
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="relative min-w-56 flex-1 sm:max-w-sm">
+                <span className="sr-only">Find a runner</span>
+                <SearchIcon
+                  width={18}
+                  height={18}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted"
+                />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value)
+                    setLetter('')
+                  }}
+                  placeholder="Find a runner"
+                  autoComplete="off"
+                  className="min-h-11 w-full rounded-full border border-control bg-paper pr-4 pl-10 text-base placeholder:text-muted hover:border-ink"
+                />
+              </label>
+              {/* The same look as Week / Month / Year on the dashboard. Off: by name. */}
+              <div className="flex items-center gap-2 text-sm text-muted">
+                <span aria-hidden="true">Sort by</span>
+                <span className="rounded-full bg-heat-0 p-0.5">
+                  <button
+                    type="button"
+                    aria-pressed={worstFirst}
+                    aria-label="Sort by needs attention"
+                    onClick={() => setWorstFirst(!worstFirst)}
+                    className="relative min-h-8 rounded-full px-4 text-xs font-semibold text-muted transition-colors after:absolute after:-inset-1.5 hover:text-ink aria-pressed:bg-surface aria-pressed:text-ink aria-pressed:shadow-card aria-pressed:ring-1 aria-pressed:ring-hairline"
+                  >
+                    Needs attention
+                  </button>
+                </span>
+              </div>
+            </div>
+            {letters.length ? (
+              // One row: on a phone it scrolls sideways under your thumb.
+              <div
+                role="group"
+                aria-label="First letter"
+                className="-mx-4 flex gap-1 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:px-1"
+              >
+                {letters.map((l) => (
+                  <button
+                    key={l}
+                    type="button"
+                    aria-pressed={letter === l}
+                    onClick={() => {
+                      setLetter(letter === l ? '' : l)
+                      setQuery('')
+                    }}
+                    className="flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold text-accent transition-colors hover:bg-accent-soft aria-pressed:bg-accent aria-pressed:text-on-accent"
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
 
           {shown.length ? (
@@ -136,7 +214,9 @@ export function TraineesPage() {
               })}
             </ul>
           ) : (
-            <p className="text-muted">Nobody has this goal yet.</p>
+            <p className="text-muted">
+              {query.trim() || letter ? 'No runner found.' : 'Nobody has this goal yet.'}
+            </p>
           )}
         </>
       ) : null}

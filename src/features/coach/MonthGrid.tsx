@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { labelOf } from '../../config/runTypes'
 import { formatShortDate, WEEKDAY_IDS, weekdayLabel } from '../../domain/dates'
 import type { DayState } from '../../domain/dayState'
@@ -40,6 +41,7 @@ export function MonthGrid({
   limits,
   onMonth,
   onSelect,
+  footer,
 }: {
   /** The first day of the month shown. */
   month: string
@@ -51,6 +53,8 @@ export function MonthGrid({
   limits: { first: string; last: string }
   onMonth: (month: string) => void
   onSelect: (date: string) => void
+  /** Under the calendar, in the same card. */
+  footer?: ReactNode
 }) {
   const title = monthName(month)
   return (
@@ -123,6 +127,7 @@ export function MonthGrid({
           </span>
         ))}
       </p>
+      {footer ? <div className="border-t border-hairline pt-3">{footer}</div> : null}
     </div>
   )
 }

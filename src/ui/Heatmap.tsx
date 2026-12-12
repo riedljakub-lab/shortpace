@@ -38,8 +38,11 @@ export function Heatmap({
   subtitle,
   icons = true,
   missedLabel = 'Missed',
+  below,
   footer,
 }: {
+  /** Under the map, on every size. */
+  below?: ReactNode
   /** Desktops only: fills the room the card has next to a tall neighbour. */
   footer?: ReactNode
   weeks: readonly HeatDay[][]
@@ -129,8 +132,13 @@ export function Heatmap({
           </span>
         </figcaption>
       </figure>
-      {footer ? (
-        <div className="mt-auto hidden border-t border-hairline pt-4 lg:block">{footer}</div>
+      {below || footer ? (
+        <div
+          className={`flex flex-1 flex-col gap-4 border-t border-hairline pt-4 ${below ? '' : 'max-lg:hidden'}`}
+        >
+          {below}
+          {footer ? <div className="flex flex-1 flex-col max-lg:hidden">{footer}</div> : null}
+        </div>
       ) : null}
     </Card>
   )

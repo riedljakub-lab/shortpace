@@ -2,6 +2,7 @@ import { Navigate, useLocation } from 'react-router'
 import { todayIso } from '../../domain/dates'
 import { progression } from '../../domain/levels'
 import { plannedRunDays } from '../../domain/dayState'
+import { upcomingRaces } from '../../domain/races'
 import { usePlanWeeks } from '../../plan/usePlanWeeks'
 import { useProfile } from '../../profile/profileContext'
 import { useRuns } from '../../runs/runsContext'
@@ -38,6 +39,7 @@ export default function DashboardPage() {
       progress={progress}
       title="Dashboard"
       planned={plannedRunDays(weeks, profile.classChosenOn)}
+      races={upcomingRaces(weeks, today)}
       squad={squad.data ?? undefined}
     >
       {saveFailed ? (

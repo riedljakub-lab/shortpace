@@ -22,6 +22,7 @@ import { DayBars, TrendLine } from '../../ui/charts'
 import { Heatmap } from '../../ui/Heatmap'
 import { ChartIcon, ChevronLeftIcon, ChevronRightIcon, PeopleIcon } from '../../ui/icons'
 import { Notice } from '../../ui/Notice'
+import { SquadHeads } from '../dashboard/SquadHeads'
 import { CoachError, CoachLoading } from './CoachLoad'
 import { InviteRunner } from './InviteRunner'
 import { TraineeCard } from './TraineeCard'
@@ -261,6 +262,19 @@ function Squad({ data }: { data: RunnerData[] }) {
             missedLabel="Under half ran"
             today={realToday}
             subtitle="Whole squad · last 12 weeks"
+            footer={
+              <SquadHeads
+                title="Squad"
+                squad={rows.map(({ trainee: t }) => ({
+                  nickname: t.nickname,
+                  look: t.look,
+                  sex: t.sex,
+                  coach: false,
+                  to: runnerPath('dashboard', t.id, chats),
+                }))}
+                moreTo="/coach/plan"
+              />
+            }
           />
         </div>
       </div>
