@@ -291,6 +291,23 @@ describe('working on one runner', () => {
     expect(screen.getAllByRole('link', { name: 'Squad' })[0]).toHaveAttribute('href', '/coach')
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
   })
+  it('shrinks the logo once you scroll, and back at the top', async () => {
+    open('/coach/plan/Anna', makeDesk())
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    const name = screen.getByText('ShortPace')
+    const scrollTo = (y: number) => {
+      vi.stubGlobal('scrollY', y)
+      fireEvent.scroll(window)
+    }
+    expect(name).not.toHaveClass('max-lg:h-0')
+    scrollTo(60)
+    expect(name).toHaveClass('max-lg:h-0')
+    scrollTo(15) // the lower bar moves the page a little: no flicker
+    expect(name).toHaveClass('max-lg:h-0')
+    scrollTo(0)
+    expect(name).not.toHaveClass('max-lg:h-0')
+    vi.unstubAllGlobals()
+  })
   it('keeps the runner on pages that belong to nobody', async () => {
     window.sessionStorage.setItem('shortpace:coachRunner', 'Anna')
     open('/coach/plan/Anna', makeDesk())

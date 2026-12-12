@@ -129,7 +129,7 @@ describe('coach dashboard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next week' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Your squad this week' })).toBeVisible()
   })
-  it('steps a week when the hero is dragged: left is earlier, right is later', async () => {
+  it('steps a week when the hero is dragged: right is earlier, left is later', async () => {
     await page(async () => [runner('Anna')])
     const hero = screen.getByRole('region', { name: 'Squad km this week' })
     const drag = (dx: number, dy = 0, on: Element = hero) => {
@@ -140,18 +140,18 @@ describe('coach dashboard', () => {
       fireEvent.pointerUp(on, { ...at, clientX: 200 + dx, clientY: 200 + dy })
     }
     const title = () => screen.getByRole('heading', { level: 1 }).textContent
-    drag(90) // nothing after this week
-    drag(-40) // too short
-    drag(-70, 90) // a scroll
-    drag(-90, 0, screen.getByRole('button', { name: 'Previous week' })) // a button is a button
+    drag(-90) // nothing after this week
+    drag(40) // too short
+    drag(70, 90) // a scroll
+    drag(90, 0, screen.getByRole('button', { name: 'Previous week' })) // a button is a button
     expect(title()).toBe('Your squad this week')
-    drag(-90)
-    expect(title()).toBe('Your squad last week')
-    drag(-90)
-    expect(title()).toBe('Your squad 2 weeks ago')
     drag(90)
     expect(title()).toBe('Your squad last week')
-    for (let i = 0; i < 12; i++) drag(-90)
+    drag(90)
+    expect(title()).toBe('Your squad 2 weeks ago')
+    drag(-90)
+    expect(title()).toBe('Your squad last week')
+    for (let i = 0; i < 12; i++) drag(90)
     expect(title()).toBe(`Your squad ${WEEKS_BACK} weeks ago`)
   })
   it('says so when all is well or nobody is there', async () => {

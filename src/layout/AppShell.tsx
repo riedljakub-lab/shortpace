@@ -12,6 +12,7 @@ import { parseRange } from '../domain/range'
 import { RangeButton } from '../features/dashboard/RangeButton'
 import { GearIcon, ShopIcon } from '../ui/icons'
 import { navItemsFor, type NavItem } from './navItems'
+import { useScrolled } from './useScrolled'
 
 // With hash URLs, a normal href="#main" would change the page, so we move focus by hand.
 function skipToContent(event: MouseEvent<HTMLAnchorElement>) {
@@ -111,6 +112,7 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
   const [params, setParams] = useSearchParams()
   const ownDashboard = pathname === '/' && profile !== null && status !== 'out'
   const hasRange = ownDashboard || pathname.startsWith('/coach/runner/')
+  const scrolled = useScrolled()
   const { chats } = useChat()
   const chosen = useChosenRunner(coachMode && account?.isCoach === true)
   const { runnerId, section } = chosen
@@ -183,6 +185,8 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
       onSessions={(ids) => setParam('session', ids.join(','))}
     />
   ) : null
+  /** Below desktop width the bar gets lower once you scroll. */
+  const barPad = `py-3 transition-[padding] ${scrolled ? 'max-lg:py-2' : ''}`
   const desktopNav = (
     <nav aria-label="Main" className="hidden lg:block">
       <ul className="flex gap-0.5 rounded-full border border-hairline bg-paper p-1 shadow-card">
@@ -244,7 +248,9 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
 
       {coachBar ? (
         <header className={STICKY}>
-          <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-8 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-4">
+          <div
+            className={`mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 ${barPad} sm:px-8 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-4`}
+          >
             {/* Whose pages these are: Coach | Squad, or Coach | the runner's name. The logo is
                 home: their dashboard, or the squad's. The Squad button lets go of the runner, then
                 leads to everyone's plans. */}
@@ -255,6 +261,7 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
               className="min-w-0 rounded-md"
             >
               <Logo
+                small={scrolled}
                 sub={
                   <>
                     Coach <span className="text-highlight">|</span>{' '}
@@ -299,10 +306,10 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
           </div>
         </header>
       ) : (
-        // Your dashboard has the time range up here, so the bar stays; other pages let it go.
-        <header className={ownDashboard ? STICKY : ''}>
+        // Phones and tablets: always there. Desktops: only on your dashboard, for the time range.
+        <header className={`${STICKY} ${ownDashboard ? '' : 'lg:static'}`}>
           <div
-            className={`mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-8 lg:gap-4 ${
+            className={`mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 ${barPad} sm:px-8 lg:gap-4 ${
               showNav ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]' : ''
             }`}
           >
@@ -311,7 +318,7 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
               aria-label="ShortPace home"
               className={`rounded-md ${mySub ? 'min-w-0' : 'shrink-0'}`}
             >
-              <Logo sub={coachMode ? 'Coach' : mySub} />
+              <Logo small={scrolled} sub={coachMode ? 'Coach' : mySub} />
             </Link>
 
             {showNav ? desktopNav : null}

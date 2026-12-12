@@ -34,29 +34,41 @@ export function LogoMark({ title, ...props }: SVGProps<SVGSVGElement> & { title?
 }
 
 /** The mark in a green tile, as in the app bar and the app icon. */
-export function LogoTile({ size = 'md' }: { size?: 'md' | 'lg' }) {
+export function LogoTile({ small = false }: { small?: boolean }) {
   return (
     <span
-      className={`flex shrink-0 items-center justify-center rounded-md bg-hero text-highlight ${
-        size === 'lg' ? 'size-16' : 'size-10'
+      className={`flex size-10 shrink-0 items-center justify-center rounded-md bg-hero text-highlight transition-[width,height] ${
+        small ? 'max-lg:size-9' : ''
       }`}
     >
-      <LogoMark className={size === 'lg' ? 'size-10' : 'size-6.5'} />
+      <LogoMark className="size-6.5" />
     </span>
   )
 }
 
-/** Tile + "ShortPace" in the display face. `sub` is a small line under the name. */
-export function Logo({ sub, compact = false }: { sub?: ReactNode; compact?: boolean }) {
+/**
+ * Tile + "ShortPace" in the display face. `sub` is a small line under the name. `small`: below
+ * desktop width the tile is as tall as the app bar's buttons and only `sub` stays, a bit bigger.
+ */
+export function Logo({ sub, small = false }: { sub?: ReactNode; small?: boolean }) {
   return (
     <span className="flex min-w-0 items-center gap-2.5 text-ink">
-      <LogoTile />
-      {/* compact: only the tile on phones, where the bar needs the room. */}
-      <span className={`min-w-0 ${compact ? 'max-sm:sr-only' : 'max-[359px]:sr-only'}`}>
-        <span className="block font-display text-xl leading-6 font-extrabold tracking-tight">
+      <LogoTile small={small} />
+      <span className="min-w-0 max-[359px]:sr-only">
+        <span
+          className={`block overflow-hidden font-display text-xl leading-6 font-extrabold tracking-tight transition-[height,opacity] ${
+            small && sub ? 'h-6 max-lg:h-0 max-lg:opacity-0' : 'h-6'
+          }`}
+        >
           ShortPace
         </span>
-        {sub ? <span className="block truncate text-xs text-muted">{sub}</span> : null}
+        {sub ? (
+          <span
+            className={`block truncate text-muted transition-[font-size] ${small ? 'text-xs max-lg:text-[14.5px] max-lg:leading-5' : 'text-xs'}`}
+          >
+            {sub}
+          </span>
+        ) : null}
       </span>
     </span>
   )

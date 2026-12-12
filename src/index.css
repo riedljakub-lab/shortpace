@@ -116,6 +116,10 @@
 }
 
 @layer base {
+  /* Whatever is scrolled to (a field with a problem, say) stops below the sticky app bar. */
+  html {
+    scroll-padding-top: 5rem;
+  }
   body {
     background-color: var(--sp-canvas);
     color: var(--sp-ink);
