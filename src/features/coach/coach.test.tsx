@@ -483,6 +483,30 @@ describe('the trainee’s plan', () => {
     expect(screen.queryByRole('radio', { name: 'Zone 2' })).not.toBeInTheDocument()
     expect(desk.plan).toHaveBeenCalledTimes(2)
   })
+  it('writes a note only on request, and nudges km and minutes', async () => {
+    const desk = makeDesk()
+    open('/coach/plan/Anna', desk)
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    await edit('Thu 3 Dec')
+    fireEvent.click(screen.getByRole('radio', { name: 'Intervals' }))
+    expect(screen.queryByLabelText('Note')).not.toBeInTheDocument()
+    type('Distance (km)', '8')
+    await click('More distance')
+    await click('More time')
+    await click('Save with note')
+    expect(screen.getByLabelText('Note')).toHaveFocus()
+    type('Note', '6x')
+    await click('Save with note')
+    expect(screen.getByText(/^Write at least 5 letters/)).toBeInTheDocument()
+    expect(desk.saveSession).not.toHaveBeenCalled()
+    type('Note', '6 × 400 m')
+    await click('Save with note')
+    expect(desk.saveSession).toHaveBeenCalledWith(
+      'w1',
+      '2026-12-03',
+      expect.objectContaining({ detail: '6 × 400 m', targetKm: 8.1, targetMin: 35 }),
+    )
+  })
   it('plans a race, which the runner logs as a race', async () => {
     const desk = makeDesk()
     open('/coach/plan/Anna', desk)

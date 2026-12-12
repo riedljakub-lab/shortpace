@@ -46,6 +46,13 @@ export function sessionDraft(s: PlannedSession | null): SessionDraft {
   }
 }
 
+/** The note is the coach's own, not the words that come with the label. */
+export const ownNote = (d: SessionDraft) =>
+  d.detail.trim() !== '' && d.detail !== TAGS[draftTag(d)].detail
+
+/** Without a note of their own, the label's usual words. */
+export const withoutNote = (d: SessionDraft) => TAGS[draftTag(d)].detail
+
 /** A new label brings its usual words, unless the coach has written their own. */
 export function withTag(d: SessionDraft, tag: CoachTag, original: SessionDraft): SessionDraft {
   const run = tag === 'strength' || tag === 'rest' ? null : fromLabel(tag)

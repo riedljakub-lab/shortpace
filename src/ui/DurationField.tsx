@@ -15,8 +15,11 @@ const two = (n: number) => String(n).padStart(2, '0')
 export function DurationField({
   value,
   onChange,
+  seconds = true,
   ...field
 }: {
+  /** false for a plan: whole minutes, set with the drums only. */
+  seconds?: boolean
   id: string
   label: string
   error?: string
@@ -44,6 +47,7 @@ export function DurationField({
           setOpen(true)
           if (!value.trim()) onChange(START)
         }}
+        readOnly={!seconds}
         inputMode="none"
         autoComplete="off"
         placeholder="47:00"
@@ -64,13 +68,17 @@ export function DurationField({
               format: two,
               onChange: (v) => set(h, v, s),
             },
-            {
-              label: 'Seconds',
-              values: SIXTY,
-              value: s,
-              format: two,
-              onChange: (v) => set(h, m, v),
-            },
+            ...(seconds
+              ? [
+                  {
+                    label: 'Seconds',
+                    values: SIXTY,
+                    value: s,
+                    format: two,
+                    onChange: (v: number) => set(h, m, v),
+                  },
+                ]
+              : []),
           ]}
         />
       ) : null}

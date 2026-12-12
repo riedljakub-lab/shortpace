@@ -28,10 +28,11 @@ import { afterSave } from '../../data/dataSource'
 import { useRuns } from '../../runs/runsContext'
 import { Button } from '../../ui/Button'
 import { TextArea, TextField } from '../../ui/form'
+import { LOG_LIMITS } from '../../config/logRules'
 import { DayPick } from '../../ui/DayPick'
+import { DistanceField } from '../../ui/DistanceField'
 import { DurationField } from '../../ui/DurationField'
 import { Slider } from '../../ui/Slider'
-import { WheelPanel } from '../../ui/WheelPicker'
 import { PaceRow } from './PaceRow'
 import { StepField } from '../../ui/StepField'
 import { EffortPicker } from '../../ui/EffortPicker'
@@ -64,10 +65,7 @@ import { RewardPanel } from '../progress/RewardPanel'
 import { Scissors } from '../progress/LevelUpMoment'
 
 const LABEL_IDS = SESSION_LABELS.map((l) => l.id)
-const upTo = (n: number) => Array.from({ length: n }, (_, i) => i)
-const KM_WHEEL = upTo(51)
-const NOTE_MIN = 5
-const TENTHS = upTo(10)
+const NOTE_MIN = LOG_LIMITS.minNoteLength
 
 const OPTIONAL_FIELDS: (keyof RunDraft)[] = ['avgHeartRate', 'maxHeartRate']
 
@@ -352,43 +350,12 @@ export function LogPage() {
             {touch ? (
               // A finger gets a slider and clock drums; no keyboard pops up.
               <div className="flex flex-col gap-5">
-                <Slider
+                <DistanceField
                   id="run-distance"
-                  label="Distance"
-                  unit="km"
-                  max={50}
-                  step={0.1}
                   picks={usual}
                   value={draft.distanceKm}
                   onChange={(distanceKm) => update({ distanceKm })}
                   error={errors.distanceKm}
-                  wheel={(close) => {
-                    // Drums like the time: whole km and tenths.
-                    const km = parseKm(draft.distanceKm) ?? 0
-                    const [whole, tenth] = [Math.floor(km), Math.round((km % 1) * 10) % 10]
-                    const set = (w: number, t: number) =>
-                      update({ distanceKm: w || t ? String((w * 10 + t) / 10) : '' })
-                    return (
-                      <WheelPanel
-                        onDone={close}
-                        columns={[
-                          {
-                            label: 'Km',
-                            values: KM_WHEEL,
-                            value: whole,
-                            onChange: (w) => set(w, tenth),
-                          },
-                          {
-                            label: 'Tenths',
-                            values: TENTHS,
-                            value: tenth,
-                            format: (t) => `.${t}`,
-                            onChange: (t) => set(whole, t),
-                          },
-                        ]}
-                      />
-                    )
-                  }}
                 />
                 <DurationField
                   id="run-duration"
@@ -412,16 +379,9 @@ export function LogPage() {
             ) : (
               // A mouse and keyboard: type, or nudge with − and + and the arrow keys.
               <div className="grid items-start gap-5 md:grid-cols-3 md:gap-4">
-                <StepField
+                <DistanceField
                   id="run-distance"
-                  label="Distance (km)"
-                  name="distance"
-                  placeholder="8.5"
-                  step={0.5}
-                  start={5}
-                  parse={parseKm}
-                  format={(n) => String(n)}
-                  picks={usual.map((v) => ({ value: v, label: String(v) }))}
+                  picks={usual}
                   value={draft.distanceKm}
                   onChange={(distanceKm) => update({ distanceKm })}
                   error={errors.distanceKm}
@@ -432,7 +392,7 @@ export function LogPage() {
                   name="time"
                   placeholder="47:00"
                   inputMode="text"
-                  step={60}
+                  step={30}
                   start={30 * 60}
                   parse={parseDuration}
                   format={formatDuration}
@@ -466,7 +426,6 @@ export function LogPage() {
 
           <RunTagPicker
             label="Session"
-            meter={false}
             name="run-label"
             options={LABEL_IDS}
             value={labelOf(draft)}

@@ -35,6 +35,10 @@ export function fromLabel(label: LabelId): { type: RunType; focus: RunFocus | ''
   return { type: 'fast', focus: label }
 }
 
+/** One kind of session from the address (`?session=race`); anything else means all of them. */
+export const parseLabel = (value: string | null): LabelId | null =>
+  SESSION_LABELS.find((l) => l.id === value)?.id ?? null
+
 export const labelName = (id: LabelId) => SESSION_LABELS.find((l) => l.id === id)?.name ?? id
 
 export const runLabel = (run: { type: RunType; focus?: RunFocus | '' }) => labelName(labelOf(run))

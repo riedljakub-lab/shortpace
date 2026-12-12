@@ -79,18 +79,7 @@ function Meter({ level, on }: { level: number; on: boolean }) {
   )
 }
 
-/** `stacked`: on a phone the name goes under the icon and meter. */
-function Face({
-  id,
-  on = false,
-  stacked = false,
-  meter = true,
-}: {
-  id: TagId
-  on?: boolean
-  stacked?: boolean
-  meter?: boolean
-}) {
+function Face({ id, on = false, meter = true }: { id: TagId; on?: boolean; meter?: boolean }) {
   const Icon = isRun(id) ? ICONS[id] : null
   return (
     <>
@@ -102,11 +91,7 @@ function Face({
           className={`shrink-0 ${on ? 'text-highlight' : 'text-danger'}`}
         />
       ) : null}
-      <span
-        className={`leading-4 ${stacked ? 'max-sm:order-last max-sm:w-full max-sm:text-center' : ''}`}
-      >
-        {NAMES[id]}
-      </span>
+      <span className="leading-4">{NAMES[id]}</span>
       {meter && isRun(id) ? <Meter level={EFFORT[id]} on={on} /> : null}
     </>
   )
@@ -146,22 +131,19 @@ export function RunTag({ id, className = '' }: { id: TagId; className?: string }
   )
 }
 
-/** Tags to choose one from. Native radios underneath; the chosen one is filled. */
+/** Tags to choose one from, without the effort meter. Native radios underneath; the chosen one is filled. */
 export function RunTagPicker<T extends TagId>({
   label,
   name,
   options,
   value,
   onChange,
-  meter = true,
 }: {
   label: string
   name: string
   options: readonly T[]
   value: T
   onChange: (id: T) => void
-  /** false where the effort is asked right below. */
-  meter?: boolean
 }) {
   return (
     <fieldset className="min-w-0">
@@ -170,11 +152,7 @@ export function RunTagPicker<T extends TagId>({
         {options.map((id) => (
           <label
             key={id}
-            className={`${PILL} h-11 cursor-pointer rounded-xl px-3.5 text-sm transition-colors max-sm:justify-center ${
-              meter
-                ? 'max-sm:h-14 max-sm:flex-wrap max-sm:content-center max-sm:gap-y-1 max-sm:px-1'
-                : 'max-sm:gap-1.5 max-sm:px-0 max-sm:text-[13px]'
-            } has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-highlight ${
+            className={`${PILL} h-11 cursor-pointer rounded-xl px-3.5 text-sm transition-colors max-sm:justify-center max-sm:gap-1.5 max-sm:px-0 max-sm:text-[13px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-highlight ${
               id === value
                 ? 'border-accent bg-accent text-on-accent'
                 : `bg-paper text-ink hover:bg-highlight-soft ${isRun(id) ? 'border-highlight/60' : 'border-line'}`
@@ -188,7 +166,7 @@ export function RunTagPicker<T extends TagId>({
               onChange={() => onChange(id)}
               className="sr-only"
             />
-            <Face id={id} on={id === value} stacked={meter} meter={meter} />
+            <Face id={id} on={id === value} meter={false} />
           </label>
         ))}
       </div>

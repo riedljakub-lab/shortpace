@@ -288,6 +288,11 @@ describe('reading a chat', () => {
       within(screen.getByRole('group', { name: 'Emoji' })).getByRole('button', { name: '🔥' }),
     )
     expect(screen.getByLabelText('Your message')).toHaveValue('Great run🔥')
+    // Picking keeps it open for more; a tap anywhere else closes it.
+    fireEvent.pointerUp(screen.getByLabelText('Your message'))
+    await waitFor(() =>
+      expect(screen.queryByRole('group', { name: 'Emoji' })).not.toBeInTheDocument(),
+    )
   })
   it('reacts to a message sent to you, changes it and takes it back', async () => {
     const d = makeDesk([chat()], [msg(1), msg(2, { mine: true, reaction: '👍' })])

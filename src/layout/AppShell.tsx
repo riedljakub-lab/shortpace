@@ -7,6 +7,7 @@ import { badge, unreadIn, useChat } from '../chat/chatContext'
 import { PendingInvite } from '../features/invite/PendingInvite'
 import { runnerPath, useChosenRunner } from '../features/coach/useChosenRunner'
 import { Logo } from '../ui/Logo'
+import { parseLabel } from '../config/runTypes'
 import { parseRange } from '../domain/range'
 import { RangeButton } from '../features/dashboard/RangeButton'
 import { GearIcon, ShopIcon } from '../ui/icons'
@@ -163,18 +164,21 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
         <span className="font-semibold text-ink">{account.nickname}</span>
       </>
     ) : undefined
+  const setParam = (name: string, value: string | null) =>
+    setParams(
+      (p) => {
+        if (value) p.set(name, value)
+        else p.delete(name)
+        return p
+      },
+      { replace: true },
+    )
   const range = hasRange ? (
     <RangeButton
       value={parseRange(params.get('range'))}
-      onChange={(id) =>
-        setParams(
-          (p) => {
-            p.set('range', id)
-            return p
-          },
-          { replace: true },
-        )
-      }
+      onChange={(id) => setParam('range', id)}
+      session={parseLabel(params.get('session'))}
+      onSession={(id) => setParam('session', id)}
     />
   ) : null
   const desktopNav = (
