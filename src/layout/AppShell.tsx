@@ -12,6 +12,7 @@ import { parseRange } from '../domain/range'
 import { RangeButton } from '../features/dashboard/RangeButton'
 import { GearIcon, ShopIcon } from '../ui/icons'
 import { navItemsFor, type NavItem } from './navItems'
+import { useOpenAtTop } from './useOpenAtTop'
 import { useScrolled } from './useScrolled'
 
 // With hash URLs, a normal href="#main" would change the page, so we move focus by hand.
@@ -112,6 +113,7 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
   const [params, setParams] = useSearchParams()
   const ownDashboard = pathname === '/' && profile !== null && status !== 'out'
   const hasRange = ownDashboard || pathname.startsWith('/coach/runner/')
+  useOpenAtTop()
   const scrolled = useScrolled()
   const { chats } = useChat()
   const chosen = useChosenRunner(coachMode && account?.isCoach === true)
