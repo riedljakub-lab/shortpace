@@ -1,14 +1,43 @@
-import type { CSSProperties } from 'react'
+import type { ComponentType, CSSProperties, SVGProps } from 'react'
 import { formatShortDate } from '../../domain/dates'
 import { formatKm } from '../../domain/pace'
-import { raceTime, type UpcomingRace } from '../../domain/races'
-import { FlagIcon } from '../../ui/icons'
+import type { UpcomingRace } from '../../domain/races'
+import { ClockIcon, FlagIcon, RulerIcon } from '../../ui/icons'
 import { useFit } from '../../ui/useFit'
+import { minutesText } from '../log/runDraft'
 
 const ROW = 28
 const ON_PHONE = 2
 /** A desktop makes room for two, even when the squad is under them. */
 const AT_LEAST = 2
+
+/** Distance or time as on a session: icon, then the number. Keeps its column when not set. */
+function Amount({
+  Icon,
+  term,
+  children,
+}: {
+  Icon: ComponentType<SVGProps<SVGSVGElement>>
+  term: string
+  children: string | null
+}) {
+  return (
+    <span className="flex items-center gap-1.5 font-semibold">
+      {children ? (
+        <>
+          <Icon
+            width={16}
+            height={16}
+            aria-hidden="true"
+            className="shrink-0 text-muted @max-sm:hidden"
+          />
+          <span className="sr-only">{term} </span>
+          {children}
+        </>
+      ) : null}
+    </span>
+  )
+}
 
 /**
  * The races still ahead, one row each. A phone shows the next two; a desktop as many as fit in
@@ -36,7 +65,7 @@ export function UpcomingRaces({ races }: { races: readonly UpcomingRace[] }) {
       </h3>
       <div
         ref={ref}
-        className="relative h-(--phone) lg:h-auto lg:min-h-(--least) lg:flex-1"
+        className="@container relative h-(--phone) lg:h-auto lg:min-h-(--least) lg:flex-1"
         style={
           {
             '--phone': `${Math.min(ON_PHONE, count) * ROW}px`,
@@ -44,27 +73,32 @@ export function UpcomingRaces({ races }: { races: readonly UpcomingRace[] }) {
           } as CSSProperties
         }
       >
-        <ul aria-labelledby="races-title" className="absolute inset-x-0 top-0">
+        {/* One grid for all rows, so km sits under km and time under time. */}
+        <ul
+          aria-labelledby="races-title"
+          className="absolute inset-x-0 top-0 grid grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] gap-x-2 text-sm whitespace-nowrap tabular-nums @sm:gap-x-3"
+        >
           {shown.map((r, i) => (
             <li
               key={`${r.date}-${i}`}
-              className="flex items-center gap-2 text-sm whitespace-nowrap tabular-nums"
+              className="col-span-full grid grid-cols-subgrid items-center"
               style={{ height: ROW }}
             >
-              <FlagIcon
-                width={16}
-                height={16}
-                aria-hidden="true"
-                className="shrink-0 text-danger"
-              />
-              <span className="min-w-20 shrink-0 text-muted">{formatShortDate(r.date)}</span>
-              <span title={r.name} className="min-w-0 flex-1 truncate font-semibold">
+              <FlagIcon width={16} height={16} aria-hidden="true" className="text-danger" />
+              <span className="text-muted">
+                {/* A narrow card keeps its room for the name. */}
+                <span className="@max-sm:sr-only">{formatShortDate(r.date).split(' ')[0]} </span>
+                {formatShortDate(r.date).split(' ').slice(1).join(' ')}
+              </span>
+              <span title={r.name} className="truncate font-semibold">
                 {r.name}
               </span>
-              {r.km === undefined ? null : <span className="shrink-0">{formatKm(r.km)} km</span>}
-              {r.min === undefined ? null : (
-                <span className="shrink-0 font-semibold">{raceTime(r.min)}</span>
-              )}
+              <Amount Icon={RulerIcon} term="Distance">
+                {r.km === undefined ? null : `${formatKm(r.km)} km`}
+              </Amount>
+              <Amount Icon={ClockIcon} term="Time">
+                {r.min === undefined ? null : minutesText(r.min)}
+              </Amount>
             </li>
           ))}
         </ul>

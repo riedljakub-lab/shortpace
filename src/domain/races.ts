@@ -21,7 +21,3 @@ export function upcomingRaces(weeks: readonly WeekPlan[], today: string): Upcomi
     }))
     .sort((a, b) => a.date.localeCompare(b.date))
 }
-
-/** 105 → "1:45 h", 45 → "45 min". */
-export const raceTime = (min: number): string =>
-  min < 60 ? `${min} min` : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h`

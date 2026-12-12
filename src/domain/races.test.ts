@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DayPlan, WeekPlan } from './plan'
-import { raceTime, upcomingRaces } from './races'
+import { upcomingRaces } from './races'
 
 const day = (date: string, over: Partial<DayPlan> = {}, focus?: 'race' | 'hills'): DayPlan => ({
   day: 'sun',
@@ -30,8 +30,5 @@ describe('upcoming races', () => {
       '2026-12-12',
       '2027-03-14',
     ])
-  })
-  it('writes the set time short', () => {
-    expect([45, 60, 105, 725].map(raceTime)).toEqual(['45 min', '1:00 h', '1:45 h', '12:05 h'])
   })
 })

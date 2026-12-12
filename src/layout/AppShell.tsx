@@ -273,9 +273,10 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
                   aria-label={`Your runner: ${account?.nickname ?? 'you'}`}
                   title="Your runner"
                   className={({ isActive }) =>
-                    `${ROUND} font-display font-bold text-accent ${isActive ? 'ring-2 ring-accent' : ''}`
+                    `${ROUND} font-display font-bold text-accent ${isActive ? 'border-accent! bg-accent!' : ''}`
                   }
                 >
+                  {/* Open: a green rim inside the button, so it stays as big as the others. */}
                   {/* Your runner's head; the first letter until you have a runner. */}
                   {profile ? (
                     <RunnerAvatar

@@ -62,7 +62,7 @@ describe('the upcoming races', () => {
   it('shows date, name, km and time, and leaves out what is not set', () => {
     render(<UpcomingRaces races={[race(0), { date: '2027-04-01', name: 'Fun run' }]} />)
     const [first, second] = screen.getAllByRole('listitem')
-    expect(first).toHaveTextContent('Wed 10 MarRace 021.1 km1:45 h')
+    expect(first).toHaveTextContent('Wed 10 MarRace 0Distance 21.1 kmTime 1:45:00')
     expect(second).toHaveTextContent(/^Thu 1 AprFun run$/)
   })
   it('shows as many as fit and says how many there are', () => {
