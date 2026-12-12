@@ -157,6 +157,11 @@ describe('the badge', () => {
     expect(screen.getAllByRole('link', { name: 'Messages' })).toHaveLength(2)
     unmount()
     await open(d.desk, '/coach/messages', true)
+    // No runner chosen: the Squad button leads on to the plans, also from here.
+    for (const l of screen.getAllByRole('link', { name: 'Squad' })) {
+      expect(l).toHaveAttribute('href', '/coach/plan')
+      expect(l).not.toHaveAttribute('aria-disabled')
+    }
     expect(screen.getAllByRole('link', { name: 'My stats, switch to runner' })).toHaveLength(2)
     // Both menus say it; the bar has no icon for the section you're on.
     expect(screen.getAllByRole('link', { name: 'Messages, 3 unread' })).toHaveLength(2)

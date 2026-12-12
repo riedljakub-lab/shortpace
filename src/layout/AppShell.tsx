@@ -124,7 +124,8 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
           Plan: runnerPath('plan', runnerId, chats),
           Messages: runnerPath('messages', runnerId, chats),
         }
-      : undefined,
+      : // Already with the squad: the raised button leads on to its plans.
+        { Squad: '/coach/plan' },
   )
   // With a runner chosen the Messages tab is their chat, so it counts only theirs.
   const unread = runnerId
@@ -141,14 +142,15 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
       : label === 'Messages' && unread
         ? `Messages, ${badge(unread)} unread`
         : undefined
-  /** With no runner chosen Dashboard is the squad's too; then Squad is the one to mark. */
+  /** With no runner chosen Dashboard is the squad's too; then Squad is the one lit. */
   const marked = (item: NavItem, isActive: boolean) =>
     isActive && !(item.to === '/coach' && !item.raised)
   /** Squad is lit as long as no runner is chosen, also on the squad's plans and messages. */
   const raisedOn = (isActive: boolean) => (coachMode ? !runnerId : isActive)
   /** Already there: the raised button does nothing, also under a finger or a mouse. */
   const isDead = (item: NavItem) => (item.raised && item.to === pathname) || undefined
-  const isHere = (item: NavItem) => (item.to === pathname && !marked(item, true) ? 'false' : 'page')
+  /** On the squad's plans two links lead here; Plan is the one to name. */
+  const isHere = (item: NavItem) => (coachMode && item.raised ? 'false' : 'page')
   const countOf = ({ label, switch: isSwitch }: NavItem) =>
     isSwitch ? otherSide : label === 'Messages' ? unread : 0
   // Coach mode has its own app bar: whose pages these are, and the two other sections.
@@ -244,7 +246,8 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
         <header className={STICKY}>
           <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-8 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-4">
             {/* Whose pages these are: Coach | Squad, or Coach | the runner's name. The logo is
-                home: their dashboard, or the squad's. The Squad button lets go of the runner. */}
+                home: their dashboard, or the squad's. The Squad button lets go of the runner, then
+                leads to everyone's plans. */}
             <Link
               to={runnerId ? runnerPath('dashboard', runnerId, chats) : '/coach'}
               aria-label={`ShortPace home, ${runnerId ? `now with ${chosen.name}` : 'the squad'}`}

@@ -36,8 +36,6 @@ export interface RunnerOverview {
   days: DayLoad[]
   /** Effort (of 5) of each of this week's runs. */
   efforts: number[]
-  /** The longest run of this week. */
-  longest: { date: string; km: number; type: Run['type'] } | null
   /** The latest run at all. */
   lastRun: string | null
   /** The last four full weeks (or since the coaching began): planned run days and how many ran. */
@@ -139,10 +137,6 @@ export function runnerOverview(input: OverviewInput): RunnerOverview {
     }
   })
   const week = between(monday, today)
-  const longest = week.reduce<Run | null>(
-    (best, r) => (!best || r.distanceKm > best.distanceKm ? r : best),
-    null,
-  )
 
   return {
     thisWeek: {
@@ -152,7 +146,6 @@ export function runnerOverview(input: OverviewInput): RunnerOverview {
     },
     days,
     efforts: week.map((r) => effortOf5(r.effort)),
-    longest: longest && { date: longest.date, km: longest.distanceKm, type: longest.type },
     lastRun: runs.reduce<string | null>((a, r) => (a === null || r.date > a ? r.date : a), null),
     kept,
     attention,

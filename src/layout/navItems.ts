@@ -38,7 +38,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
 export const COACH_NAV_ITEMS: readonly NavItem[] = [
   { to: '/coach', label: 'Dashboard', Icon: ChartIcon },
   { to: '/coach/plan', label: 'Plan', Icon: PlanIcon },
-  // The whole squad, like the logo: lets go of the runner the coach was looking at.
+  // The whole squad: lets go of the runner the coach was looking at. Once there, it leads to Plan.
   { to: '/coach', label: 'Squad', Icon: PeopleIcon, raised: true },
   { to: '/coach/messages', label: 'Messages', Icon: MessageIcon, needsBackend: true },
   { to: '/', label: 'My stats', Icon: RunnerIcon, switch: true },
@@ -46,7 +46,8 @@ export const COACH_NAV_ITEMS: readonly NavItem[] = [
 
 /**
  * The tabs this person sees: the switch only for coaches, Messages only where accounts exist.
- * `runnerPaths`: a coach who has chosen a runner gets that runner's pages behind the same tabs.
+ * `runnerPaths`: a coach who has chosen a runner gets that runner's pages behind the same
+ * tabs; with none chosen, Squad leads on to the plans.
  */
 export function navItemsFor(
   coachMode: boolean,

@@ -7,7 +7,7 @@ import { createCoachDesk, type RunnerData } from '../../data/coachDesk'
 import { DataContext } from '../../data/dataContext'
 import type { DataSource } from '../../data/dataSource'
 import { SAMPLE_PROFILE, sampleRun } from '../../test/fixtures'
-import { CoachDashboardPage } from './CoachDashboardPage'
+import { CoachDashboardPage, WEEKS_BACK } from './CoachDashboardPage'
 
 const TODAY = '2026-12-02'
 beforeEach(() => {
@@ -98,8 +98,7 @@ describe('coach dashboard', () => {
     expect(stat('Avg effort')).toHaveTextContent('/5')
     const hero = screen.getByRole('region', { name: 'Squad km this week' })
     expect(hero).toHaveTextContent('19.5')
-    expect(hero).toHaveTextContent('Bob · 12 km')
-    expect(hero).toHaveTextContent('Tue 1 Dec · Long')
+    expect(hero).not.toHaveTextContent('Longest run')
     expect(screen.getByRole('region', { name: 'Consistency' })).toHaveTextContent(
       'Whole squad · last 12 weeks',
     )
@@ -110,6 +109,11 @@ describe('coach dashboard', () => {
     expect(
       within(screen.getByRole('region', { name: 'Km by session' })).getByRole('img'),
     ).toHaveAccessibleName(/Mon 30 Nov 7.5 km, Tue 1 Dec 12 km/)
+    // Hero, heatmap, km by session, then the runners.
+    const order = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    const at = order.indexOf('Km by session')
+    expect(at).toBeGreaterThan(order.indexOf('Consistency'))
+    expect(at).toBeLessThan(order.findIndex((t) => /^(Needs attention|Your runners)/.test(t ?? '')))
   })
   it('leafs back through past weeks in the hero, while the cards stay on now', async () => {
     const anna = runner('Anna', { runs: [run('2026-11-24', 9), run('2026-11-30', 5)] })
@@ -119,11 +123,36 @@ describe('coach dashboard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Previous week' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Your squad last week' })).toBeVisible()
     expect(hero()).toHaveTextContent('Week 48 · 23–29 Nov')
-    expect(hero()).toHaveTextContent('Anna · 9 km')
+    expect(hero()).toHaveTextContent('9 km')
     expect(hero()).not.toHaveTextContent('Today')
     expect(cards('Your runners')[0]).toHaveTextContent('5 km this week')
     fireEvent.click(screen.getByRole('button', { name: 'Next week' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Your squad this week' })).toBeVisible()
+  })
+  it('steps a week when the hero is dragged: left is earlier, right is later', async () => {
+    await page(async () => [runner('Anna')])
+    const hero = screen.getByRole('region', { name: 'Squad km this week' })
+    const drag = (dx: number, dy = 0, on: Element = hero) => {
+      const at = { pointerId: 1, isPrimary: true, button: 0 }
+      fireEvent.pointerDown(on, { ...at, clientX: 200, clientY: 200 })
+      fireEvent.pointerMove(on, { ...at, clientX: 200 + dx / 2, clientY: 200 + dy / 2 })
+      fireEvent.pointerMove(on, { ...at, clientX: 200 + dx, clientY: 200 + dy })
+      fireEvent.pointerUp(on, { ...at, clientX: 200 + dx, clientY: 200 + dy })
+    }
+    const title = () => screen.getByRole('heading', { level: 1 }).textContent
+    drag(90) // nothing after this week
+    drag(-40) // too short
+    drag(-70, 90) // a scroll
+    drag(-90, 0, screen.getByRole('button', { name: 'Previous week' })) // a button is a button
+    expect(title()).toBe('Your squad this week')
+    drag(-90)
+    expect(title()).toBe('Your squad last week')
+    drag(-90)
+    expect(title()).toBe('Your squad 2 weeks ago')
+    drag(90)
+    expect(title()).toBe('Your squad last week')
+    for (let i = 0; i < 12; i++) drag(-90)
+    expect(title()).toBe(`Your squad ${WEEKS_BACK} weeks ago`)
   })
   it('says so when all is well or nobody is there', async () => {
     await page(async () => [runner('Anna')])
