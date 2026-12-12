@@ -88,14 +88,14 @@ export function StepField({
         </button>
       </div>
       {picks ? (
-        <div className="flex flex-wrap justify-center gap-1.5">
+        <div className="flex flex-wrap justify-center gap-1">
           {picks.map((p) => (
             <button
               key={p.value}
               type="button"
               aria-pressed={now === p.value}
               onClick={() => onChange(format(p.value))}
-              className="min-h-8 rounded-full border border-control px-3 text-sm font-semibold tabular-nums hover:bg-accent-soft aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent"
+              className="min-h-8 rounded-full border border-control px-2 text-sm font-semibold tabular-nums hover:bg-accent-soft aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent"
             >
               {p.label}
             </button>

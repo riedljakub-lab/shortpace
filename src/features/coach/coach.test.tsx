@@ -307,14 +307,29 @@ describe('whose plan (the Plan tab)', () => {
     })
   const cards = () =>
     within(screen.getByRole('list', { name: 'Your trainees' })).getAllByRole('link')
-  it('shows each goal and how much of the plan was kept, linking to the plan', async () => {
+  it('shows each goal and how much of the plan was kept, linking to the dashboard', async () => {
     open('/coach/plan', squad())
     await screen.findByRole('list', { name: 'Your trainees' })
-    const anna = screen.getByRole('link', { name: 'Anna, open plan' })
-    expect(anna).toHaveAttribute('href', '/coach/plan/Anna')
+    const anna = screen.getByRole('link', { name: 'Anna, open dashboard' })
+    expect(anna).toHaveAttribute('href', '/coach/runner/Anna')
     expect(anna).toHaveTextContent('Goal')
     expect(anna).toHaveTextContent('Plan kept · 4 weeks')
     expect(anna).toHaveTextContent(/\d+ %/)
+  })
+  it('lights the Squad button until a runner is chosen, but the page is Plan', async () => {
+    const { unmount } = open('/coach/plan', squad())
+    await screen.findByRole('list', { name: 'Your trainees' })
+    const lit = () =>
+      screen
+        .getAllByRole('link', { name: 'Squad' })
+        .map((l) => l.querySelector('[data-on]')?.getAttribute('data-on'))
+    expect(new Set(lit())).toEqual(new Set(['true']))
+    for (const l of screen.getAllByRole('link', { name: 'Squad' }))
+      expect(l).not.toHaveAttribute('aria-current', 'page')
+    unmount()
+    open('/coach/plan/Anna', squad())
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    expect(new Set(lit())).toEqual(new Set(['false']))
   })
   it('filters by goal', async () => {
     open('/coach/plan', squad())
@@ -323,7 +338,7 @@ describe('whose plan (the Plan tab)', () => {
     const goals = screen.getByRole('group', { name: 'Goal' })
     expect(within(goals).getByRole('button', { name: 'Marathon, 1 runner' })).toBeInTheDocument()
     fireEvent.click(within(goals).getByRole('button', { name: 'Marathon, 1 runner' }))
-    expect(cards().map((c) => c.getAttribute('href'))).toEqual(['/coach/plan/Bob'])
+    expect(cards().map((c) => c.getAttribute('href'))).toEqual(['/coach/runner/Bob'])
     fireEvent.click(within(goals).getByRole('button', { name: 'All goals, 2 runners' }))
     expect(cards()).toHaveLength(2)
   })

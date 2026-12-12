@@ -6,6 +6,8 @@ import { WheelPanel } from './WheelPicker'
 const upTo = (n: number) => Array.from({ length: n }, (_, i) => i)
 const HOURS = upTo(24)
 const SIXTY = upTo(60)
+/** Where the drums start when there is no time yet. */
+const START = '30:00'
 const two = (n: number) => String(n).padStart(2, '0')
 
 /** A run's time on a touch screen: tapping the field opens clock drums instead of the keyboard. */
@@ -36,7 +38,10 @@ export function DurationField({
         {...field}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setOpen(true)
+          if (!value.trim()) onChange(START)
+        }}
         inputMode="none"
         autoComplete="off"
         placeholder="47:00"

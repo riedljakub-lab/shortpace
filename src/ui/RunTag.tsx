@@ -79,7 +79,8 @@ function Meter({ level, on }: { level: number; on: boolean }) {
   )
 }
 
-function Face({ id, on = false }: { id: TagId; on?: boolean }) {
+/** `stacked`: on a phone the name goes under the icon and meter. */
+function Face({ id, on = false, stacked = false }: { id: TagId; on?: boolean; stacked?: boolean }) {
   const Icon = isRun(id) ? ICONS[id] : null
   return (
     <>
@@ -91,7 +92,11 @@ function Face({ id, on = false }: { id: TagId; on?: boolean }) {
           className={`shrink-0 ${on ? 'text-highlight' : 'text-danger'}`}
         />
       ) : null}
-      <span className="leading-4">{NAMES[id]}</span>
+      <span
+        className={`leading-4 ${stacked ? 'max-sm:order-last max-sm:w-full max-sm:text-center' : ''}`}
+      >
+        {NAMES[id]}
+      </span>
       {isRun(id) ? <Meter level={EFFORT[id]} on={on} /> : null}
     </>
   )
@@ -148,11 +153,11 @@ export function RunTagPicker<T extends TagId>({
   return (
     <fieldset className="min-w-0">
       <legend className="mb-2 text-sm font-semibold">{label}</legend>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-3">
         {options.map((id) => (
           <label
             key={id}
-            className={`${PILL} h-11 cursor-pointer rounded-xl px-3.5 text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-highlight ${
+            className={`${PILL} h-11 cursor-pointer rounded-xl px-3.5 text-sm transition-colors max-sm:h-14 max-sm:flex-wrap max-sm:content-center max-sm:justify-center max-sm:gap-y-1 max-sm:px-1 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-highlight ${
               id === value
                 ? 'border-accent bg-accent text-on-accent'
                 : `bg-paper text-ink hover:bg-highlight-soft ${isRun(id) ? 'border-highlight/60' : 'border-line'}`
@@ -166,7 +171,7 @@ export function RunTagPicker<T extends TagId>({
               onChange={() => onChange(id)}
               className="sr-only"
             />
-            <Face id={id} on={id === value} />
+            <Face id={id} on={id === value} stacked />
           </label>
         ))}
       </div>

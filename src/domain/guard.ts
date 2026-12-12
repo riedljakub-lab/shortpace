@@ -2,7 +2,8 @@
 import { effortOf5 } from '../config/runTypes'
 import { GUARD_RULES as G } from '../config/guard'
 import { addDays, formatShortDate } from './dates'
-import { formatKm } from './pace'
+import type { LabelId } from '../config/runTypes'
+import { formatKm, formatPace } from './pace'
 import type { Run } from './types'
 
 export interface GuardMessage {
@@ -73,6 +74,32 @@ export function spikeMessage(
         body: `This is ${result.overPct}% longer than your longest run in the last 30 days (${formatKm(result.longestKm)} km). If it feels like a lot, stop at ${safeKm(result.limitKm)} km.`,
       }
   }
+}
+
+/** A pace that can't be right, or is far too fast for the session. Slow is never a problem. */
+export function paceWarning(
+  pace: number,
+  goal: number | undefined,
+  label: LabelId,
+): GuardMessage | null {
+  if (!goal) return null
+  const facts = `${formatPace(pace)} /km against a goal of ${formatPace(goal)} /km.`
+  if (pace < goal * (1 - G.pace.wayFaster)) {
+    return {
+      tone: 'warning',
+      title: 'That’s very fast.',
+      body: `${facts} Check the distance and time. You can still save it.`,
+    }
+  }
+  const easy = label === 'zone2' || label === 'long'
+  if (easy && pace < goal - G.pace.onGoalSec) {
+    return {
+      tone: 'warning',
+      title: 'Too fast for an easy run.',
+      body: `${facts} ${label === 'long' ? 'Long' : 'Zone 2'} runs should be slower than your goal pace. You can still save it.`,
+    }
+  }
+  return null
 }
 
 export interface RestAdvice {

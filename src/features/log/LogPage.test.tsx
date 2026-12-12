@@ -61,11 +61,13 @@ describe('Log a run', () => {
     type('Distance (km)', '8,5')
     type(/^Time/, '47:00')
     expect(screen.getByText('5:32 /km')).toBeInTheDocument() // live pace
-    // Next to the goal (5:15), with a line for the session picked.
+    // Next to the goal (5:15), without a comment: slow is fine.
     expect(screen.getByText('17 s/km to go')).toBeInTheDocument()
-    expect(screen.getByText('Nice and slow, just how Zone 2 likes it.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: /^Long/ }))
-    expect(screen.getByText(/^Steady kilometres in the bank/)).toBeInTheDocument()
+    expect(screen.queryByText('Too fast for an easy run.')).not.toBeInTheDocument()
+    type(/^Time/, '40:00')
+    expect(screen.getByText('Too fast for an easy run.')).toBeInTheDocument()
+    type(/^Time/, '47:00')
     fireEvent.click(screen.getByRole('radio', { name: /^Effort 3 of 5/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Save run' }))
 
@@ -186,9 +188,12 @@ describe('Log a run', () => {
       const time = screen.getByLabelText('Time')
       expect(time).toHaveAttribute('inputmode', 'none')
       fireEvent.click(time)
+      expect(time).toHaveValue('30:00') // where the drums start
       fireEvent.keyDown(screen.getByRole('listbox', { name: 'Minutes' }), { key: 'ArrowDown' })
-      expect(time).not.toHaveValue('')
+      expect(time).toHaveValue('31:00')
       type('Time', '47:00')
+      fireEvent.click(time)
+      expect(time).toHaveValue('47:00') // a time that's there stays
 
       fireEvent.change(screen.getByLabelText('Elevation'), { target: { value: '120' } })
       fireEvent.click(screen.getByRole('radio', { name: /Effort 3 of 5/ }))

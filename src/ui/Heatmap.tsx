@@ -109,9 +109,10 @@ export function Heatmap({
             </span>
           ))}
         </div>
-        {/* One row: what the icons mean on the left, how dark means how much on the right. */}
-        <figcaption className="col-span-2 mt-1 flex items-center justify-between gap-3 overflow-hidden whitespace-nowrap">
-          <span className="flex min-w-0 items-center gap-2.5">
+        {/* What the icons mean on the left, in as many lines as it takes; how dark means how much
+            keeps its place on the right. */}
+        <figcaption className="col-span-2 mt-1 flex items-start justify-between gap-3 whitespace-nowrap">
+          <span className="flex max-w-3/5 flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="flex items-center gap-1">
               <i aria-hidden="true" className={`size-2.5 rounded-[3px] ${MISSED}`} />
               <span className={icons ? 'max-sm:sr-only' : undefined}>{missedLabel}</span>

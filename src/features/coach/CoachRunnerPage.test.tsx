@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { ChatContext, type ChatContextValue } from '../../chat/chatContext'
@@ -27,7 +27,7 @@ async function open(
   const desk = { plan: vi.fn(plan) } as unknown as CoachDesk
   const source = { coach: desk } as unknown as DataSource
   const chat = {
-    chats: [{ id: 'c1', iAmCoach: true, active: true, otherId: 'Anna' }],
+    chats: [{ id: 'c1', iAmCoach: true, active: true, otherId: 'Anna', unread: 3 }],
   } as unknown as ChatContextValue
   render(
     <DataContext value={{ source, reload: () => undefined }}>
@@ -50,7 +50,16 @@ describe('a coach opening one runner', () => {
     expect(desk.plan).toHaveBeenCalledWith('Anna')
     expect(screen.getByRole('heading', { level: 1, name: 'Anna' })).toBeInTheDocument()
     expect(screen.getByText(/^Gap to goal pace · /)).toBeInTheDocument()
-    expect(screen.getByText(anna.trainee.realName)).toBeInTheDocument()
+    const hero = screen.getByRole('region', { name: /^Gap to goal pace/ })
+    expect(hero).toHaveTextContent(`${anna.trainee.realName} · `)
+    expect(within(hero).getByRole('link', { name: 'Message Anna, 3 unread' })).toHaveAttribute(
+      'href',
+      '/coach/messages/c1',
+    )
+    expect(within(hero).getByRole('link', { name: 'Open plan of Anna' })).toHaveAttribute(
+      'href',
+      '/coach/plan/Anna',
+    )
   })
 
   it('never shows level, shorts, XP or coins: those are not shared with a coach', async () => {

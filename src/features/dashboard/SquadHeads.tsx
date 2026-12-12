@@ -28,7 +28,7 @@ export function SquadHeads({
   const shown = squad.length > places ? squad.slice(0, places - 1) : squad
   const rest = squad.length - shown.length
   const more = rest ? (
-    <span className="flex size-11 items-center justify-center rounded-full bg-accent-soft text-sm font-bold text-accent tabular-nums">
+    <span className="flex size-11 items-center justify-center rounded-lg bg-accent-soft text-sm font-bold text-accent tabular-nums">
       <span aria-hidden="true">{rest > 99 ? badge(rest) : `+${rest}`}</span>
       <span className="sr-only">{rest} more</span>
     </span>
@@ -68,7 +68,7 @@ export function SquadHeads({
             return (
               <li key={h.to ?? `${h.coach}-${h.nickname}`}>
                 {h.to ? (
-                  <Link to={h.to} className={`${box} rounded-md hover:underline`}>
+                  <Link to={h.to} className={`${box} rounded-md`}>
                     {head}
                   </Link>
                 ) : (
@@ -80,7 +80,7 @@ export function SquadHeads({
           {more ? (
             <li className="flex h-16 w-16 justify-center">
               {moreTo ? (
-                <Link to={moreTo} className="h-11 rounded-full">
+                <Link to={moreTo} className="h-11 rounded-lg">
                   {more}
                 </Link>
               ) : (

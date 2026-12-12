@@ -67,12 +67,6 @@ export function DayPick({
               <span aria-hidden="true" className="text-sm font-bold tabular-nums">
                 {num}
               </span>
-              {date === today ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute bottom-1 size-1.5 rounded-full bg-highlight"
-                />
-              ) : null}
             </label>
           )
         })}

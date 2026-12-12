@@ -75,7 +75,7 @@ export function DashboardView({
   eyebrow,
   aside,
   children,
-  nameInBar = false,
+  head,
   planned,
   races,
   squad,
@@ -84,13 +84,14 @@ export function DashboardView({
   runs: readonly Run[]
   today: string
   progress: Progression | null
-  title: string
+  /** Needed unless `head` has it. */
+  title?: string
   eyebrow?: string
   aside?: ReactNode
   /** Shown under the page head, e.g. notices. */
   children?: ReactNode
-  /** The app bar already shows the title (coach view), so the heading is for screen readers. */
-  nameInBar?: boolean
+  /** Top of the hero: whose dashboard it is (coach view). Brings its own heading. */
+  head?: ReactNode
   /** Days the stored plan had a run on, so the heatmap can show what was missed. */
   planned?: ReadonlySet<string>
   /** Races still ahead in the plan, soonest first. */
@@ -163,21 +164,19 @@ export function DashboardView({
   return (
     <div className="flex flex-col gap-4 lg:gap-6">
       {/* Desktop: the title. The range is in the app bar on every size. */}
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-lg:sr-only">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
-          <h1
-            tabIndex={-1}
-            className={
-              nameInBar
-                ? 'sr-only'
-                : 'font-display text-4xl font-bold tracking-tight wrap-anywhere outline-none'
-            }
-          >
-            {title}
-          </h1>
+      {head ? null : (
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-lg:sr-only">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
+            <h1
+              tabIndex={-1}
+              className="font-display text-4xl font-bold tracking-tight wrap-anywhere outline-none"
+            >
+              {title}
+            </h1>
+          </div>
         </div>
-      </div>
+      )}
       {aside}
       {children}
 
@@ -185,6 +184,7 @@ export function DashboardView({
         {/* Both cards end at the same line, whichever is taller. */}
         <div className="grid min-w-0 lg:col-span-7">
           <HeroCard
+            head={head}
             label={`Gap to goal pace (${formatPace(goal)} /km)`}
             eyebrow={
               <>

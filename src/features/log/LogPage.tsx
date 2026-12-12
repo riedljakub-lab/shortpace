@@ -3,7 +3,13 @@ import { flushSync } from 'react-dom'
 import { useSearchParams } from 'react-router'
 import { fromLabel, LABEL_EFFORT, labelOf, runLabel, SESSION_LABELS } from '../../config/runTypes'
 import { formatShortDate, isIsoDate, todayIso } from '../../domain/dates'
-import { checkSpike, restDayAdvice, spikeMessage, type GuardMessage } from '../../domain/guard'
+import {
+  checkSpike,
+  paceWarning,
+  restDayAdvice,
+  spikeMessage,
+  type GuardMessage,
+} from '../../domain/guard'
 import { intensityLabel, personalMaxHr } from '../../domain/intensity'
 import { longestRecentKm, usualDistances } from '../../domain/history'
 import {
@@ -131,10 +137,12 @@ export function LogPage() {
   const spikeFor = (km: number, date: string, when: 'draft' | 'logged') =>
     spikeMessage(km, checkSpike(km, longestRecentKm({ profile, runs, onDate: date })), when)
 
-  // Warn while typing, before the run is saved. Never blocks saving.
+  // Only real warnings while typing, no tips. Never blocks saving.
   const draftKm = parseKm(draft.distanceKm)
   const draftWarning =
     draftKm && isIsoDate(draft.date) ? spikeFor(draftKm, draft.date, 'draft') : null
+
+  const paceAlert = pace ? paceWarning(pace, profile?.goalPaceSecPerKm, labelOf(draft)) : null
 
   // Runs that were a big jump when they happened get a tag in the list.
   const spikeRunIds = new Set(
@@ -441,13 +449,12 @@ export function LogPage() {
                 />
               </div>
             )}
-            {pace ? (
-              <PaceRow pace={pace} goal={profile?.goalPaceSecPerKm} label={labelOf(draft)} />
-            ) : null}
+            {pace ? <PaceRow pace={pace} goal={profile?.goalPaceSecPerKm} /> : null}
           </div>
 
-          <div aria-live="polite" className="-mt-2 empty:hidden">
-            {draftWarning ? <GuardNotice message={draftWarning} /> : null}
+          <div aria-live="polite" className="-mt-2 flex flex-col gap-3 empty:hidden">
+            {paceAlert ? <GuardNotice message={paceAlert} /> : null}
+            {draftWarning?.tone === 'warning' ? <GuardNotice message={draftWarning} /> : null}
           </div>
 
           <RunTagPicker
