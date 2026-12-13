@@ -1,4 +1,3 @@
-import { useMemo } from 'react'
 import { runnerLook, variantSex, type RunnerId } from '../config/runners'
 import { pixelRunner, type PixelRect } from './pixelRunner'
 
@@ -20,6 +19,34 @@ function sceneMargin(rects: readonly PixelRect[], crop: 'square' | 'tile'): Pixe
     else out.push({ x: -10, y, w: 10, fill: at(0, y) }, { x: 32, y, w: 10, fill: at(31, y) })
   }
   return out
+}
+
+const pictures = new Map<string, string>()
+
+/**
+ * One runner as one picture, drawn once and then reused. As ~400 separate squares on the page, a
+ * squad of 50 was 40,000 elements and took seconds to show.
+ */
+function pictureOf(
+  runner: RunnerId,
+  variant: ReturnType<typeof variantSex>,
+  level: number,
+  crop: keyof typeof VIEWBOX,
+): string {
+  const key = `${runner}|${variant}|${level}|${crop}`
+  const drawn = pictures.get(key)
+  if (drawn) return drawn
+  const body = pixelRunner(runnerLook(runner, variant).look, level)
+  // Squares of one colour become one shape. They never overlap, so their order doesn't matter.
+  const shapes = new Map<string, string>()
+  for (const p of crop === 'full' ? body : [...sceneMargin(body, crop), ...body]) {
+    shapes.set(p.fill, `${shapes.get(p.fill) ?? ''}M${p.x} ${p.y}h${p.w}v1h-${p.w}z`)
+  }
+  const paths = [...shapes].map(([fill, d]) => `<path fill="${fill}" d="${d}"/>`).join('')
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VIEWBOX[crop]}" shape-rendering="crispEdges">${paths}</svg>`
+  const src = `data:image/svg+xml,${encodeURIComponent(svg)}`
+  pictures.set(key, src)
+  return src
 }
 
 interface Props {
@@ -55,31 +82,14 @@ export function RunnerAvatar({
   const lvl = Math.max(1, Math.min(10, Math.round(level || 1)))
   const square = crop !== 'full'
   const width = size ?? (crop === 'square' ? 44 : crop === 'tile' ? 104 : 96)
-  const rects = useMemo(() => {
-    const body = pixelRunner(runnerLook(runner, v).look, lvl)
-    return crop === 'full' ? body : [...sceneMargin(body, crop), ...body]
-  }, [runner, v, lvl, crop])
   return (
-    <svg
-      viewBox={VIEWBOX[crop]}
+    <img
+      src={pictureOf(runner, v, lvl, crop)}
+      alt={decorative ? '' : (label ?? `${r.name}, level ${lvl}`)}
       width={width}
       height={square ? width : width * 1.5}
-      shapeRendering="crispEdges"
-      className={`shrink-0 ${square ? 'rounded-md' : 'rounded-lg'} ${className}`}
-      {...(decorative
-        ? { 'aria-hidden': true, focusable: false }
-        : { role: 'img', 'aria-label': label ?? `${r.name}, level ${lvl}` })}
-    >
-      {rects.map((p) => (
-        <rect
-          key={`${p.x},${p.y},${p.fill}`}
-          x={p.x}
-          y={p.y}
-          width={p.w}
-          height={1}
-          fill={p.fill}
-        />
-      ))}
-    </svg>
+      draggable={false}
+      className={`max-w-none shrink-0 ${square ? 'rounded-md' : 'rounded-lg'} ${className}`}
+    />
   )
 }

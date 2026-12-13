@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useChat } from '../../chat/chatContext'
 import type { CoachDesk, RunnerData } from '../../data/coachDesk'
 import { useData } from '../../data/dataContext'
@@ -85,7 +85,7 @@ function Squad({ data }: { data: RunnerData[] }) {
   const today = back ? addDays(monday, 6) : realToday
   const todayIndex = daysBetween(monday, today)
   // The cards are about now; the hero and the bars about the week picked.
-  const rows: Row[] = data.map((d) => ({ ...d, overview: runnerOverview(d) }))
+  const rows = useMemo(() => data.map((d): Row => ({ ...d, overview: runnerOverview(d) })), [data])
   const needy = rows.filter((r) => r.overview.attention.length > 0)
   const fine = rows.filter((r) => r.overview.attention.length === 0)
   const picked = back

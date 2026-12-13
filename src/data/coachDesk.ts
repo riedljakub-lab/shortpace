@@ -51,6 +51,8 @@ export interface CoachDesk {
 
 /** Ids go into the web address, which has a length limit. */
 const PEOPLE_PER_QUESTION = 50
+/** How long the squad's numbers are shown again without asking. */
+export const FRESH_MS = 60_000
 // No notes or splits: the dashboard doesn't show them, so they aren't sent.
 const RUN_COLUMNS =
   'id, account_id, date, distance_km, duration_s, type, effort, focus, source, created_at'
@@ -72,25 +74,25 @@ function toTrainee(account: Row, avatar: Row | undefined, sex: unknown): Trainee
 }
 
 export function createCoachDesk(db: SupabaseClient, coachId: string): CoachDesk {
-  const people = async (ids: string[]): Promise<Trainee[]> => {
-    if (!ids.length) return []
+  const people = async (ids: string[]) => {
     const [accounts, avatars, profiles] = await Promise.all([
       db.from('account').select('id, nickname, real_name').in('id', ids),
       db.from('avatar').select('*').in('account_id', ids),
-      // Only for which runner variant to draw: a failure here must not hide the trainees.
-      db.from('runner_profile').select('account_id, sex').in('account_id', ids),
+      db.from('runner_profile').select('*').in('account_id', ids),
     ])
     if (accounts.error) throw new Error(accounts.error.message)
     if (avatars.error) throw new Error(avatars.error.message)
-    return (accounts.data as Row[])
-      .map((a) =>
-        toTrainee(
-          a,
-          (avatars.data as Row[]).find((v) => v.account_id === a.id),
-          ((profiles.data ?? []) as Row[]).find((p) => p.account_id === a.id)?.sex,
-        ),
-      )
-      .sort((a, b) => a.nickname.localeCompare(b.nickname))
+    const avatarOf = new Map((avatars.data as Row[]).map((a) => [a.account_id, a]))
+    const profileOf = new Map(((profiles.data ?? []) as Row[]).map((p) => [p.account_id, p]))
+    return {
+      list: (accounts.data as Row[])
+        .map((a) => toTrainee(a, avatarOf.get(a.id), profileOf.get(a.id)?.sex))
+        .sort((a, b) => a.nickname.localeCompare(b.nickname)),
+      avatarOf,
+      profileOf,
+      // Not thrown here: for a list of names, only the runner's variant needs the profile.
+      profilesFailed: profiles.error?.message,
+    }
   }
   /** Asked every time: an ended coaching must disappear, not stay in memory. */
   const activeIds = async (): Promise<string[]> => {
@@ -102,16 +104,19 @@ export function createCoachDesk(db: SupabaseClient, coachId: string): CoachDesk 
     if (error) throw new Error(error.message)
     return (data as Row[]).map((r) => String(r.trainee_id))
   }
+  let kept: { squad: string; at: number; data: RunnerData[] } | undefined
+  let edits = 0
+  /** Every change to a plan. Afterwards the squad's numbers are loaded fresh. */
   const ask = async (name: string, args: Row): Promise<boolean> => {
     const { error } = await db.rpc(name, { ...args, p_today: todayIso() })
+    kept = undefined
+    edits++
     return !error
   }
   const overviewOf = async (since: Map<string, string>, today: string): Promise<RunnerData[]> => {
     const ids = [...since.keys()]
-    const [trainees, profiles, avatars, runRows, weekRows] = await Promise.all([
+    const [{ list, avatarOf, profileOf, profilesFailed }, runRows, weekRows] = await Promise.all([
       people(ids),
-      db.from('runner_profile').select('*').in('account_id', ids),
-      db.from('avatar').select('*').in('account_id', ids),
       readPages((from, to) =>
         db
           .from('run')
@@ -134,15 +139,14 @@ export function createCoachDesk(db: SupabaseClient, coachId: string): CoachDesk 
           .range(from, to),
       ),
     ])
-    if (profiles.error) throw new Error(profiles.error.message)
-    if (avatars.error) throw new Error(avatars.error.message)
+    if (profilesFailed) throw new Error(profilesFailed)
     const runsOf = groupBy(runRows, 'account_id')
     const weeksOf = groupBy(weekRows, 'account_id')
-    return trainees.flatMap((trainee): RunnerData[] => {
+    return list.flatMap((trainee): RunnerData[] => {
       const { id } = trainee
-      const row = (profiles.data as Row[]).find((p) => p.account_id === id)
+      const row = profileOf.get(id)
       if (!row) return []
-      const avatar = (avatars.data as Row[]).find((a) => a.account_id === id) ?? null
+      const avatar = avatarOf.get(id) ?? null
       const runs = (runsOf.get(id) ?? []).map(rowToRun).filter((r): r is Run => r !== null)
       const profile = rowsToProfile(row, avatar, runs, today)
       const weeks = (weeksOf.get(id) ?? []).map((w) =>
@@ -152,7 +156,10 @@ export function createCoachDesk(db: SupabaseClient, coachId: string): CoachDesk 
     })
   }
   return {
-    trainees: async () => people(await activeIds()),
+    trainees: async () => {
+      const ids = await activeIds()
+      return ids.length ? (await people(ids)).list : []
+    },
     overview: async () => {
       const today = todayIso()
       const { data, error } = await db
@@ -165,27 +172,34 @@ export function createCoachDesk(db: SupabaseClient, coachId: string): CoachDesk 
         String(r.trainee_id),
         todayIso(new Date(String(r.started_at))), // the coach's local day
       ])
+      // Who is asked every time, so an ended coaching disappears at once. Their numbers are big
+      // and may be a minute old: coming back to the tab or the next page shows them straight away.
+      const squad = JSON.stringify([today, [...pairs].sort()])
+      if (kept?.squad === squad && Date.now() - kept.at < FRESH_MS) return kept.data
+      const edit = edits
       const groups: [string, string][][] = []
       for (let i = 0; i < pairs.length; i += PEOPLE_PER_QUESTION) {
         groups.push(pairs.slice(i, i + PEOPLE_PER_QUESTION))
       }
       const all = await Promise.all(groups.map((g) => overviewOf(new Map(g), today)))
-      return all.flat().sort((a, b) => a.trainee.nickname.localeCompare(b.trainee.nickname))
+      const fresh = all.flat().sort((a, b) => a.trainee.nickname.localeCompare(b.trainee.nickname))
+      // A plan changed while this was loading? Then it may already be old.
+      if (edit === edits) kept = { squad, at: Date.now(), data: fresh }
+      return fresh
     },
     plan: async (id) => {
       if (!(await activeIds()).includes(id)) return null
-      const [[trainee], profiles, avatar, runRows] = await Promise.all([
+      const [{ list, avatarOf, profileOf, profilesFailed }, runRows] = await Promise.all([
         people([id]),
-        db.from('runner_profile').select('*').eq('account_id', id).maybeSingle(),
-        db.from('avatar').select('*').eq('account_id', id).maybeSingle(),
         readAll(db, 'run', 'date', id),
       ])
-      if (profiles.error) throw new Error(profiles.error.message)
-      if (avatar.error) throw new Error(avatar.error.message)
-      if (!trainee || !profiles.data) return null
+      if (profilesFailed) throw new Error(profilesFailed)
+      const [trainee] = list
+      const row = profileOf.get(id)
+      if (!trainee || !row) return null
       const runs = runRows.map(rowToRun).filter((r): r is Run => r !== null)
       const today = todayIso()
-      const profile = rowsToProfile(profiles.data as Row, avatar.data as Row | null, runs, today)
+      const profile = rowsToProfile(row, avatarOf.get(id) ?? null, runs, today)
       return { trainee, profile, runs, weeks: await loadWeeks(db, id, historyFrom(today), profile) }
     },
     prepareWeek: (id, week) =>
