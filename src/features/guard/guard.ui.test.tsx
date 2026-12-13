@@ -1,10 +1,12 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../App'
 import type { Profile, Run } from '../../domain/types'
 import { PROFILE_KEY, PROFILE_VERSION, RUNS_KEY } from '../../storage/storage'
 import { SAMPLE_PROFILE, sampleRun } from '../../test/fixtures'
+import { fetchAllPages } from '../../appPages'
 
+beforeAll(fetchAllPages) // pages are fetched on first open; tests don't wait for that
 /** This week's days, Monday first: the days that were are listed under the ones to come. */
 const weekDays = () =>
   ['Earlier this week', /sessions$/].flatMap((name) => {

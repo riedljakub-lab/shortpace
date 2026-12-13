@@ -1,11 +1,13 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import messy from '../../../fixtures/garmin-english-messy.csv?raw'
 import App from '../../App'
 import type { Run } from '../../domain/types'
 import { PROFILE_KEY, PROFILE_VERSION, RUNS_KEY } from '../../storage/storage'
 import { SAMPLE_PROFILE, sampleRun } from '../../test/fixtures'
+import { fetchAllPages } from '../../appPages'
 
+beforeAll(fetchAllPages) // pages are fetched on first open; tests don't wait for that
 function openImport(runs: Run[] = []) {
   localStorage.setItem(
     PROFILE_KEY,

@@ -8,6 +8,8 @@ import { TagIcon } from './RunTag'
 
 const FILL = ['bg-heat-0', 'bg-heat-1', 'bg-heat-2', 'bg-heat-3', 'bg-heat-4'] as const
 const MISSED = 'bg-highlight-soft ring-2 ring-highlight ring-inset'
+/** Drawn inside, so today is no bigger than the rest. Dashed: still open, unlike a missed day. */
+const TODAY = 'outline-2 -outline-offset-2 outline-dashed outline-highlight'
 /** The icon has to stand out on every shade: dark on the light ones, light on the dark ones. */
 const ICON_ON = ['', 'text-accent', 'text-accent', 'text-on-accent', 'text-on-accent'] as const
 const NAME = Object.fromEntries(SESSION_LABELS.map((l) => [l.id, l.name])) as Record<string, string>
@@ -103,7 +105,7 @@ export function Heatmap({
               data-value={d.value}
               className={`flex aspect-square items-center justify-center rounded-[5px] ${fill(d.value)} ${
                 typeof d.value === 'number' ? ICON_ON[d.value] : ''
-              } ${d.date === today ? 'outline-2 outline-offset-2 outline-highlight' : ''}`}
+              } ${d.date === today ? TODAY : ''}`}
             >
               {icons && d.tag ? <TagIcon id={d.tag} size="62%" /> : null}
             </span>
@@ -115,7 +117,7 @@ export function Heatmap({
           <span className="flex max-w-3/5 flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="flex items-center gap-1">
               <i aria-hidden="true" className={`size-2.5 rounded-[3px] ${MISSED}`} />
-              <span className={icons ? 'max-sm:sr-only' : undefined}>{missedLabel}</span>
+              {missedLabel}
             </span>
             {kinds.map((k) => (
               <span key={k.id} title={k.name} className="flex items-center gap-1 text-ink">

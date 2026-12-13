@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../App'
 import { AuthContext, type AuthContextValue } from '../../auth/authContext'
 import { DataContext } from '../../data/dataContext'
@@ -15,7 +15,9 @@ import { WalletProvider } from '../../wallet/WalletProvider'
 import { MessagesPage } from '../messages/MessagesPage'
 import { ProfilePage } from './ProfilePage'
 import { applyDraft, draftFrom, draftToUpdate, validateProfile } from './profileDraft'
+import { fetchAllPages } from '../../appPages'
 
+beforeAll(fetchAllPages) // pages are fetched on first open; tests don't wait for that
 const ACCOUNT = { id: 'a', nickname: 'Tester', realName: 'Test Person', isCoach: true }
 const auth = (over: Partial<AuthContextValue> = {}): AuthContextValue => ({
   status: 'in',
