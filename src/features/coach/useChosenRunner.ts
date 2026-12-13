@@ -54,13 +54,15 @@ function remembered(): string | null {
  */
 export function useChosenRunner(coachMode: boolean) {
   const { pathname } = useLocation()
-  const { chats } = useChat()
+  const { chats, failed } = useChat()
   // Optional: the app bar also stands alone (before any data is loaded, and in tests).
   const desk = useContext(DataContext)?.source.coach
   // A new trainee brings a new chat, which loads the list again.
   const count = chats?.filter((c) => c.iAmCoach).length ?? 0
-  const { data: runners } = useLoad<Trainee[]>(`chip:${coachMode && !!desk}:${count}`, async () =>
-    coachMode && desk ? desk.trainees() : [],
+  // Waits for the chats: asking before and again after they came in loaded everyone twice.
+  const ready = coachMode && !!desk && (chats !== null || failed)
+  const { data: runners } = useLoad<Trainee[]>(`chip:${ready}:${count}`, async () =>
+    ready ? desk.trainees() : [],
   )
 
   const place = coachPlace(pathname, chats)

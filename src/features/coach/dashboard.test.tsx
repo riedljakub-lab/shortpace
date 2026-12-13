@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_LOOK } from '../../config/look'
-import { createCoachDesk, type RunnerData } from '../../data/coachDesk'
+import { createCoachDesk, FRESH_MS, type RunnerData } from '../../data/coachDesk'
 import { DataContext } from '../../data/dataContext'
 import type { DataSource } from '../../data/dataSource'
 import { SAMPLE_PROFILE, sampleRun } from '../../test/fixtures'
@@ -313,6 +313,43 @@ describe('reading the overview', () => {
     expect(await createCoachDesk(d.client, 'c').overview()).toHaveLength(120)
     expect(d.asked.filter((x) => x.startsWith('run:'))).toEqual(['run:50', 'run:50', 'run:20'])
     expect(d.asked.filter((x) => /notes|splits|run\(\*/.test(x))).toEqual([])
+  })
+  it('asks for everyone once, not once per screen part', async () => {
+    const d = db(tables(['a', 'b']))
+    await createCoachDesk(d.client, 'c').overview()
+    const tablesAsked = d.asked.filter((x) => x.endsWith(':2'))
+    expect(tablesAsked.sort()).toEqual([
+      'account:2',
+      'avatar:2',
+      'plan_week:2',
+      'run:2',
+      'runner_profile:2',
+    ])
+  })
+  it('within a minute it only asks who is in the squad, then everything again', async () => {
+    const d = db(tables(['a']))
+    const desk = createCoachDesk(d.client, 'c')
+    const first = await desk.overview()
+    d.asked.length = 0
+    expect(await desk.overview()).toBe(first)
+    expect(d.asked).toEqual(['coaching(trainee_id, started_at)'])
+    vi.setSystemTime(Date.now() + FRESH_MS)
+    expect(await desk.overview()).not.toBe(first)
+  })
+  it('an ended coaching disappears at once', async () => {
+    const t = tables(['a', 'b'])
+    const desk = createCoachDesk(db(t).client, 'c')
+    expect(await desk.overview()).toHaveLength(2)
+    t.coaching = t.coaching.filter((c) => c.trainee_id !== 'b')
+    expect((await desk.overview()).map((r) => r.trainee.id)).toEqual(['a'])
+  })
+  it('a changed plan is loaded fresh', async () => {
+    const d = db(tables(['a']))
+    const client = { ...d.client, rpc: async () => ({ error: null }) } as unknown as SupabaseClient
+    const desk = createCoachDesk(client, 'c')
+    const first = await desk.overview()
+    await desk.removeSession('w', TODAY)
+    expect(await desk.overview()).not.toBe(first)
   })
   it('no runners: asks nothing more', async () => {
     const d = db(tables([]))

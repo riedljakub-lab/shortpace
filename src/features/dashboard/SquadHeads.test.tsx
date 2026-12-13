@@ -34,14 +34,14 @@ describe('the squad heads', () => {
     expect(links).toHaveLength(10)
     expect(links[0]).toHaveAttribute('href', '/coach/runner/0')
     expect(links.at(-1)).toHaveTextContent('+2 others')
-    expect(links.at(-1)?.querySelectorAll('svg')).toHaveLength(2)
+    expect(links.at(-1)?.querySelectorAll('img')).toHaveLength(2)
     expect(links.at(-1)).toHaveAttribute('href', '/coach/plan')
   })
   it('never counts higher than 99+', () => {
     room(400, 64)
     show(200)
     expect(screen.getAllByRole('link').at(-1)).toHaveTextContent('99+ others')
-    expect(screen.getAllByRole('link').at(-1)?.querySelectorAll('svg')).toHaveLength(3)
+    expect(screen.getAllByRole('link').at(-1)?.querySelectorAll('img')).toHaveLength(3)
   })
   it('shows the coach first and marked, then the teammates', () => {
     render(<SquadHeads squad={[head('Cora', true), head('Eva'), head('Petr')]} />)
