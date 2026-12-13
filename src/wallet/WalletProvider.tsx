@@ -40,6 +40,20 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     setWallet(rewards.wallet)
   }, [source])
 
+  // What opening the app earned arrives after the screen. A newer payment wins over this one.
+  useEffect(() => {
+    let current = true
+    const request = ++latest.current
+    void source.settled?.then((rewards) => {
+      if (!current || !rewards || request !== latest.current) return
+      setEvents(rewards.events)
+      setWallet(rewards.wallet)
+    })
+    return () => {
+      current = false
+    }
+  }, [source])
+
   // New, imported or deleted runs: let the server pay what they earned.
   const settledRuns = useRef(runs)
   useEffect(() => {

@@ -110,13 +110,12 @@ export function rowsToWeek(monday: string, rows: readonly Row[], profile: Profil
   return { weekNumber, phase, startDate: monday, days }
 }
 
-/** Stored weeks from `monday` on, with their sessions. */
-export async function loadWeeks(
+/** Stored weeks from `monday` on, as the database has them, with their sessions. */
+export async function readWeekRows(
   db: SupabaseClient,
   accountId: string,
   monday: string,
-  profile: Profile,
-): Promise<WeekPlan[]> {
+): Promise<Row[]> {
   const { data, error } = await db
     .from('plan_week')
     .select('id, week_start, plan_session(*)')
@@ -124,10 +123,22 @@ export async function loadWeeks(
     .gte('week_start', monday)
     .order('week_start')
   if (error) throw new Error(error.message)
-  return (data as Row[]).map((w) => ({
+  return data as Row[]
+}
+
+export const rowsToWeeks = (rows: readonly Row[], profile: Profile): WeekPlan[] =>
+  rows.map((w) => ({
     ...rowsToWeek(String(w.week_start), (w.plan_session ?? []) as Row[], profile),
     id: String(w.id),
   }))
+
+export async function loadWeeks(
+  db: SupabaseClient,
+  accountId: string,
+  monday: string,
+  profile: Profile,
+): Promise<WeekPlan[]> {
+  return rowsToWeeks(await readWeekRows(db, accountId, monday), profile)
 }
 
 /** The saved week when there is one; a preview otherwise (not stored yet, or logged out). */

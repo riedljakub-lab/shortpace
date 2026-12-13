@@ -10,8 +10,10 @@ import {
   historyFrom,
   loadWeeks,
   missingWeeks,
+  readWeekRows,
   rowsToEvents,
   rowsToWallet,
+  rowsToWeeks,
   weekToRow,
 } from './ledger'
 import { readAll, rowsToProfile, rowToRun, runToRow } from './rows'
@@ -56,7 +58,23 @@ export async function loadAccount(db: SupabaseClient, userId: string): Promise<D
     if (runs.some((r) => r === null)) throw new Error('A saved run could not be read')
     return sortRunsNewestFirst(runs.filter((r): r is Run => r !== null))
   }
-  const [account, avatar, profileRow, runs, badges] = await Promise.all([
+  const today = todayIso()
+  const since = historyFrom(today)
+  const call = async (name: string, args: Row) => {
+    const { error } = await db.rpc(name, args)
+    if (error) throw new Error(error.message)
+  }
+  const readRewards = async (): Promise<Rewards> => {
+    const rows = await all('ledger_entry', 'earned_on')
+    return { events: rowsToEvents(rows), wallet: rowsToWallet(rows) }
+  }
+  const settleNow = async (): Promise<Rewards> => {
+    await call('settle_rewards', { p_today: todayIso() })
+    return readRewards()
+  }
+
+  // Everything is asked for at once: each question that waits for another costs a round trip.
+  const [account, avatar, profileRow, runs, badges, stored, weekRows, paid] = await Promise.all([
     one('account', 'id'),
     one('avatar', 'account_id'),
     one('runner_profile', 'account_id'),
@@ -68,25 +86,18 @@ export async function loadAccount(db: SupabaseClient, userId: string): Promise<D
         if (error) throw new Error(error.message)
         return (data as Row[]).map((b) => String(b.id))
       }),
+    all('plan_week', 'week_start'), // every week ever, to see which were never saved
+    readWeekRows(db, userId, since),
+    readRewards(),
   ])
-  const today = todayIso()
   const profile = profileRow ? rowsToProfile(profileRow, avatar, runs, today) : null
-
-  const call = async (name: string, args: Row) => {
-    const { error } = await db.rpc(name, args)
-    if (error) throw new Error(error.message)
-  }
-  const settleNow = async (): Promise<Rewards> => {
-    await call('settle_rewards', { p_today: todayIso() })
-    const rows = await all('ledger_entry', 'earned_on')
-    return { events: rowsToEvents(rows), wallet: rowsToWallet(rows) }
-  }
+  let seen = (account?.last_seen_level as number | null | undefined) ?? null
 
   // Save weeks that don't exist yet, then pay rewards (they depend on the saved weeks).
   let weeks: DataSource['weeks'] = []
-  let rewards: Rewards = { events: [], wallet: rowsToWallet([]) }
+  let rewards = paid
+  let settled: DataSource['settled']
   if (profile) {
-    const stored = await all('plan_week', 'week_start')
     const missing = missingWeeks(
       profile,
       runs,
@@ -96,10 +107,12 @@ export async function loadAccount(db: SupabaseClient, userId: string): Promise<D
     if (missing.length) {
       await call('save_plan_weeks', { p_weeks: missing.map(weekToRow), p_today: today })
     }
-    weeks = await loadWeeks(db, userId, historyFrom(today), profile)
-    rewards = await settleNow()
+    weeks = rowsToWeeks(missing.length ? await readWeekRows(db, userId, since) : weekRows, profile)
+    // Back again: show what is already paid at once, this visit's rewards follow. A first visit
+    // waits, so nobody "levels up" in front of their eyes just because the pay was still on its way.
+    if (seen === null) rewards = await settleNow()
+    else settled = settleNow().catch(() => null)
   }
-  let seen = (account?.last_seen_level as number | null | undefined) ?? null
 
   return {
     kind: 'account',
@@ -111,6 +124,7 @@ export async function loadAccount(db: SupabaseClient, userId: string): Promise<D
     chat: createChatDesk(db, userId),
     events: rewards.events,
     wallet: rewards.wallet,
+    settled,
     bank: {
       settle: () => settleNow().catch(() => null),
       buyRunner: async (id) => {
