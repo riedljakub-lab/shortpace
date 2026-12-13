@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext, type AuthContextValue } from '../auth/authContext'
 import { useProfile } from '../profile/profileContext'
 import { useRuns } from '../runs/runsContext'
+import { useWallet } from '../wallet/walletContext'
 import { SAMPLE_PROFILE, sampleRun } from '../test/fixtures'
 import { changedColumns, loadAccount, profileToRow } from './accountSource'
 import { rowsToProfile, rowToRun, runToRow } from './rows'
@@ -40,8 +41,14 @@ const runRow = (n: number, account: string, over: Row = {}): Row => ({
 
 /** A pretend database: filters by account like the real queries, 1000 rows at most. */
 function fakeDb(tables: Record<string, Row[]>) {
-  const state = { fail: false, hold: null as Promise<void> | null, writes: [] as unknown[] }
+  const state = {
+    fail: false,
+    hold: null as Promise<void> | null,
+    writes: [] as unknown[],
+    asked: [] as string[],
+  }
   const query = (table: string) => {
+    state.asked.push(table)
     let rows = tables[table] ?? []
     let single = false
     let write: Row | null = null
@@ -267,5 +274,89 @@ describe('account data', () => {
     const db = twoPeople()
     await loadAccount(db.client, 'a')
     expect(db.rpc.mock.calls.map(([name]) => name)).toEqual(['save_plan_weeks', 'settle_rewards'])
+  })
+
+  it('asks for everything at once, not one thing after another', async () => {
+    const db = twoPeople()
+    let release = () => {}
+    db.state.hold = new Promise((r) => (release = r))
+    const loading = loadAccount(db.client, 'a')
+    expect([...db.state.asked].sort()).toEqual([
+      'account',
+      'avatar',
+      'badge',
+      'ledger_entry',
+      'plan_week',
+      'plan_week',
+      'run',
+      'runner_profile',
+    ])
+    release()
+    await loading
+  })
+})
+
+describe('rewards when the app opens', () => {
+  const paid = (account_id: string, n: number): Row => ({
+    id: `pay-${n}`,
+    account_id,
+    kind: 'run',
+    xp: 10,
+    coins: 5,
+    earned_on: '2026-11-01',
+  })
+  /** The server pays one more run, but only when told to finish. */
+  function slowPay(lastSeen: number | null) {
+    const ledger_entry = [paid('a', 1)]
+    const db = fakeDb({
+      account: [{ id: 'a', last_seen_level: lastSeen }],
+      runner_profile: [profileRow('a')],
+      run: [],
+      ledger_entry,
+    })
+    let finish = () => {}
+    const done = new Promise<void>((r) => (finish = r))
+    db.rpc.mockImplementation(async (name: string) => {
+      if (name === 'settle_rewards') {
+        await done
+        ledger_entry.push(paid('a', 2))
+      }
+      return { error: null }
+    })
+    return { db, finish }
+  }
+
+  it('a returning person sees what was paid at once, the new pay follows', async () => {
+    const { db, finish } = slowPay(1)
+    const source = await loadAccount(db.client, 'a')
+    expect(source.events).toHaveLength(1)
+    finish()
+    expect((await source.settled)?.events).toHaveLength(2)
+  })
+
+  it('a first visit waits for it, so nothing "levels up" a moment later', async () => {
+    const { db, finish } = slowPay(null)
+    const loading = loadAccount(db.client, 'a')
+    finish()
+    const source = await loading
+    expect(source.events).toHaveLength(2)
+    expect(source.settled).toBeUndefined()
+  })
+
+  it('the late pay reaches the screen', async () => {
+    const { db, finish } = slowPay(1)
+    function Paid() {
+      return <p>paid {useWallet().events?.length}</p>
+    }
+    render(
+      <AuthContext value={auth('a')}>
+        <DataGate client={db.client}>
+          <Paid />
+        </DataGate>
+      </AuthContext>,
+    )
+    expect(await screen.findByText('paid 1')).toBeInTheDocument()
+    await act(async () => finish())
+    expect(await screen.findByText('paid 2')).toBeInTheDocument()
   })
 })

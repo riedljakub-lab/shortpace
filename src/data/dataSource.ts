@@ -57,6 +57,8 @@ export interface DataSource {
   /** Paid rewards. null = calculated from the runs (logged out). */
   events: EarningEvent[] | null
   bank: Bank | null
+  /** Rewards still being paid when the screen opened. null = couldn't reach the server. */
+  settled?: Promise<Rewards | null>
   lastSeenLevel(): number | null
   setLastSeenLevel(level: number): void
   saveProfile(next: Profile, previous: Profile | null): Saved

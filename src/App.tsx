@@ -1,5 +1,6 @@
-import { lazy, Suspense, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router'
+import { useAuth } from './auth/authContext'
 import { AuthProvider } from './auth/AuthProvider'
 import { RequireLogin } from './auth/RequireLogin'
 import { LoginPage } from './features/auth/LoginPage'
@@ -29,11 +30,22 @@ import { useProfile } from './profile/profileContext'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 
 // The dashboards (and their chart library) load only when opened, keeping the first load small.
-const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'))
+const loadDashboard = () => import('./features/dashboard/DashboardPage')
+const DashboardPage = lazy(loadDashboard)
 const CoachRunnerPage = lazy(() => import('./features/coach/CoachRunnerPage'))
 const charts = (page: ReactNode) => (
   <Suspense fallback={<p className="text-muted">Loading charts…</p>}>{page}</Suspense>
 )
+
+/** Your start page's code (with the charts) is fetched while your data is, not after it. */
+function FetchStartPage() {
+  const { status } = useAuth()
+  useEffect(() => {
+    if (status !== 'in' || !/^(#\/?(\?.*)?)?$/.test(window.location.hash)) return
+    void loadDashboard().catch(() => undefined) // the page itself asks again, and says so
+  }, [status])
+  return null
+}
 
 /** An old address that moved: keeps `?range=…` and the like, so old bookmarks still work. */
 function RedirectKeepingQuery({ to }: { to: string }) {
@@ -52,6 +64,7 @@ function StartPage() {
 export default function App() {
   return (
     <AuthProvider>
+      <FetchStartPage />
       <DataGate>
         <HashRouter>
           <RecoveryRedirect />

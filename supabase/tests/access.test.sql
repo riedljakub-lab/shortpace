@@ -32,6 +32,12 @@ insert into message (conversation_id,sender_id,kind,body) values
 insert into ledger_entry (account_id,kind,xp,source_key) values ('00000000-0000-0000-0000-0000000000a1','run',10,'r1');
 insert into invitation (coach_id,code_hash,expires_at) values ('00000000-0000-0000-0000-0000000000c1','h',now());
 
+-- Someone else's runner, with a run and a planned day: no coach above may see them.
+insert into run (account_id,date,distance_km,duration_s,type,effort,source) values
+ ('00000000-0000-0000-0000-0000000000a2','2026-11-24',5,1800,'easy',4,'manual');
+insert into plan_session (plan_week_id,date,kind,title) values
+ ('00000000-0000-0000-0000-00000000d002','2026-11-24','easy','Not yours');
+
 -- What can the current user see of the trainee? One number per table.
 create function pg_temp.seen() returns text language sql as $$ select format(
  'account=%s avatar=%s profile=%s run=%s week=%s session=%s coaching=%s conversation=%s message=%s ledger=%s',
@@ -86,6 +92,9 @@ select throws_ok($$update runner_profile set birth_year=extract(year from curren
 -- active coach
 select pg_temp.login('c1');
 select is(pg_temp.seen(),'account=1 avatar=1 profile=1 run=1 week=1 session=1 coaching=1 conversation=1 message=1 ledger=0','active coach sees training data, not the ledger');
+select is((select format('run=%s week=%s session=%s', (select count(*) from run),
+ (select count(*) from plan_week), (select count(*) from plan_session))),
+ 'run=1 week=1 session=1','without any filter, a coach still gets only their own runners');
 select is(pg_temp.affected($$update run set notes='x'$$),0,'coach cannot change runs');
 select is(pg_temp.affected($$delete from run$$),0,'coach cannot delete runs');
 select is(pg_temp.affected($$update runner_profile set goal_pace_s=200$$),0,'coach cannot change the profile');
