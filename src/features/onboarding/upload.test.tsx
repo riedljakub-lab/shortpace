@@ -1,12 +1,14 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import hilly from '../../../fixtures/garmin-trail-hilly.csv?raw'
 import messy from '../../../fixtures/garmin-english-messy.csv?raw'
 import App from '../../App'
 import { PROFILE_KEY, RUNS_KEY } from '../../storage/storage'
 import { draftGoalCheck, draftToAccount, INITIAL_DRAFT, stepsFor, validateStep } from './draft'
 import { sampleRun } from '../../test/fixtures'
+import { fetchAllPages } from '../../appPages'
 
+beforeAll(fetchAllPages) // pages are fetched on first open; tests don't wait for that
 const type = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))

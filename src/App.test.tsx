@@ -1,10 +1,12 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { PROFILE_KEY, PROFILE_VERSION } from './storage/storage'
 import { SAMPLE_PROFILE } from './test/fixtures'
 import { SAFETY_LINE } from './config/safety'
+import { fetchAllPages } from './appPages'
 
+beforeAll(fetchAllPages) // pages are fetched on first open; tests don't wait for that
 function saveSampleProfile() {
   localStorage.setItem(
     PROFILE_KEY,

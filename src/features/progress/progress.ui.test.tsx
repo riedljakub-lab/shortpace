@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../App'
 import { addDays } from '../../domain/dates'
 import type { Profile, Run } from '../../domain/types'
@@ -7,7 +7,9 @@ import { LAST_SEEN_LEVEL_KEY, PROFILE_KEY, PROFILE_VERSION, RUNS_KEY } from '../
 import { SAMPLE_PROFILE, sampleRun } from '../../test/fixtures'
 import { FAMILY_LINES } from '../../config/familyVoice'
 import { familyLine } from '../../domain/familyVoice'
+import { fetchAllPages } from '../../appPages'
 
+beforeAll(fetchAllPages) // pages are fetched on first open; tests don't wait for that
 const profile: Profile = {
   ...SAMPLE_PROFILE,
   classChosenOn: '2026-09-07',

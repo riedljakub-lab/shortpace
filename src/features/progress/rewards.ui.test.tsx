@@ -1,11 +1,13 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../App'
 import type { Profile, Run } from '../../domain/types'
 import { BADGES_KEY, PROFILE_KEY, PROFILE_VERSION, RUNS_KEY } from '../../storage/storage'
 import { SAMPLE_PROFILE, sampleRun } from '../../test/fixtures'
 import { FAMILY_LINES } from '../../config/familyVoice'
+import { fetchAllPages } from '../../appPages'
 
+beforeAll(fetchAllPages) // pages are fetched on first open; tests don't wait for that
 // Any family's after-run line, to prove none shows when it shouldn't.
 const ANY_AFTER_RUN = new RegExp(
   Object.values(FAMILY_LINES)

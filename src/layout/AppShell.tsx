@@ -1,4 +1,4 @@
-import { useContext, type MouseEvent } from 'react'
+import { Suspense, useContext, type MouseEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/authContext'
 import { ProfileContext } from '../profile/profileContext'
@@ -12,6 +12,7 @@ import { parseRange } from '../domain/range'
 import { RangeButton } from '../features/dashboard/RangeButton'
 import { GearIcon, ShopIcon } from '../ui/icons'
 import { navItemsFor, type NavItem } from './navItems'
+import { PageBoundary } from './PageBoundary'
 import { useOpenAtTop } from './useOpenAtTop'
 import { useScrolled } from './useScrolled'
 
@@ -396,7 +397,11 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
         tabIndex={-1}
         className={`mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-6 text-ink outline-none sm:px-8 sm:pt-8 lg:pb-12`}
       >
-        <Outlet />
+        <PageBoundary path={pathname}>
+          <Suspense fallback={<p className="text-muted">Loading…</p>}>
+            <Outlet />
+          </Suspense>
+        </PageBoundary>
       </main>
 
       {accountsExist ? (

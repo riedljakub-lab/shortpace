@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../App'
 import {
   BADGES_KEY,
@@ -9,7 +9,9 @@ import {
   RUNS_KEY,
 } from '../../storage/storage'
 import { SAMPLE_PROFILE, sampleRun } from '../../test/fixtures'
+import { fetchAllPages } from '../../appPages'
 
+beforeAll(fetchAllPages) // pages are fetched on first open; tests don't wait for that
 const RUNS = [sampleRun({ id: 'a' }), sampleRun({ id: 'b', date: '2026-11-18' })]
 
 function seed() {

@@ -1,62 +1,65 @@
-import { lazy, Suspense, useEffect, type ReactNode } from 'react'
+import { Suspense, useEffect, type ReactNode } from 'react'
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router'
+import {
+  CoachDashboardPage,
+  CoachRunnerPage,
+  DashboardPage,
+  HomePage,
+  ImportPage,
+  InvitePage,
+  OnboardingPage,
+  PrivacyPage,
+  ProfilePage,
+  ResetPage,
+  SettingsPage,
+  ShopPage,
+  TermsPage,
+  TraineePlanPage,
+  TraineesPage,
+} from './appPages'
 import { useAuth } from './auth/authContext'
 import { AuthProvider } from './auth/AuthProvider'
 import { RequireLogin } from './auth/RequireLogin'
 import { LoginPage } from './features/auth/LoginPage'
 import { AccountsOnly } from './features/legal/AccountsOnly'
-import { PrivacyPage } from './features/legal/PrivacyPage'
-import { TermsPage } from './features/legal/TermsPage'
 import { RecoveryRedirect } from './features/auth/RecoveryRedirect'
-import { ResetPage } from './features/auth/ResetPage'
 import { DataGate } from './data/DataGate'
 import { CoachOnly } from './features/coach/CoachOnly'
-import { CoachDashboardPage } from './features/coach/CoachDashboardPage'
 import { ChatPage } from './features/messages/ChatPage'
-import { TraineePlanPage } from './features/coach/TraineePlanPage'
-import { TraineesPage } from './features/coach/TraineesPage'
-import { ImportPage } from './features/import/ImportPage'
-import { InvitePage } from './features/invite/InvitePage'
 import { LogPage } from './features/log/LogPage'
-import { OnboardingPage } from './features/onboarding/OnboardingPage'
 import { MessagesPage } from './features/messages/MessagesPage'
-import { ProfilePage } from './features/profile/ProfilePage'
 import { PlanPage } from './features/plan/PlanPage'
-import { SettingsPage } from './features/settings/SettingsPage'
-import { ShopPage } from './features/shop/ShopPage'
 import { AppShell } from './layout/AppShell'
-import { HomePage } from './pages/HomePage'
 import { useProfile } from './profile/profileContext'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 
-// The dashboards (and their chart library) load only when opened, keeping the first load small.
-const loadDashboard = () => import('./features/dashboard/DashboardPage')
-const DashboardPage = lazy(loadDashboard)
-const CoachRunnerPage = lazy(() => import('./features/coach/CoachRunnerPage'))
 const charts = (page: ReactNode) => (
   <Suspense fallback={<p className="text-muted">Loading charts…</p>}>{page}</Suspense>
 )
 
-/** Your start page's code (with the charts) is fetched while your data is, not after it. */
+/** The first page's code is fetched while your data is, not after it. */
 function FetchStartPage() {
   const { status } = useAuth()
   useEffect(() => {
-    if (status !== 'in' || !/^(#\/?(\?.*)?)?$/.test(window.location.hash)) return
-    void loadDashboard().catch(() => undefined) // the page itself asks again, and says so
+    if (status !== 'in') return
+    const path = window.location.hash.slice(1).split('?')[0] || '/'
+    const page =
+      path === '/' ? DashboardPage : path.startsWith('/coach') ? CoachDashboardPage : null
+    void page?.fetch().catch(() => undefined) // the page itself asks again, and says so
   }, [status])
   return null
-}
-
-/** An old address that moved: keeps `?range=…` and the like, so old bookmarks still work. */
-function RedirectKeepingQuery({ to }: { to: string }) {
-  const { search } = useLocation()
-  return <Navigate to={{ pathname: to, search }} replace />
 }
 
 /** No profile yet: straight to onboarding, without waiting for the chart library. */
 function StartPage() {
   const { profile } = useProfile()
   return profile ? charts(<DashboardPage />) : <Navigate to="/onboarding" replace />
+}
+
+/** An old address that moved: keeps `?range=…` and the like, so old bookmarks still work. */
+function RedirectKeepingQuery({ to }: { to: string }) {
+  const { search } = useLocation()
+  return <Navigate to={{ pathname: to, search }} replace />
 }
 
 // HashRouter: URLs look like /shortpace/#/log. GitHub Pages can't serve /shortpace/log
