@@ -8,11 +8,11 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# Pages deploys need to write to Pages and prove who they are (id-token).
+# Least privilege: building only reads the code (and the Pages settings, for configure-pages).
+# Only the deploy job below may write to Pages.
 permissions:
   contents: read
-  pages: write
-  id-token: write
+  pages: read
 
 # Never run two deploys at once; a newer one waits instead of cancelling a live deploy.
 concurrency:
@@ -23,8 +23,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -38,9 +40,9 @@ jobs:
           VITE_SUPABASE_KEY: ${{ vars.VITE_SUPABASE_KEY }}
           VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
       # Tells GitHub this repo publishes to Pages.
-      - uses: actions/configure-pages@v6
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
       # Packs the built dist/ folder as the site to publish.
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           path: dist
 
@@ -48,6 +50,10 @@ jobs:
     # Waits for the build job to succeed first.
     needs: build
     runs-on: ubuntu-latest
+    # Writing to Pages and proving who it is (id-token): here only, never where npm packages run.
+    permissions:
+      pages: write
+      id-token: write
     # Shows the live URL on the repo page under "Environments".
     environment:
       name: github-pages
@@ -55,4 +61,4 @@ jobs:
     steps:
       # Publishes the packed site.
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

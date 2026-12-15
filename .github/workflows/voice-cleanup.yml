@@ -24,14 +24,21 @@ concurrency:
 jobs:
   cleanup:
     runs-on: ubuntu-latest
+    # The database master key lives in this environment, which only main may use
+    # (Settings > Environments > hosted-db).
+    environment: hosted-db
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      # Only what the script needs (the Supabase client), and no package install scripts: the
+      # fewer packages run next to the master key, the fewer could steal it.
+      - run: npm ci --omit=dev --ignore-scripts
       # Without these secrets (before the hosted project exists) the script says so and stops.
       - run: node scripts/expire-voice-hosted.mjs ${{ inputs.dry_run && '--dry-run' || '' }}
         env:
