@@ -61,3 +61,9 @@ GitHub runs lint, tests and build on every change. The database tests run locall
 Vite, React, TypeScript and Tailwind. Data goes through one of two sources (`src/data/`): the browser's storage, or Supabase. The database rules live in `supabase/migrations`, and who may read what is decided there, not in the app. Pure logic (pace, levels, plans, ranges, badges) is in `src/domain/` with tests next to it.
 
 Pushing to `main` builds the site and publishes it to GitHub Pages.
+
+## Licence
+
+ShortPace is open source under the [GNU Affero General Public License v3.0](LICENSE), or any later version. You may use, change and share it. If you run a changed version for other people, for example as a website, you must share your changes under the same licence.
+
+The licence covers the code only. Keys for outside services (Supabase, Garmin, Turnstile) are never in this repository: anyone running their own copy needs their own.
