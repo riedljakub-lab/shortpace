@@ -1,0 +1,30 @@
+# Dependabot opens pull requests when a dependency or an action has a newer or safer version.
+# Security fixes come as soon as they are known (turned on in Settings > Code security); these are
+# the regular weekly updates. Each PR still has to pass CI and is merged by hand.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    # Small updates together in one PR; a major version gets its own.
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore
+      include: scope
+
+  # Keeps the commit pins in .github/workflows current (the version comment is updated too).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: ci
