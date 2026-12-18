@@ -161,7 +161,9 @@ export function AppShell({ showNav = true }: { showNav?: boolean }) {
   // Coach mode has its own app bar: whose pages these are, and the two other sections.
   const coachBar = coachMode && showNav && account?.isCoach === true
   const here = section
-    ? { dashboard: 'Dashboard', plan: 'Plan', messages: 'Messages' }[section]
+    ? { dashboard: 'Dashboard', plan: 'Plan', messages: 'Messages', templates: 'Templates' }[
+        section
+      ]
     : null
   /** Under your own logo, like Coach | Squad on the other side. */
   const mySub =

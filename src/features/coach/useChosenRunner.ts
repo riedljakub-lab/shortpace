@@ -9,9 +9,11 @@ import { useLoad } from '../../data/useLoad'
 const KEY = 'shortpace:coachRunner'
 
 export type CoachSection = 'dashboard' | 'plan' | 'messages'
+/** The coach's own pages: no runner. */
+type OwnSection = 'templates'
 
 export interface CoachPlace {
-  section: CoachSection | null
+  section: CoachSection | OwnSection | null
   /** A runner's page: their id. A squad page: null. Neither (e.g. Settings): undefined. */
   runnerId: string | null | undefined
 }
@@ -23,6 +25,7 @@ export function coachPlace(pathname: string, chats: Chat[] | null): CoachPlace {
   if (!page) return { section: 'dashboard', runnerId: null }
   if (page === 'runner') return { section: 'dashboard', runnerId: id || null }
   if (page === 'plan') return { section: 'plan', runnerId: id || null }
+  if (page === 'templates') return { section: 'templates', runnerId: null }
   if (page === 'messages') {
     if (!id) return { section: 'messages', runnerId: null }
     const other = chats?.find((c) => c.iAmCoach && c.id === id)?.otherId

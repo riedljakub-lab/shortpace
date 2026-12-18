@@ -4,6 +4,7 @@ import { COACH_DASHBOARD } from '../config/coachDashboard'
 import { addDays, mondayOf, todayIso } from '../domain/dates'
 import type { OverviewInput } from '../domain/coachOverview'
 import type { PlannedSession, WeekPlan } from '../domain/plan'
+import type { SessionTemplate, TemplateEdit, TagId } from '../domain/template'
 import type { Profile, Run, Sex } from '../domain/types'
 import { lookFromRow, readAll, readPages, rowsToProfile, rowToRun } from './rows'
 import { historyFrom, loadWeeks, rowsToWeek, weekToRow } from './ledger'
@@ -47,6 +48,11 @@ export interface CoachDesk {
   prepareWeek(traineeId: string, week: WeekPlan): Promise<boolean>
   saveSession(weekId: string, date: string, session: SessionEdit): Promise<boolean>
   removeSession(weekId: string, date: string): Promise<boolean>
+  /** Your template library, by name. Throws when the server can't be reached. */
+  templates(): Promise<SessionTemplate[]>
+  /** A new one without an id. */
+  saveTemplate(template: TemplateEdit, id?: string): Promise<boolean>
+  removeTemplate(id: string): Promise<boolean>
 }
 
 /** Ids go into the web address, which has a length limit. */
@@ -56,6 +62,49 @@ export const FRESH_MS = 60_000
 // No notes or splits: the dashboard doesn't show them, so they aren't sent.
 const RUN_COLUMNS =
   'id, account_id, date, distance_km, duration_s, type, effort, focus, source, created_at'
+
+const TEMPLATE_TAGS: readonly string[] = [
+  'zone2',
+  'long',
+  'intervals',
+  'hills',
+  'sprints',
+  'race',
+  'strength',
+  'rest',
+]
+const num = (v: unknown) => (v === null || v === undefined ? undefined : Number(v))
+
+function rowToTemplate(r: Row): SessionTemplate | null {
+  if (!TEMPLATE_TAGS.includes(String(r.tag))) return null
+  const t: SessionTemplate = {
+    id: String(r.id),
+    tag: r.tag as TagId,
+    title: String(r.title),
+    detail: String(r.detail ?? ''),
+  }
+  const set = (key: 'targetKm' | 'targetMin' | 'hrMin' | 'hrMax' | 'upM', v: unknown) => {
+    const n = num(v)
+    if (n !== undefined && Number.isFinite(n)) t[key] = n
+  }
+  set('targetKm', r.target_km)
+  set('targetMin', r.target_min)
+  set('hrMin', r.target_hr_min)
+  set('hrMax', r.target_hr_max)
+  set('upM', r.target_up_m)
+  return t
+}
+
+const templateToRow = (t: TemplateEdit) => ({
+  tag: t.tag,
+  title: t.title,
+  detail: t.detail,
+  target_km: t.targetKm ?? null,
+  target_min: t.targetMin ?? null,
+  target_hr_min: t.hrMin ?? null,
+  target_hr_max: t.hrMax ?? null,
+  target_up_m: t.upM ?? null,
+})
 
 const groupBy = (rows: Row[], key: string) => {
   const groups = new Map<unknown, Row[]>()
@@ -216,5 +265,22 @@ export function createCoachDesk(db: SupabaseClient, coachId: string): CoachDesk 
         p_focus: s.kind === 'quality' ? (s.focus ?? null) : null,
       }),
     removeSession: (weekId, date) => ask('coach_remove_session', { p_week: weekId, p_date: date }),
+    // The database shows each coach only their own, and fills in whose a new one is.
+    templates: async () => {
+      const { data, error } = await db.from('session_template').select('*').order('title')
+      if (error) throw new Error(error.message)
+      return (data as Row[]).map(rowToTemplate).filter((t): t is SessionTemplate => t !== null)
+    },
+    saveTemplate: async (t, id) => {
+      const row = templateToRow(t)
+      const { error } = id
+        ? await db.from('session_template').update(row).eq('id', id)
+        : await db.from('session_template').insert(row)
+      return !error
+    },
+    removeTemplate: async (id) => {
+      const { error } = await db.from('session_template').delete().eq('id', id)
+      return !error
+    },
   }
 }

@@ -11,6 +11,7 @@ export const CoachRunnerPage = later(() => import('./features/coach/CoachRunnerP
 export const CoachDashboardPage = later(coach, 'CoachDashboardPage')
 export const TraineePlanPage = later(coach, 'TraineePlanPage')
 export const TraineesPage = later(coach, 'TraineesPage')
+export const TemplatesPage = later(coach, 'TemplatesPage')
 export const HomePage = later(() => import('./pages/HomePage'), 'HomePage')
 export const ImportPage = later(() => import('./features/import/ImportPage'), 'ImportPage')
 export const InvitePage = later(() => import('./features/invite/InvitePage'), 'InvitePage')
@@ -34,6 +35,7 @@ export const fetchAllPages = () =>
       CoachDashboardPage,
       TraineePlanPage,
       TraineesPage,
+      TemplatesPage,
       HomePage,
       ImportPage,
       InvitePage,

@@ -22,6 +22,8 @@ export interface NavItem {
   phoneOnly?: boolean
   /** Needs accounts, so a build without a backend (the live site for now) leaves it out. */
   needsBackend?: boolean
+  /** Coach mode: what this tab becomes while a runner is chosen (Templates becomes their Plan). */
+  withRunner?: string
 }
 
 /** One list feeds both the desktop top nav and the mobile bottom tab bar. Home is your runner. */
@@ -37,7 +39,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
 
 export const COACH_NAV_ITEMS: readonly NavItem[] = [
   { to: '/coach', label: 'Dashboard', Icon: ChartIcon },
-  { to: '/coach/plan', label: 'Plan', Icon: PlanIcon },
+  // The coach's own library. With a runner chosen, the same tab is that runner's plan.
+  { to: '/coach/templates', label: 'Templates', Icon: PlanIcon, withRunner: 'Plan' },
   // The whole squad: lets go of the runner the coach was looking at. Once there, it leads to Plan.
   { to: '/coach', label: 'Squad', Icon: PeopleIcon, raised: true },
   { to: '/coach/messages', label: 'Messages', Icon: MessageIcon, needsBackend: true },
@@ -59,5 +62,9 @@ export function navItemsFor(
     .filter(
       (i) => (!i.switch || isCoach) && !(i.phoneOnly && isCoach) && (hasBackend || !i.needsBackend),
     )
-    .map((i) => (i.switch ? i : { ...i, to: runnerPaths?.[i.label] ?? i.to }))
+    .map((i) => {
+      if (i.switch) return i
+      const label = i.withRunner && runnerPaths?.[i.withRunner] ? i.withRunner : i.label
+      return { ...i, label, to: runnerPaths?.[label] ?? i.to }
+    })
 }
