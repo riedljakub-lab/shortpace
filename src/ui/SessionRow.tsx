@@ -2,7 +2,7 @@
 // the coach's note under them, and the action on the right (under it on phones). Today is dark.
 import type { ReactNode } from 'react'
 import { formatShortDate } from '../domain/dates'
-import { ClockIcon, RulerIcon } from './icons'
+import { ClockIcon, HeartPulseIcon, MountainIcon, RulerIcon } from './icons'
 import { CoachMark, RunTag, type TagId } from './RunTag'
 
 export function SessionRow({
@@ -12,6 +12,8 @@ export function SessionRow({
   km,
   time,
   note,
+  hr,
+  climb,
   coach,
   today = false,
   past = false,
@@ -25,6 +27,9 @@ export function SessionRow({
   km?: string
   time?: string
   note?: string
+  /** A coach's heart-rate range, "120–140 bpm", and climb, "300 m". */
+  hr?: string
+  climb?: string
   /** The whistle's spoken label, when the coach set this session. */
   coach?: string | null
   today?: boolean
@@ -39,6 +44,8 @@ export function SessionRow({
   const numbers = [
     { Icon: RulerIcon, term: 'Distance', text: km && `${km} km` },
     { Icon: ClockIcon, term: 'Time', text: time },
+    { Icon: HeartPulseIcon, term: 'Heart rate', text: hr },
+    { Icon: MountainIcon, term: 'Climb', text: climb },
   ].filter((n) => n.text)
   return (
     <div

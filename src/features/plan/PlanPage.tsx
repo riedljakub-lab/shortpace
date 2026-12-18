@@ -35,6 +35,7 @@ import {
   sessionTarget,
 } from './sessionText'
 import { SessionRow } from '../../ui/SessionRow'
+import { hrText } from '../../domain/template'
 import { minutesText } from '../log/runDraft'
 import { useChat } from '../../chat/chatContext'
 import { buttonClass } from '../../ui/buttonClass'
@@ -77,6 +78,8 @@ function DayCard({
         km={session.targetKm === undefined ? undefined : formatKm(session.targetKm)}
         time={session.targetMin === undefined ? undefined : minutesText(session.targetMin)}
         note={session.detail}
+        hr={hrText(session)}
+        climb={session.upM === undefined ? undefined : `${session.upM} m`}
         coach={day.editedByCoach ? 'From your coach' : null}
         badges={
           <>

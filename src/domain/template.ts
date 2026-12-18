@@ -88,6 +88,14 @@ export function validateTemplate(d: TemplateDraft): TemplateErrors {
   if (d.min.trim() && (min === null || min < 1 || min > TEMPLATE_LIMITS.min)) {
     e.min = 'Enter whole minutes, like 45, or leave it empty.'
   }
+  return { ...e, ...validateEffort(d) }
+}
+
+type EffortDraft = Pick<TemplateDraft, 'hrMin' | 'hrMax' | 'upM'>
+
+/** Heart-rate range and climb, as typed. Shared with the coach's day editor. */
+export function validateEffort(d: EffortDraft): Partial<Record<keyof EffortDraft, string>> {
+  const e: Partial<Record<keyof EffortDraft, string>> = {}
   const [low, high] = TEMPLATE_LIMITS.hr
   const hrOk = (v: string) => {
     const n = whole(v)
@@ -109,37 +117,41 @@ export function validateTemplate(d: TemplateDraft): TemplateErrors {
   return e
 }
 
+/** The numbers of a checked range and climb; empty ones are left out. */
+export function effortOfDraft(d: EffortDraft): { hrMin?: number; hrMax?: number; upM?: number } {
+  const out: { hrMin?: number; hrMax?: number; upM?: number } = {}
+  for (const key of ['hrMin', 'hrMax', 'upM'] as const) {
+    const n = whole(d[key])
+    if (d[key].trim() && n !== null) out[key] = n
+  }
+  return out
+}
+
 /** Call only after validateTemplate found nothing. Rest and strength lose any numbers. */
 export function draftToTemplate(d: TemplateDraft): TemplateEdit {
   const t: TemplateEdit = { tag: d.tag, title: d.title.trim(), detail: d.detail.trim() }
   if (!hasTargets(d.tag)) return t
   const km = kmOf(d.km)
   if (d.km.trim() && km !== null) t.targetKm = km
-  const set = (key: 'targetMin' | 'hrMin' | 'hrMax' | 'upM', value: string) => {
-    const n = whole(value)
-    if (value.trim() && n !== null) t[key] = n
-  }
-  set('targetMin', d.min)
-  set('hrMin', d.hrMin)
-  set('hrMax', d.hrMax)
-  set('upM', d.upM)
+  const min = whole(d.min)
+  if (d.min.trim() && min !== null) t.targetMin = min
+  Object.assign(t, effortOfDraft(d))
   return t
+}
+
+/** "120–140 bpm", "from 120 bpm", "up to 140 bpm", or ''. */
+export function hrText(t: { hrMin?: number; hrMax?: number }): string {
+  if (t.hrMin !== undefined && t.hrMax !== undefined) return `${t.hrMin}–${t.hrMax} bpm`
+  if (t.hrMin !== undefined) return `from ${t.hrMin} bpm`
+  return t.hrMax !== undefined ? `up to ${t.hrMax} bpm` : ''
 }
 
 /** "8 km · 45 min · 120–140 bpm · 300 m up", for the library list. */
 export function targetsText(t: TemplateEdit): string {
-  const hr =
-    t.hrMin !== undefined && t.hrMax !== undefined
-      ? `${t.hrMin}–${t.hrMax} bpm`
-      : t.hrMin !== undefined
-        ? `from ${t.hrMin} bpm`
-        : t.hrMax !== undefined
-          ? `up to ${t.hrMax} bpm`
-          : ''
   return [
     t.targetKm !== undefined ? `${t.targetKm} km` : '',
     t.targetMin !== undefined ? `${t.targetMin} min` : '',
-    hr,
+    hrText(t),
     t.upM !== undefined ? `${t.upM} m up` : '',
   ]
     .filter(Boolean)

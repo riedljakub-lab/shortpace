@@ -102,6 +102,10 @@ export function rowsToWeek(monday: string, rows: readonly Row[], profile: Profil
     }
     if (row.target_km !== null) session.targetKm = Number(row.target_km)
     if (row.target_min !== null) session.targetMin = Number(row.target_min)
+    // `!= null`: also absent in rows from before these columns.
+    if (row.target_hr_min != null) session.hrMin = Number(row.target_hr_min)
+    if (row.target_hr_max != null) session.hrMax = Number(row.target_hr_max)
+    if (row.target_up_m != null) session.upM = Number(row.target_up_m)
     const focus = PLAN_FOCUS_IDS.find((id) => id === row.focus)
     if (kind === 'quality' && focus) session.focus = focus
     return row.edited_by ? { day, date, session, editedByCoach: true } : { day, date, session }
