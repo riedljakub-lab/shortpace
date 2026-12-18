@@ -5,11 +5,13 @@ import { fromBase64url, toBase64url } from './base64url.ts'
 const IV_BYTES = 12
 
 /** The key from its secret: 32 random bytes in base64 (`openssl rand -base64 32`). */
-export async function tokenKey(secret: string | undefined): Promise<CryptoKey> {
+export function tokenKey(secret: string | undefined): Promise<CryptoKey> {
   const raw = secret
     ? fromBase64url(secret.trim().replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''))
     : null
-  if (!raw || raw.length !== 32) throw new Error('The token key must be 32 bytes in base64')
+  if (!raw || raw.length !== 32) {
+    return Promise.reject(new Error('The token key must be 32 bytes in base64'))
+  }
   return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt'])
 }
 
