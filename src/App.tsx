@@ -13,6 +13,7 @@ import {
   ResetPage,
   SettingsPage,
   ShopPage,
+  TemplatesPage,
   TermsPage,
   TraineePlanPage,
   TraineesPage,
@@ -114,6 +115,7 @@ export default function App() {
                   <Route path="runner/:traineeId" element={charts(<CoachRunnerPage />)} />
                   <Route path="plan" element={<TraineesPage />} />
                   <Route path="plan/:traineeId" element={<TraineePlanPage />} />
+                  <Route path="templates" element={<TemplatesPage />} />
                   <Route path="messages" element={<MessagesPage asCoach />} />
                   <Route path="messages/:chatId" element={<ChatPage asCoach />} />
                   {/* Old addresses: the trainees list and dashboard are one page now. */}

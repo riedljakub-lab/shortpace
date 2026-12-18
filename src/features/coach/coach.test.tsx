@@ -10,6 +10,7 @@ import {
   type RunnerData,
   type TraineePlan,
 } from '../../data/coachDesk'
+import type { SessionTemplate } from '../../domain/template'
 import type { InviteDesk } from '../../data/inviteDesk'
 import type { Chat } from '../../data/chatDesk'
 import { ChatContext } from '../../chat/chatContext'
@@ -29,6 +30,7 @@ import { PlanPage } from '../plan/PlanPage'
 import { CoachOnly } from './CoachOnly'
 import { draftToSession, sessionDraft, validateSession, withTag } from './sessionDraft'
 import { TraineePlanPage } from './TraineePlanPage'
+import { TemplatesPage } from './TemplatesPage'
 import { TraineesPage } from './TraineesPage'
 import { CoachDashboardPage } from './CoachDashboardPage'
 import { useLoad } from '../../data/useLoad'
@@ -74,6 +76,9 @@ const makeDesk = (over: Partial<CoachDesk> = {}) => ({
   prepareWeek: vi.fn(async () => true),
   saveSession: vi.fn(async () => true),
   removeSession: vi.fn(async () => true),
+  templates: vi.fn(async (): Promise<SessionTemplate[]> => []),
+  saveTemplate: vi.fn(async () => true),
+  removeTemplate: vi.fn(async () => true),
   ...over,
 })
 
@@ -156,6 +161,7 @@ function tree(
                       <Route index element={<CoachDashboardPage />} />
                       <Route path="plan" element={<TraineesPage />} />
                       <Route path="plan/:traineeId" element={<TraineePlanPage />} />
+                      <Route path="templates" element={<TemplatesPage />} />
                     </Route>
                   </Route>
                 </Routes>
@@ -216,7 +222,7 @@ describe('the coach switch', () => {
       const links = within(menu).getAllByRole('link')
       expect(links.map((l) => l.textContent)).toEqual([
         'Dashboard',
-        'Plan',
+        'Templates',
         'Squad',
         'Messages',
         'My stats',
@@ -278,8 +284,25 @@ describe('working on one runner', () => {
     expect(await screen.findByTitle('Squad')).toHaveTextContent('Coach | Squad')
     expect(icons()).toEqual([
       ['Go to dashboard', '/coach'],
+      ['Go to templates', '/coach/templates'],
       ['Go to messages', '/coach/messages'],
     ])
+  })
+  it('keeps the template library one tap away, and lets go of the runner there', async () => {
+    window.sessionStorage.setItem('shortpace:coachRunner', 'Anna')
+    open('/coach/templates', makeDesk())
+    expect(await screen.findByRole('heading', { level: 1, name: 'Templates' })).toBeInTheDocument()
+    expect(await screen.findByTitle('Squad')).toHaveTextContent('Coach | Squad')
+    expect(icons()).toEqual([
+      ['Go to dashboard', '/coach'],
+      ['Go to messages', '/coach/messages'],
+    ])
+    for (const menu of screen.getAllByRole('navigation', { name: 'Main' })) {
+      expect(within(menu).getByRole('link', { name: 'Templates' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
+    }
   })
   it('names the runner, and the logo opens their dashboard', async () => {
     open('/coach/plan/Anna', makeDesk())
@@ -1009,5 +1032,86 @@ describe('useLoad', () => {
     await act(async () => answers.c?.('C'))
     await act(async () => lateB?.('B'))
     expect(hook.result.current.data).toBe('C')
+  })
+})
+
+describe('the template library', () => {
+  const HILLS: SessionTemplate = {
+    id: 't1',
+    tag: 'hills',
+    title: 'Hill repeats',
+    detail: '8 × 60 s uphill, jog down',
+    upM: 300,
+  }
+
+  it('starts empty and saves a first template with its targets', async () => {
+    const desk = makeDesk()
+    open('/coach/templates', desk)
+    fireEvent.click(await screen.findByRole('button', { name: 'Write your first template' }))
+    const form = screen.getByRole('form', { name: 'New template' })
+    fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Easy 45' } })
+    fireEvent.change(within(form).getByLabelText('Note for the runner'), {
+      target: { value: 'Keep it chatty' },
+    })
+    fireEvent.click(within(form).getByRole('button', { name: /Add targets/ }))
+    fireEvent.change(within(form).getByLabelText('Time (min)'), { target: { value: '45' } })
+    fireEvent.change(within(form).getByLabelText('From'), {
+      target: { value: '120' },
+    })
+    fireEvent.change(within(form).getByLabelText('To'), {
+      target: { value: '140' },
+    })
+    await act(async () =>
+      fireEvent.click(within(form).getByRole('button', { name: 'Add template' })),
+    )
+    expect(desk.saveTemplate).toHaveBeenCalledWith({
+      tag: 'zone2',
+      title: 'Easy 45',
+      detail: 'Keep it chatty',
+      targetMin: 45,
+      hrMin: 120,
+      hrMax: 140,
+    })
+    expect(desk.templates).toHaveBeenCalledTimes(2)
+  })
+
+  it('stops a heart-rate range that goes the wrong way', async () => {
+    const desk = makeDesk()
+    open('/coach/templates', desk)
+    fireEvent.click(await screen.findByRole('button', { name: 'Write your first template' }))
+    const form = screen.getByRole('form', { name: 'New template' })
+    fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Steady' } })
+    fireEvent.click(within(form).getByRole('button', { name: /Add targets/ }))
+    fireEvent.change(within(form).getByLabelText('From'), {
+      target: { value: '160' },
+    })
+    fireEvent.change(within(form).getByLabelText('To'), {
+      target: { value: '140' },
+    })
+    fireEvent.click(within(form).getByRole('button', { name: 'Add template' }))
+    expect(await within(form).findByText(/at least the bottom/)).toBeInTheDocument()
+    expect(desk.saveTemplate).not.toHaveBeenCalled()
+  })
+
+  it('lists them by category, opens one to edit, and deletes it', async () => {
+    const desk = makeDesk({ templates: vi.fn(async () => [HILLS]) })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    open('/coach/templates', desk)
+    const list = await screen.findByRole('region', { name: 'Hills' })
+    expect(within(list).getByText('300 m up')).toBeInTheDocument()
+    fireEvent.click(within(list).getByRole('button', { name: 'Edit Hill repeats' }))
+    const form = screen.getByRole('form', { name: 'Edit Hill repeats' })
+    // It has a target, so the targets are open.
+    expect(within(form).getByLabelText('Climb (m)')).toHaveValue('300')
+    await act(async () => fireEvent.click(within(form).getByRole('button', { name: 'Delete' })))
+    expect(desk.removeTemplate).toHaveBeenCalledWith('t1')
+  })
+
+  it('says so when the server cannot be reached', async () => {
+    open(
+      '/coach/templates',
+      makeDesk({ templates: vi.fn(async () => Promise.reject(new Error('x'))) }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent('can’t reach the server')
   })
 })
