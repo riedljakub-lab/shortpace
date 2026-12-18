@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readJson, sameSecret } from './requests'
+import { readJson, sameSecret } from './requests.ts'
 
 const post = (body?: string) =>
   new Request('https://example.test/', { method: 'POST', body: body ?? null })

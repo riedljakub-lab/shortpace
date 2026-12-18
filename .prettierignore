@@ -2,3 +2,4 @@ dist
 coverage
 package-lock.json
 supabase/.temp
+supabase/functions/.env.example
