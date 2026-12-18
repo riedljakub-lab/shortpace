@@ -996,6 +996,9 @@ describe('the coach desk', () => {
       p_target_km: null,
       p_target_min: null,
       p_focus: null,
+      p_hr_min: null,
+      p_hr_max: null,
+      p_up_m: null,
       p_today: '2026-12-02',
     })
     await desk.saveSession('w', '2026-12-03', {
@@ -1113,5 +1116,57 @@ describe('the template library', () => {
       makeDesk({ templates: vi.fn(async () => Promise.reject(new Error('x'))) }),
     )
     expect(await screen.findByRole('alert')).toHaveTextContent('can’t reach the server')
+  })
+})
+
+describe('a template on a runner’s day', () => {
+  const EASY: SessionTemplate = {
+    id: 't2',
+    tag: 'zone2',
+    title: 'Easy 45',
+    detail: 'Chat',
+    targetMin: 45,
+    hrMin: 120,
+    hrMax: 140,
+  }
+  const openDay = async (desk: CoachDesk) => {
+    open('/coach/plan/Anna', desk)
+    await screen.findByRole('heading', { level: 1, name: 'Anna' })
+    await edit('Thu 3 Dec')
+    fireEvent.click(screen.getByRole('radio', { name: 'Zone 2' }))
+  }
+
+  it('copies the template in, even with a very short note, and saves it', async () => {
+    const desk = makeDesk({ templates: vi.fn(async () => [EASY]) })
+    await openDay(desk)
+    await click(/Easy 45/)
+    expect(screen.getByLabelText('Title')).toHaveValue('Easy 45')
+    expect(screen.getByLabelText('Note')).toHaveValue('Chat')
+    expect(screen.getByLabelText('From')).toHaveValue('120')
+    await click('Save with note')
+    expect(desk.saveSession).toHaveBeenCalledWith(
+      'w1',
+      '2026-12-03',
+      expect.objectContaining({ title: 'Easy 45', detail: 'Chat', hrMin: 120, hrMax: 140 }),
+    )
+  })
+
+  it('offers only the chosen label’s templates', async () => {
+    await openDay(makeDesk({ templates: vi.fn(async () => [EASY]) }))
+    expect(screen.getByRole('button', { name: /Easy 45/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: 'Long' }))
+    expect(screen.queryByRole('button', { name: /Easy 45/ })).not.toBeInTheDocument()
+  })
+
+  it('keeps what is written as a new template, without saving the day', async () => {
+    const desk = makeDesk()
+    await openDay(desk)
+    type('Title', 'My easy one')
+    await click('Keep as template')
+    expect(desk.saveTemplate).toHaveBeenCalledWith(
+      expect.objectContaining({ tag: 'zone2', title: 'My easy one', detail: '' }),
+    )
+    expect(screen.getByText('Added to your templates.')).toBeInTheDocument()
+    expect(desk.saveSession).not.toHaveBeenCalled()
   })
 })

@@ -20,6 +20,7 @@ import { Notice } from '../../ui/Notice'
 import { SessionRow } from '../../ui/SessionRow'
 import { END_WARNING } from '../invite/code'
 import { minutesText } from '../log/runDraft'
+import { hrText } from '../../domain/template'
 import { sessionTag } from '../plan/sessionText'
 import { UpcomingRaces } from '../dashboard/UpcomingRaces'
 import { CoachError, CoachLoading } from './CoachLoad'
@@ -39,6 +40,8 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
   const { source } = useData()
   const desk = source.coach as CoachDesk // CoachOnly guards these screens
   const { data, failed, reload } = useLoad(traineeId, () => desk.plan(traineeId))
+  // Without it (a server hiccup) the day is still edited by hand.
+  const library = useLoad('templates', () => desk.templates())
   const { refresh } = useChat()
   const navigate = useNavigate()
   const mounted = useRef(true)
@@ -173,6 +176,8 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
             km={session?.targetKm === undefined ? undefined : formatKm(session.targetKm)}
             time={session?.targetMin === undefined ? undefined : minutesText(session.targetMin)}
             note={plan.session.detail}
+            hr={session ? hrText(session) : undefined}
+            climb={session?.upM === undefined ? undefined : `${session.upM} m`}
             coach={plan.editedByCoach ? 'Set by coach' : null}
             badges={
               state === 'done' ? (
@@ -213,6 +218,12 @@ function TraineePlan({ traineeId }: { traineeId: string }) {
         ))}
         {editing === date && plan ? (
           <SessionEditor
+            templates={library.data ?? []}
+            onKeepTemplate={async (template) => {
+              const ok = await desk.saveTemplate(template)
+              if (ok) library.reload()
+              return ok
+            }}
             day={when}
             session={session}
             picks={usual}

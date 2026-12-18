@@ -2,17 +2,20 @@ import { labelOf, type RunType } from '../../config/runTypes'
 import type { TagId } from '../../ui/RunTag'
 import { formatShortDate } from '../../domain/dates'
 import { formatKm } from '../../domain/pace'
+import { hrText } from '../../domain/template'
 import type { DayPlan, PlannedSession, SessionKind } from '../../domain/plan'
 import type { Run } from '../../domain/types'
 
 /** How far ahead a runner can look and a coach can plan (also checked in the database). */
 export const MAX_WEEKS_AHEAD = 52
 
-/** "11 km", "40 min", "11 km · 60 min", or '' for rest days. */
+/** "11 km · 60 min · 120–140 bpm · 300 m up", or '' for rest days. */
 export function sessionTarget(session: PlannedSession): string {
   const parts = []
   if (session.targetKm !== undefined) parts.push(`${formatKm(session.targetKm)} km`)
   if (session.targetMin !== undefined) parts.push(`${session.targetMin} min`)
+  if (hrText(session)) parts.push(hrText(session))
+  if (session.upM !== undefined) parts.push(`${session.upM} m up`)
   return parts.join(' · ')
 }
 

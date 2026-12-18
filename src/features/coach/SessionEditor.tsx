@@ -5,6 +5,7 @@ import type { SessionEdit } from '../../data/coachDesk'
 import type { PlannedSession } from '../../domain/plan'
 import { LOG_LIMITS } from '../../config/logRules'
 import { formatDuration, parseDuration } from '../../domain/pace'
+import { targetsText, type SessionTemplate, type TemplateEdit } from '../../domain/template'
 import { DistanceField } from '../../ui/DistanceField'
 import { DurationField } from '../../ui/DurationField'
 import { StepField } from '../../ui/StepField'
@@ -12,6 +13,7 @@ import { isTouch } from '../../ui/touch'
 import { Button } from '../../ui/Button'
 import { TextArea, TextField } from '../../ui/form'
 import { Notice } from '../../ui/Notice'
+import { EffortFields } from './EffortFields'
 import {
   draftTag,
   draftToSession,
@@ -19,9 +21,11 @@ import {
   TAG_IDS,
   ownNote,
   sessionDraft,
+  templateOf,
   validateSession,
   withoutNote,
   withTag,
+  withTemplate,
   type SessionDraft,
   type SessionErrors,
 } from './sessionDraft'
@@ -33,6 +37,8 @@ export function SessionEditor({
   day,
   session,
   picks,
+  templates = [],
+  onKeepTemplate,
   onSave,
   onRemove,
   onCancel,
@@ -43,6 +49,10 @@ export function SessionEditor({
   session: PlannedSession | null
   /** The distances this runner usually runs, one tap away. */
   picks: readonly number[]
+  /** The coach's library; the ones of the chosen label are offered. */
+  templates?: readonly SessionTemplate[]
+  /** Adds what is in the form to the library. */
+  onKeepTemplate?: (template: TemplateEdit) => Promise<boolean>
   onSave: (session: SessionEdit) => Promise<boolean>
   onRemove: () => Promise<boolean>
   onCancel: () => void
@@ -54,6 +64,12 @@ export function SessionEditor({
   const [noteOpen, setNoteOpen] = useState(() => ownNote(original))
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [effortOpen, setEffortOpen] = useState(() =>
+    Boolean(original.hrMin || original.hrMax || original.upM),
+  )
+  // A template's own note counts as written, however short.
+  const [taken, setTaken] = useState<string | null>(null)
+  const [kept, setKept] = useState<'yes' | 'no' | null>(null)
   const working = useRef(false)
   const form = useRef<HTMLFormElement>(null)
 
@@ -63,6 +79,38 @@ export function SessionEditor({
     setDraft((d) => ({ ...d, ...patch }))
     setErrors((e) => Object.fromEntries(Object.entries(e).filter(([key]) => !(key in patch))))
     setFailed(false)
+    setKept(null)
+  }
+
+  function take(template: SessionTemplate) {
+    const next = withTemplate(draft, template, original)
+    setDraft(next)
+    setTaken(next.detail)
+    setNoteOpen(ownNote(next))
+    setEffortOpen(Boolean(next.hrMin || next.hrMax || next.upM))
+    setErrors({})
+    setFailed(false)
+    setKept(null)
+  }
+
+  /** Shows what is wrong and goes to the first of it; false when all is well. */
+  function refuse(found: SessionErrors) {
+    if (!Object.keys(found).length) return false
+    flushSync(() => {
+      setErrors(found)
+      if (found.hrMin || found.hrMax || found.upM) setEffortOpen(true)
+    })
+    const first = form.current?.querySelector('[data-invalid] input, [data-invalid] textarea')
+    if (first instanceof HTMLElement) first.focus()
+    return true
+  }
+
+  async function keep() {
+    if (!onKeepTemplate || working.current || refuse(validateSession(draft))) return
+    working.current = true
+    const ok = await onKeepTemplate(templateOf(draft)).catch(() => false)
+    working.current = false
+    setKept(ok ? 'yes' : 'no')
   }
 
   async function run(action: () => Promise<boolean>) {
@@ -79,18 +127,16 @@ export function SessionEditor({
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     const found = validateSession(draft)
-    if (noteOpen && draft.detail !== original.detail && draft.detail.trim().length < NOTE_MIN) {
+    const { detail } = draft
+    const written = detail !== original.detail && detail !== taken
+    if (noteOpen && written && detail.trim().length < NOTE_MIN) {
       found.detail = `Write at least ${NOTE_MIN} letters, or save without a note.`
     }
-    if (Object.keys(found).length) {
-      flushSync(() => setErrors(found))
-      const first = form.current?.querySelector('[data-invalid] input, [data-invalid] textarea')
-      if (first instanceof HTMLElement) first.focus()
-      return
-    }
+    if (refuse(found)) return
     void run(() => onSave(draftToSession(draft)))
   }
 
+  const offered = templates.filter((t) => t.tag === draftTag(draft))
   const withNote = session ? 'Save with note' : 'Add with note'
   return (
     <form
@@ -112,8 +158,30 @@ export function SessionEditor({
           setDraft(noteOpen && !draft.detail.trim() ? { ...next, detail: '' } : next)
           setErrors({})
           setFailed(false)
+          setKept(null)
         }}
       />
+      {offered.length ? (
+        <fieldset className="min-w-0">
+          <legend className="mb-2 text-sm font-semibold">From your templates</legend>
+          <ul className="flex flex-col gap-2">
+            {offered.map((t) => (
+              <li key={t.id}>
+                <button
+                  type="button"
+                  onClick={() => take(t)}
+                  className="flex min-h-11 w-full flex-col items-start rounded-xl border border-line bg-paper px-3.5 py-2 text-left hover:bg-highlight-soft"
+                >
+                  <span className="text-sm font-semibold wrap-anywhere">{t.title}</span>
+                  {targetsText(t) ? (
+                    <span className="text-xs text-muted">{targetsText(t)}</span>
+                  ) : null}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </fieldset>
+      ) : null}
       <TextField
         id="session-title"
         label="Title"
@@ -161,6 +229,23 @@ export function SessionEditor({
           )}
         </div>
       )}
+      {!hasNumbers(draft.kind) ? null : effortOpen ? (
+        <div className="grid grid-cols-2 items-start gap-x-3 gap-y-4 sm:max-w-md">
+          <EffortFields idPrefix="session" values={draft} errors={errors} onChange={update} />
+        </div>
+      ) : (
+        <div>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              flushSync(() => setEffortOpen(true))
+              document.getElementById('session-hrMin')?.focus()
+            }}
+          >
+            Add heart rate or climb
+          </Button>
+        </div>
+      )}
       {noteOpen ? (
         <TextArea
           id="session-detail"
@@ -178,6 +263,13 @@ export function SessionEditor({
             We couldn’t save this. Your entry is still here; please try again. If it keeps failing,
             the day may be over or you may no longer coach this runner.
           </Notice>
+        ) : null}
+      </div>
+      <div role="status">
+        {kept === 'yes' ? (
+          <p className="text-sm">Added to your templates.</p>
+        ) : kept === 'no' ? (
+          <p className="text-sm">We couldn’t add it to your templates. Please try again.</p>
         ) : null}
       </div>
       <div className="flex flex-wrap gap-3">
@@ -213,6 +305,11 @@ export function SessionEditor({
         <Button variant="secondary" onClick={onCancel}>
           Cancel
         </Button>
+        {onKeepTemplate ? (
+          <Button variant="ghost" onClick={() => void keep()}>
+            Keep as template
+          </Button>
+        ) : null}
         {session ? (
           <Button
             variant="ghost"

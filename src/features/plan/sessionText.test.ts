@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DayPlan, PlannedSession } from '../../domain/plan'
-import { adjustText, dayAction, logLinkFor } from './sessionText'
+import { adjustText, dayAction, logLinkFor, sessionTarget } from './sessionText'
 
 const session = (over: Partial<PlannedSession> = {}): PlannedSession => ({
   kind: 'easy',
@@ -58,5 +58,17 @@ describe('"Did it" and "Adjust"', () => {
     expect(adjustText(day('2026-12-03', { title: 'Hills', targetKm: 6, targetMin: 45 }))).toBe(
       'About Thu 3 Dec, Hills 6 km · 45 min: ',
     )
+  })
+})
+
+describe('a coach’s heart-rate range and climb', () => {
+  it('follow the time', () => {
+    expect(sessionTarget(session({ targetMin: 45, hrMin: 120, hrMax: 140, upM: 300 }))).toBe(
+      '8 km · 45 min · 120–140 bpm · 300 m up',
+    )
+  })
+  it('say which end of the range is set', () => {
+    expect(sessionTarget(session({ hrMax: 140 }))).toBe('8 km · up to 140 bpm')
+    expect(sessionTarget(session({ hrMin: 120 }))).toBe('8 km · from 120 bpm')
   })
 })

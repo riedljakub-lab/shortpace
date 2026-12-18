@@ -15,6 +15,7 @@ import { Button } from '../../ui/Button'
 import { TextArea, TextField } from '../../ui/form'
 import { Notice } from '../../ui/Notice'
 import { RunTagPicker } from '../../ui/RunTag'
+import { EffortFields } from './EffortFields'
 import { TAG_IDS } from './sessionDraft'
 
 /** Adds a template, or changes one. The numbers stay folded away until the coach wants them. */
@@ -71,7 +72,7 @@ export function TemplateEditor({
     void run(() => onSave(draftToTemplate(draft)))
   }
 
-  const number = (key: 'km' | 'min' | 'hrMin' | 'hrMax' | 'upM', label: string) => (
+  const number = (key: 'km' | 'min', label: string) => (
     <TextField
       id={`template-${key}`}
       label={label}
@@ -123,12 +124,7 @@ export function TemplateEditor({
           <div className="grid grid-cols-2 items-start gap-x-3 gap-y-4 sm:max-w-md">
             {number('km', 'Distance (km)')}
             {number('min', 'Time (min)')}
-            <fieldset className="col-span-2 grid grid-cols-2 items-start gap-x-3 gap-y-1">
-              <legend className="mb-1 text-sm font-semibold">Heart rate (bpm)</legend>
-              {number('hrMin', 'From')}
-              {number('hrMax', 'To')}
-            </fieldset>
-            {number('upM', 'Climb (m)')}
+            <EffortFields idPrefix="template" values={draft} errors={errors} onChange={update} />
           </div>
         </fieldset>
       ) : (

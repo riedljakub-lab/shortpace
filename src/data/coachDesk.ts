@@ -34,7 +34,7 @@ export interface RunnerData extends OverviewInput {
 
 export type SessionEdit = Pick<
   PlannedSession,
-  'kind' | 'title' | 'detail' | 'targetKm' | 'targetMin' | 'focus'
+  'kind' | 'title' | 'detail' | 'targetKm' | 'targetMin' | 'focus' | 'hrMin' | 'hrMax' | 'upM'
 >
 
 /** Everything a coach can do. The database checks every call; this only asks. */
@@ -263,6 +263,9 @@ export function createCoachDesk(db: SupabaseClient, coachId: string): CoachDesk 
         p_target_km: s.targetKm ?? null,
         p_target_min: s.targetMin ?? null,
         p_focus: s.kind === 'quality' ? (s.focus ?? null) : null,
+        p_hr_min: s.hrMin ?? null,
+        p_hr_max: s.hrMax ?? null,
+        p_up_m: s.upM ?? null,
       }),
     removeSession: (weekId, date) => ask('coach_remove_session', { p_week: weekId, p_date: date }),
     // The database shows each coach only their own, and fills in whose a new one is.

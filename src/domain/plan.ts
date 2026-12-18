@@ -21,6 +21,10 @@ export interface PlannedSession {
   hard: boolean
   targetKm?: number
   targetMin?: number
+  /** From a coach: a heart-rate range in beats per minute, and a climb in metres. */
+  hrMin?: number
+  hrMax?: number
+  upM?: number
   qualityKind?: QualityKind
   /** Quality sessions only: what the runner logs it as (sprints, hills, intervals). */
   focus?: PlanFocus
