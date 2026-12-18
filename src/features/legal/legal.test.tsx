@@ -18,6 +18,11 @@ describe('privacy notice', () => {
     )
   })
 
+  it('has a real controller and contact, not a placeholder', () => {
+    expect(LEGAL.controller).not.toMatch(/[[\]]/)
+    expect(LEGAL.contactEmail).toMatch(/^[^\s@[\]]+@[^\s@]+\.[a-z]{2,}$/)
+  })
+
   it('covers the points a person must be told', () => {
     show(<PrivacyPage />)
     for (const name of [
