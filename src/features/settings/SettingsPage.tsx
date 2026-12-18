@@ -6,6 +6,7 @@ import { AuthContext } from '../../auth/authContext'
 import { useData } from '../../data/dataContext'
 import { afterSave } from '../../data/dataSource'
 import { YourCoach } from '../invite/YourCoach'
+import { GettingStarted } from '../onboarding/GettingStarted'
 import { AccountCard } from '../auth/AccountCard'
 import { DeleteAccount } from '../auth/DeleteAccount'
 import { useProfile } from '../../profile/profileContext'
@@ -170,6 +171,7 @@ export function SettingsPage() {
       {/* Two columns on wide screens, so the page isn't one long scroll. */}
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <AccountCard />
+        <GettingStarted />
 
         <section
           aria-labelledby="data-heading"

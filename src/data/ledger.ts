@@ -21,7 +21,7 @@ import type { Profile, Run } from '../domain/types'
 import type { Purchase, Wallet } from '../domain/wallet'
 
 type Row = Record<string, unknown>
-const EARNED = new Set(['run', 'rest-day', 'week-complete'])
+const EARNED = new Set(['run', 'rest-day', 'week-complete', 'onboarding'])
 
 export function rowsToEvents(rows: readonly Row[]): EarningEvent[] {
   return rows
@@ -31,7 +31,8 @@ export function rowsToEvents(rows: readonly Row[]): EarningEvent[] {
       kind: r.kind as EarningEvent['kind'],
       xp: Number(r.xp),
       coins: Number(r.coins),
-      label: String(r.kind),
+      // A getting-started reward says which step it paid: 'onboarding:coach'.
+      label: String(r.kind === 'onboarding' ? r.source_key : r.kind),
     }))
     .sort((a, b) => a.date.localeCompare(b.date))
 }

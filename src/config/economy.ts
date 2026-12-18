@@ -32,3 +32,20 @@ export const EARNINGS = {
  * Coins can never skip the lock, a safety warning or a rest day.
  */
 export const CLASS_SWITCH_COST = 100
+
+/**
+ * Getting started: each step pays once per account. PLACEHOLDER amounts, the same numbers as in
+ * settle_rewards in the database. A step without `to` is done by making the account.
+ */
+export const ONBOARDING = [
+  { id: 'runner', coins: 10, title: 'Make your runner' },
+  { id: 'goal', coins: 10, title: 'Set your goal and run days' },
+  { id: 'coach', coins: 20, title: 'Join your coach', to: '/invite', action: 'Enter your code' },
+  {
+    id: 'history',
+    coins: 20,
+    title: 'Bring in your older runs',
+    to: '/import',
+    action: 'Import a file',
+  },
+] as const
