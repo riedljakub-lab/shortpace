@@ -8,6 +8,7 @@ import { useProfile } from '../../profile/profileContext'
 import { useRuns } from '../../runs/runsContext'
 import { Notice } from '../../ui/Notice'
 import { useWallet } from '../../wallet/walletContext'
+import { GettingStarted } from '../onboarding/GettingStarted'
 import { LevelUpGate } from '../progress/LevelUpGate'
 import { DashboardView } from './DashboardView'
 import { useData } from '../../data/dataContext'
@@ -48,6 +49,7 @@ export default function DashboardPage() {
           close the tab.
         </Notice>
       ) : null}
+      <GettingStarted hideable />
       <LevelUpGate level={progress.level} runner={profile.look.runner} sex={profile.sex} />
     </DashboardView>
   )

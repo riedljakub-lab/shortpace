@@ -16,6 +16,9 @@ insert into runner_profile (account_id,sex,birth_year,distance_class,category,ha
  select id,'men',1990,'10k','trail',true,'{tue,sat}','sat',300,date_trunc('week',current_date)::date-21 from account where nickname in ('l_one','l_two');
 insert into coaching (coach_id,trainee_id,status) values ('00000000-0000-0000-0000-0000000000c1','00000000-0000-0000-0000-0000000000a1','active');
 
+-- Getting-started coins have their own test: mark those steps as paid (0) so the totals here stay about running.
+insert into ledger_entry (account_id,kind,coins,source_key)
+ select a.id,'onboarding',0,'onboarding:'||k from account a, unnest(array['runner','goal','coach','history']) k where a.nickname like 'l\_%' and not a.is_coach;
 create function pg_temp.login(who text) returns void language sql as $$
  select set_config('request.jwt.claims', json_build_object('sub','00000000-0000-0000-0000-0000000000'||who,'role','authenticated')::text, true) $$;
 create function pg_temp.mon(weeks int) returns date language sql as $$ select date_trunc('week',current_date)::date + weeks*7 $$;
@@ -134,7 +137,7 @@ select pg_temp.login('a2');
 select is(pg_temp.total(),'0 xp 0 coins','the other account is untouched');
 select save_plan_weeks(jsonb_build_array(pg_temp.week(0)),current_date);
 select settle_rewards(current_date);
-select is((select count(*) from ledger_entry),(select count(*) from plan_session s where kind='rest' and date < current_date),'a rest day is paid only once it is over');
+select is((select count(*) from ledger_entry where kind <> 'onboarding'),(select count(*) from plan_session s where kind='rest' and date < current_date),'a rest day is paid only once it is over');
 
 -- Only real runs pay (V10a). Same cases as economy.test.ts.
 create function pg_temp.runs_paid() returns text language sql as $$

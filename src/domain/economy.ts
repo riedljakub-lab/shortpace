@@ -6,7 +6,7 @@ import type { Profile, Run } from './types'
 
 export interface EarningEvent {
   date: string
-  kind: 'run' | 'rest-day' | 'week-complete'
+  kind: 'run' | 'rest-day' | 'week-complete' | 'onboarding'
   xp: number
   coins: number
   label: string
