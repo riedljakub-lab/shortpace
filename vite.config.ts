@@ -1,12 +1,36 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { contentSecurityPolicy } from './src/config/csp'
+
+/** Puts the security policy into the built index.html. Not in dev: the dev server injects code. */
+function securityPolicy(): Plugin {
+  let supabaseUrl = ''
+  return {
+    name: 'security-policy',
+    apply: 'build',
+    configResolved(config) {
+      supabaseUrl =
+        loadEnv(config.mode, config.envDir || config.root, 'VITE_').VITE_SUPABASE_URL ?? ''
+    },
+    transformIndexHtml: () => [
+      {
+        tag: 'meta',
+        attrs: {
+          'http-equiv': 'Content-Security-Policy',
+          content: contentSecurityPolicy(supabaseUrl),
+        },
+        injectTo: 'head-prepend',
+      },
+    ],
+  }
+}
 
 export default defineConfig({
   // GitHub Pages serves the site from /shortpace/, not from the domain root.
   base: '/shortpace/',
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), securityPolicy()],
   test: {
     environment: 'jsdom',
     // Unit tests never talk to a real backend, even when .env.local has one.
