@@ -14,5 +14,6 @@
     "noUncheckedIndexedAccess": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["supabase/functions"]
+  "include": ["supabase/functions"],
+  "exclude": ["supabase/functions/*/index.ts"]
 }
