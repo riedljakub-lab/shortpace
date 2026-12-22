@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { GARMIN_ON } from '../config/garmin'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   AuthContext,
@@ -238,6 +239,19 @@ export function AuthProvider({
   const deleteAccount = useCallback(
     async (nickname: string) => {
       if (!client) return 'Accounts aren’t available here.'
+      // Garmin must hear that the runner left before the account and its link are gone.
+      // The nickname is checked here first, so a typo never disconnects Garmin by itself.
+      const mine = loaded?.account?.nickname
+      if (GARMIN_ON && mine && nickname.trim().toLowerCase() !== mine.toLowerCase()) {
+        return 'That isn’t your nickname. Nothing was deleted.'
+      }
+      if (GARMIN_ON) {
+        const { error: garmin } = await client.functions.invoke('garmin-disconnect', {
+          method: 'POST',
+        })
+        if (garmin)
+          return 'We couldn’t disconnect Garmin Connect first. Nothing was deleted. Please try again.'
+      }
       const { error } = await client.rpc('delete_my_account', { p_nickname: nickname })
       if (error) {
         return error.code === '22023'
@@ -248,7 +262,7 @@ export function AuthProvider({
       await client.auth.signOut({ scope: 'local' })
       return null
     },
-    [client],
+    [client, loaded],
   )
 
   // Never show the previous user's account while the next one loads.

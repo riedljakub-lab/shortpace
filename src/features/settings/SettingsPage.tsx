@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { heartRateShown } from '../../config/privacy'
 import { heartRateLeftOut, withoutHeartRate } from '../../domain/heartRate'
@@ -7,6 +7,10 @@ import { useData } from '../../data/dataContext'
 import { afterSave } from '../../data/dataSource'
 import { YourCoach } from '../invite/YourCoach'
 import { GettingStarted } from '../onboarding/GettingStarted'
+import { GarminCard } from './GarminCard'
+import { GARMIN_ON } from '../../config/garmin'
+import { createGarminDesk } from '../../data/garminDesk'
+import { supabase } from '../../auth/supabase'
 import { AccountCard } from '../auth/AccountCard'
 import { DeleteAccount } from '../auth/DeleteAccount'
 import { useProfile } from '../../profile/profileContext'
@@ -56,6 +60,10 @@ export function SettingsPage() {
       mounted.current = false
     }
   }, [])
+  const garmin = useMemo(
+    () => (GARMIN_ON && inAccount && supabase ? createGarminDesk(supabase) : null),
+    [inAccount],
+  )
   const fileRef = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<ReadyImport | null>(null)
   const [message, setMessage] = useState<{ tone: 'info' | 'warning'; text: string } | null>(() => {
@@ -172,6 +180,7 @@ export function SettingsPage() {
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <AccountCard />
         <GettingStarted />
+        {garmin ? <GarminCard desk={garmin} /> : null}
 
         <section
           aria-labelledby="data-heading"
