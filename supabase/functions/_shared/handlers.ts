@@ -91,7 +91,7 @@ export function handleCallback(request: Request, deps: Deps): Response {
   })
 }
 
-async function tokenRequest(deps: Deps, form: Record<string, string>) {
+function tokenRequest(deps: Deps, form: Record<string, string>) {
   return deps.fetch(GARMIN.token, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
