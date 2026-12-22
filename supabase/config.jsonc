@@ -467,6 +467,12 @@
     // },
   },
 
+  // Server functions check the caller's login by default. Garmin's redirect carries no login,
+  // so the callback skips that check; it changes nothing and only sends the runner back to the app.
+  "functions": {
+    "garmin-callback": { "verify_jwt": false },
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,
